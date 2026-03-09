@@ -18,7 +18,7 @@
   - b) consistency 
   - c) isolation
   - d) durability
-- clearly showing entities , attributes, relationships, primary keys, foreign keys, cardinality and modality
+- clearly showing entities, attributes, relationships, primary keys, foreign keys, cardinality and modality
 
 ### Data model
 ### Fields

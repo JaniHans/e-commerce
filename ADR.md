@@ -1,0 +1,1 @@
+# Architecture Decision Records - log important choices and the reasoning

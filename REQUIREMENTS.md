@@ -20,8 +20,9 @@
   - d) durability
 - clearly showing entities, attributes, relationships, primary keys, foreign keys, cardinality and modality
 
-### Data model
-### Fields
+## Data model
+### Product
+#### Fields
 - id
 - name
 - description
@@ -31,6 +32,33 @@
 - brand
 - images
 - weight/dimensions (metric/imperial)
+
+### User
+#### Fields
+- id
+- firstName
+- lastName
+- email
+- passwordHash
+- DOB
+- roles
+- oauthAccount
+### OAuthAccount
+#### Fields
+- userId
+- provider
+- providerUserId
+
+### RefreshToken
+Storage HttpOnly cookies
+#### Fields
+- userId
+- tokenValue
+- expiry
+- revoked/used state
+- replacement chain
+### PasswordResetToken
+#### Fields
 
 ## Product Functionalty
 - Products are organized into categories with an intuitive browsing structure

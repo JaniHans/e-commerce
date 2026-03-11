@@ -1,4 +1,4 @@
-package com.example.demo;
+package backend;
 
 import org.springframework.boot.SpringApplication;
 

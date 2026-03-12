@@ -7,10 +7,13 @@ import jakarta.persistence.Id;
 
 import jakarta.persistence.Table;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
 
+import java.util.Date;
 import java.util.UUID;
 
 @Entity
@@ -22,4 +25,11 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+    private String firstName;
+    private String lastName;
+    private Date dob;
+    @NotNull
+    @Email
+    private String email;
+
 }

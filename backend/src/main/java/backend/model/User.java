@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -25,10 +26,18 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @NotEmpty
+    private String username;
+    @NotEmpty
+    private String hashedPassword;
+
     private String firstName;
+
     private String lastName;
+
     private Date dob;
-    @NotNull
+
     @Email
     private String email;
 

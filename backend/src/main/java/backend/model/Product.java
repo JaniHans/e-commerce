@@ -23,22 +23,32 @@ public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     @NotEmpty
     private String name;
+
     private String description;
+
     @NotNull
     private BigDecimal price;
+
     @NotNull
     private long stockQuantity;
+
     @NotEmpty
     private String brand;
+
     @NotNull
     private BigDecimal weight; //grams
+
     @NotNull
     private BigDecimal length; //mm
+
     @NotNull
     private BigDecimal width; // mm
+
     @NotNull
     private BigDecimal height; // mm
+
     private Size size;
 }

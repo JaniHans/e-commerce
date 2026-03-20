@@ -1,4 +1,4 @@
-package backend.model;
+package backend.enums;
 
 public enum Size {
 

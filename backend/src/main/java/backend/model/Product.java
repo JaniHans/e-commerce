@@ -1,5 +1,6 @@
 package backend.model;
 
+import backend.enums.Size;
 import jakarta.persistence.Entity;
 
 import jakarta.persistence.GeneratedValue;

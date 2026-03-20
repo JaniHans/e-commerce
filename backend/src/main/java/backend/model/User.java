@@ -1,5 +1,6 @@
 package backend.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -27,18 +28,15 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @NotEmpty
+    @NotEmpty(message = "Name may not be empty")
+    @Column(nullable = false)
     private String username;
+
     @NotEmpty
     private String hashedPassword;
 
-    private String firstName;
-
-    private String lastName;
-
-    private Date dob;
-
     @Email
+    @Column(nullable = false)
     private String email;
 
 }

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
 
-@Repository
+// No need for @Repository extension automatically extends as a repository from JPARepository
 public interface UserRepository extends JpaRepository<User, UUID> {
 
 

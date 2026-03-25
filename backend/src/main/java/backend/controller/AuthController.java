@@ -6,14 +6,22 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
-public class HomeController {
+public class AuthController {
+
 
     @GetMapping("/login")
-    public String home() {
-        return "Hello, Home";
+   public String login() {
+       return null;
+   }
+
+    @GetMapping("/login")
+    public String signup() {
+        return null;
     }
-    @GetMapping("/secured")
-    public String secured() {
-        return "Hello secured";
+    @GetMapping("/home")
+    public String homePageWithoutLogin() {
+        return null;
     }
+
+
 }

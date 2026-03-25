@@ -1,4 +1,4 @@
-package backend.model;
+package backend.model.users;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -8,9 +8,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.format.annotation.DateTimeFormat;
+
 import java.util.Date;
 
 @Entity
@@ -18,7 +19,6 @@ import java.util.Date;
 @Setter
 @Table(name = "profiles")
 public class Profile {
-
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,7 +30,7 @@ public class Profile {
     @NotEmpty(message = "Last name must not be empty")
     private String lastName;
 
-    @NotNull
+    @DateTimeFormat // check what this means actually
     private Date dob;
 
     @ManyToOne

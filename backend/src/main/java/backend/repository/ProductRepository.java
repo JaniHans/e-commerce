@@ -1,4 +1,8 @@
 package backend.repository;
 
-public interface ProductRepository {
+import backend.model.product.Product;
+import jakarta.persistence.Id;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ProductRepository extends JpaRepository<Product, Id> {
 }

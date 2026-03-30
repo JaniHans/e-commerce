@@ -1,4 +1,4 @@
-package backend.service;
+package backend.service.auth;
 
 
 import org.springframework.security.core.userdetails.UserDetails;

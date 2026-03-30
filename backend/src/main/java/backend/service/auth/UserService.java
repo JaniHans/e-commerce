@@ -1,4 +1,4 @@
-package backend.service;
+package backend.service.auth;
 
 import backend.repository.UserRepository;
 import org.springframework.stereotype.Service;

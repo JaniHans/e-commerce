@@ -1,6 +1,6 @@
 package backend.controller;
 
-import backend.service.UserService;
+import backend.service.auth.UserService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 

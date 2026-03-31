@@ -20,8 +20,8 @@ import java.util.UUID;
 @Entity
 @Getter
 @Setter
-@Table(name = "users")
-public class User {
+@Table(name = "user")
+public class Users {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

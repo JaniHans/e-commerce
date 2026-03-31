@@ -1,4 +1,4 @@
-package backend.entity;
+package backend.entity.notdone;
 
 public class Review {
 }

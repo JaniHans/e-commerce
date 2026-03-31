@@ -1,4 +1,4 @@
-package backend.dto.user;
+package backend.dto.login.user;
 
 
 import jakarta.validation.constraints.NotEmpty;

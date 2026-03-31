@@ -1,4 +1,4 @@
-package backend.dto.user;
+package backend.dto.login.user;
 
 public class SignUpRequest {
 

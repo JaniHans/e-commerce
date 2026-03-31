@@ -1,4 +1,4 @@
-package backend.model.users;
+package backend.entity;
 
 import backend.enums.Role;
 import jakarta.persistence.Column;

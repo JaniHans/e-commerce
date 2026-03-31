@@ -1,6 +1,6 @@
 package backend.repository;
 
-import backend.model.users.User;
+import backend.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;

@@ -1,6 +1,6 @@
 package backend.repository;
 
-import backend.model.product.Product;
+import backend.entity.Product;
 import jakarta.persistence.Id;
 import org.springframework.data.jpa.repository.JpaRepository;
 

@@ -1,4 +1,4 @@
-package backend.model.product;
+package backend.entity;
 
 import backend.enums.Size;
 import jakarta.persistence.Entity;

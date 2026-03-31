@@ -1,4 +1,4 @@
-package backend.dto.user;
+package backend.dto.login.user;
 
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;

@@ -21,7 +21,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @Table(name = "user")
-public class Users {
+public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

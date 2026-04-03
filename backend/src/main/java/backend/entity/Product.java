@@ -16,7 +16,7 @@ import java.math.BigDecimal;
 
 
 @Entity
-@Table(name = "products")
+@Table(name = "product")
 @Getter
 @Setter
 public class Product {

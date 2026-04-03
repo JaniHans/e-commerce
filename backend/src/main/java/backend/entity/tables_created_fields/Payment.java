@@ -1,4 +1,4 @@
-package backend.entity.notdone;
+package backend.entity.tables_created_fields;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -17,6 +17,7 @@ public class Payment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
 
 
 }

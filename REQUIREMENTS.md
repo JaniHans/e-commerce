@@ -12,7 +12,8 @@
 - Input validation both client and server side for auth forms
 - 
 ## ENTITY RELATIONSHIP DIAGRAM
-- explain the chosen database scalability features and how they support potential growth of the e-commerc platform
+
+- explain the chosen database scalability features and how they support potential growth of the e-commerce platform
 - explain ACID properties and their importance in e-commerce database design
   - a) Atomicity
   - b) consistency 

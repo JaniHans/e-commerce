@@ -1,5 +1,8 @@
 package backend.entity;
 
+import backend.entity.tables_created_fields.Cart;
+import backend.entity.tables_created_fields.Order;
+import backend.entity.tables_created_fields.OrderItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +18,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 @Entity
@@ -37,5 +41,9 @@ public class User {
     @Email
     @Column(nullable = false)
     private String email;
+
+    private Long cartId;
+
+    private ArrayList<Order> orders = new ArrayList<>();
 
 }

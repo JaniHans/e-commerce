@@ -1,4 +1,11 @@
 # Architecture Decision Records - log important choices and the reasoning
 
-- [SC-1] complete database design and entity relationships – 7 days
-  - 
+### [SC-1] complete database design and entity relationships – 7 days
+  - a - OneToMany - The many side is the owner with an extra column with the user_id(FK) on Orders
+    - while the User is the One Side and is (mappedBy) Order class field called user - updated 2026-04-13
+  - removed double controllers methods and DTO constructor annotations for non fielded DTOS - - updated 2026-04-13
+  - [ ] Finalize Order associations with OrderItem
+  - [ ] Review associations with Product and User
+  - [ ] Cart holds CartItem
+  - [ ] Map Payment to Order
+  - [ ] 

@@ -10,12 +10,12 @@ public class AuthController {
 
     @GetMapping("/login")
    public String login() {
-       return null;
+       return "You are logged in";
    }
 
-    @GetMapping("/login")
+    @GetMapping("/signup")
     public String signup() {
-        return null;
+        return "You are signed up";
     }
     @GetMapping("/home")
     public String homePageWithoutLogin() {

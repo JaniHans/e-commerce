@@ -1,14 +1,18 @@
 package backend.entity;
 
-import backend.entity.tables_created_fields.Cart;
-import backend.entity.tables_created_fields.Order;
-import backend.entity.tables_created_fields.OrderItem;
+
+import backend.entity.associations.Order;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
+
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import jakarta.validation.constraints.Email;
@@ -18,13 +22,15 @@ import lombok.Getter;
 import lombok.Setter;
 
 
+import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
 @Getter
 @Setter
-@Table(name = "user")
+@Table(name = "app_user")
 public class User {
 
     @Id
@@ -44,6 +50,16 @@ public class User {
 
     private Long cartId;
 
-    private ArrayList<Order> orders = new ArrayList<>();
+
+
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
+    private List<Order> orders = new ArrayList<>();
+    // OR a order ID
+    private BigInteger orderId;
+
+    @OneToOne
+    private Product product;
+
+
 
 }

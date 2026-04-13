@@ -22,9 +22,4 @@ public class OrderItem {
     private Long id;
 
 
-    private ArrayList<Product> products = new ArrayList<>();
-
-
-
-
 }

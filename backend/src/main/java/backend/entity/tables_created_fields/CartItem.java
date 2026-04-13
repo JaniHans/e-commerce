@@ -17,6 +17,6 @@ public class CartItem {
     @Id
     private Long id;
 
-    private ArrayList<Product> products = new ArrayList<>();
+
 
 }

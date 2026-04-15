@@ -1,17 +1,48 @@
-# Architecture Decision Records - log important choices and the reasoning
+# Architecture Decision Records
 
-### [SC-1] complete database design and entity relationships – 7 days
-  - a - OneToMany - The many side is the owner with an extra column with the user_id(FK) on Orders
-    - while the User is the One Side and is (mappedBy) Order class field called user - updated 2026-04-13
-  - removed double controllers methods and DTO constructor annotations for non fielded DTOS - - updated 2026-04-13
-  - [x] Finalize Order associations with OrderItem
-  - [x] Review associations with Product and User
-  - [x] Cart holds CartItem
-  - [x] Map Payment to Order - Order is the owner side 
-  - [x] a lot of relationships played around to OneToMany and ManyToOne
-  - [ ] Review relationships and fields
-  - [ ] Inventory relationships and fields
-  - [ ] All fields in place for entities
-  - [ ] User fields
-  - [ ] Profile fields
-  - updated 2026-04/15
+This file tracks important project decisions, the current status of larger tasks, and the reasoning behind them.
+
+## [SC-1] Database Design And Entity Relationships
+
+- Status: In progress
+- Estimated effort: 7 days
+- Started: 2026-04-13
+- Last updated: 2026-04-15
+
+### Summary
+
+This workstream covers the core backend data model for the e-commerce platform. The current focus is on getting entity relationships, ownership, and field design into a coherent state before building more service logic on top.
+
+### Decisions Finalized
+
+- `User` to `Order` is `OneToMany` / `ManyToOne`.
+- `Order` is the owning side of the `User` relationship and holds `user_id` as the foreign key.
+- `Order` to `OrderItem` is `OneToMany` / `ManyToOne`.
+- `Cart` to `CartItem` is `OneToMany` / `ManyToOne`.
+- `Review` belongs to one `Product` and one `User`.
+- `Order` to `Payment` is `OneToOne`, with `Order` as the owning side via `payment_id`.
+- Duplicate controller methods were removed.
+- DTO constructor annotations were removed from DTOs without fields.
+
+### Progress
+
+#### Completed
+
+- [x] Finalize `Order` associations with `OrderItem`
+- [x] Review associations with `Product` and `User`
+- [x] `Cart` holds `CartItem`
+- [x] Map `Payment` to `Order` with `Order` as the owning side
+- [x] Rework several relationships toward clearer `OneToMany` / `ManyToOne` mappings
+
+#### Remaining
+
+- [ ] Finalize `Review` relationships and fields
+- [ ] Finalize `Inventory` relationships and fields
+- [ ] Complete all required entity fields
+- [ ] Complete `User` fields
+- [ ] Complete `Profile` fields
+
+### Notes
+
+- Overall progress is a rough estimate, not a strict percentage.
+- The relationship backbone is much clearer than before, but several entities still need field-level completion and cleanup.

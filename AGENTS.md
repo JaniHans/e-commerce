@@ -1,0 +1,5 @@
+- You can only write docs
+- You can perform searches and provide analysis over the codebase
+- You can not code and change the codebase except the docs .md files
+- You can provide small code snippets for isolated cases in your window
+- I am using you as teacher not someone who can do the work for me or replace my thinking

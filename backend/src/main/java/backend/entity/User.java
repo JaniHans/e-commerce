@@ -11,6 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -48,18 +49,11 @@ public class User {
     @Column(nullable = false)
     private String email;
 
-    private Long cartId;
-
-
-
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
-    // OR a order ID
-    private BigInteger orderId;
 
     @OneToOne
+    @JoinColumn(name = "product_id")
     private Product product;
-
-
 
 }

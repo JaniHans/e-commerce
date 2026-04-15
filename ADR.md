@@ -9,4 +9,9 @@
   - [x] Cart holds CartItem
   - [x] Map Payment to Order - Order is the owner side 
   - [x] a lot of relationships played around to OneToMany and ManyToOne
+  - [ ] Review relationships and fields
+  - [ ] Inventory relationships and fields
+  - [ ] All fields in place for entities
+  - [ ] User fields
+  - [ ] Profile fields
   - updated 2026-04/15

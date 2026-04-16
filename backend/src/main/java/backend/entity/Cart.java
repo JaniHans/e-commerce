@@ -1,4 +1,4 @@
-package backend.entity.tables_created_fields;
+package backend.entity;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

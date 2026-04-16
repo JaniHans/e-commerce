@@ -1,6 +1,5 @@
-package backend.entity.tables_created_fields;
+package backend.entity;
 
-import backend.entity.Product;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;

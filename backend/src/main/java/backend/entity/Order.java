@@ -1,7 +1,5 @@
-package backend.entity.associations;
+package backend.entity;
 
-import backend.entity.User;
-import backend.entity.tables_created_fields.Payment;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -27,9 +25,10 @@ public class Order {
     @GeneratedValue()
     private BigInteger id;
 
-
     // holds cartItem --> orderItem holds products
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "order")
+    // If the relationship is bidirectional,
+    //  the mappedBy() element must be used to specify the relationship field or property of the entity that is the owner of the relationship.
     private ArrayList<OrderItem> orderItems = new ArrayList<>();
 
     @ManyToOne

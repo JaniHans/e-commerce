@@ -1,43 +1,49 @@
-package backend.entity.associations;
+package backend.entity;
 
-import backend.entity.Product;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.sql.Timestamp;
+
 
 @Entity
 @Getter
 @Setter
-@Table(name = "order_item")
-public class OrderItem {
+@Table(name = "cart_item")
+public class CartItem {
     @Id
-    @GeneratedValue(strategy = GenerationType.TABLE) // what this means and why
+    @GeneratedValue(strategy = GenerationType.AUTO) // what this means and why
     private BigInteger id;
+
+    @NotEmpty
+    private String name;
 
     @NotNull
     @Min(1)
     private int quantity;
 
-    @ManyToOne
-    @JoinColumn(name = "order_id")
-    private Order order;
-
-    private boolean discountApplied;
     private BigDecimal unitPriceAtPurchase;
 
+    private Timestamp createdAt;
+    private Timestamp updatedAt;
+
     @ManyToOne
-    @JoinColumn(name = "product_id") // "product_id" --> name of the column, actual value stored is indeed product.id because we reference the product entity
+    @JoinColumn(name = "cart_id")
+    private Cart cart;
+
+    @ManyToOne // valid unidirectional relationship with product
+    @JoinColumn(name = "product_id")
     private Product product;
 }

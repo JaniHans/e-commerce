@@ -1,6 +1,5 @@
-package backend.entity.tables_created_fields;
+package backend.entity;
 
-import backend.entity.associations.Order;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,6 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigInteger;
+import java.sql.Timestamp;
 
 @Entity
 @Getter
@@ -24,5 +24,12 @@ public class Payment {
 
     @OneToOne(mappedBy = "payment")
     private Order order;
+
+    private int amount;
+    private String provider;
+    private boolean status;
+
+    private Timestamp createdAt;
+    private Timestamp updatedAt;
 
 }

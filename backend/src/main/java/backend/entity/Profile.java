@@ -19,7 +19,7 @@ import java.util.Date;
 @Entity
 @Getter
 @Setter
-@Table(name = "profiles")
+@Table(name = "profile")
 public class Profile {
 
     @Id
@@ -35,6 +35,6 @@ public class Profile {
     @DateTimeFormat // check what this means actually
     private Date dob;
 
-    @OneToOne(mappedBy = "product")
+    @OneToOne(mappedBy = "profile")
     private User user;
 }

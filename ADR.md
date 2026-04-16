@@ -21,6 +21,7 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - `Cart` to `CartItem` is `OneToMany` / `ManyToOne`.
 - `Review` belongs to one `Product` and one `User`.
 - `Order` to `Payment` is `OneToOne`, with `Order` as the owning side via `payment_id`.
+- `Product` to `OrderItem and CartItem` is `OneToMany`, but `Product` do not hold `CartItems and OrderItems`
 - Duplicate controller methods were removed.
 - DTO constructor annotations were removed from DTOs without fields.
 
@@ -36,11 +37,14 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 #### Remaining
 
-- [ ] Finalize `Review` relationships and fields
-- [ ] Finalize `Inventory` relationships and fields
+- [x] Finalize `Review` relationships and fields
+- [x] Finalize `Inventory` relationships and fields
+- [x] Finalize `Inventory` relationships and fields
 - [ ] Complete all required entity fields
-- [ ] Complete `User` fields
-- [ ] Complete `Profile` fields
+- [] Complete `User` fields
+- [x] Complete `Profile` fields
+- [ ] Complete `Profile` missing fields
+- [ ] Complete `User` missing fields
 
 ### Notes
 

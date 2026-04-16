@@ -1,8 +1,6 @@
 package backend.entity;
 
 
-import backend.entity.associations.Order;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -22,8 +20,7 @@ import jakarta.validation.constraints.NotEmpty;
 import lombok.Getter;
 import lombok.Setter;
 
-
-import java.math.BigInteger;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -49,11 +46,19 @@ public class User {
     @Column(nullable = false)
     private String email;
 
+    private Timestamp createdAt;
+    private Timestamp deletedAt;
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Review class User object
+    private List<Review> reviews = new ArrayList<>();
+
     @OneToOne
-    @JoinColumn(name = "product_id")
-    private Product product;
+    @JoinColumn(name = "profile_id")
+    private Profile profile;
+
+
 
 }

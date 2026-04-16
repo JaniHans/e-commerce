@@ -59,6 +59,4 @@ public class User {
     @JoinColumn(name = "profile_id")
     private Profile profile;
 
-
-
 }

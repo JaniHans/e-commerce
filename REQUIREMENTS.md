@@ -12,53 +12,12 @@
 -[ ] Input validation both client and server side for auth forms
 
 ## ENTITY RELATIONSHIP DIAGRAM
--[ ] Student can explain the chosen database's scalability features and how they support potential growth of the e-commerce platform.
--[ ] Student can explain ACID properties and their importance in e-commerce database design.
--[ ] An Entity Relationship Diagram (ERD) is provided, clearly showing entities, attributes, relationships, primary keys, foreign keys, cardinality, and modality.
+-[x] Student can explain the chosen database's scalability features and how they support potential growth of the e-commerce platform.
+-[x] Student can explain ACID properties and their importance in e-commerce database design.
+-[x] An Entity Relationship Diagram (ERD) is provided, clearly showing entities, attributes, relationships, primary keys, foreign keys, cardinality, and modality.
 -[ ] Student can demonstrate and explain the search implementation including database design and basic text search functionality.
 -[x] The product data model includes all required fields: id, name, description, price, stock quantity, category, brand, images, and weight/dimensions (in both metric and imperial units).
 
-
-
-## Data model
-### Product
-#### Fields
-- id
-- name
-- description
-- price
-- stock quantity
-- category
-- brand
-- images
-- weight/dimensions (metric/imperial)
-
-### User
-#### Fields
-- id
-- firstName
-- lastName
-- email
-- passwordHash
-- DOB
-- roles
-- oauthAccount
-### OAuthAccount
-#### Fields
-- userId
-- provider
-- providerUserId
-
-### RefreshToken
-Storage HttpOnly cookies
-#### Fields
-- userId
-- tokenValue
-- expiry
-- revoked/used state
-- replacement chain
-### PasswordResetToken
-#### Fields
 
 ## Product Functionalty and Design
 -[ ] Products are organized into categories with an intuitive browsing structure
@@ -77,7 +36,7 @@ Storage HttpOnly cookies
 
 ### EXTRA
 -[ ] Authentication system implementation quality, security measures, and user experience.
--[ ] Database design quality, ERD completeness, and adherence to ACID properties.
+-[x] Database design quality, ERD completeness, and adherence to ACID properties.
 -[ ] Product catalog organization, search functionality, and filtering system implementation.
 -[x] Project application is containerized using Docker.
 The project uses Docker to containerize the application and its dependencies. Docker is the only host prerequisite - all other dependencies are managed within containers

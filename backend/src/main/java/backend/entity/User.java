@@ -59,4 +59,8 @@ public class User {
     @JoinColumn(name = "profile_id")
     private Profile profile;
 
+    @OneToOne
+    @JoinColumn(name = "refresh_token_id")
+    private RefreshToken refreshToken;
+
 }

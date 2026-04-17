@@ -8,28 +8,9 @@
 - Docker Desktop or Docker Engine with Docker Compose
 - PowerShell on Windows or a compatible shell
 - A PostgreSQL instance if you do not want to run the database through Docker
-- Google OAuth credentials if OAuth login remains enabled
+- Google OAuth credentials
 
 The project includes the Maven Wrapper, so a separate Maven installation is not required.
-
-## Environment Variables
-
-Use [.env.example](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/.env.example) as the local template:
-
-```powershell
-cp .env.example .env
-```
-
-Then fill in the values required for your local environment. Do not commit real secrets.
-
-## How To Run Tests
-
-PowerShell:
-
-```powershell
-cd backend
-.\mvnw.cmd test
-```
 
 ## Tech Stack
 
@@ -58,20 +39,21 @@ Then update `.env`:
 - add the values required for your local setup
 - if you will run the backend locally instead of in Docker, adjust the datasource host accordingly
 
-### 2. Start PostgreSQL
+### 2. Start PostgreSQL and Backend
 
 ```powershell
 docker compose up --build
 ```
+The backend runs on `http://localhost:8080`.
 
-### 3. Start the backend
+## How To Run Tests
+
+PowerShell:
 
 ```powershell
 cd backend
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd test
 ```
-
-The backend runs on `http://localhost:8080`.
 
 ## API Documentation
 

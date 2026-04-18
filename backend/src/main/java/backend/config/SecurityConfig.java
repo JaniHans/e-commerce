@@ -1,5 +1,6 @@
 package backend.config;
 
+import backend.repository.UserRepository;
 import backend.service.auth.JpaUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
         return http
@@ -30,10 +32,7 @@ public class SecurityConfig {
                                 logout.logoutSuccessUrl("/").permitAll())
                 .build();
     }
-    @Bean
-    public UserDetailsService userDetailsService() {
-        return new JpaUserDetailsService();
-    }
+
     @Bean
     public PasswordEncoder encoder() {
         return new BCryptPasswordEncoder();

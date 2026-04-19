@@ -76,6 +76,6 @@ public class Product {
 
     @ManyToOne
     @JoinColumn(name = "inventory_id")
-    private Inventory inventor;
+    private Inventory inventory;
 
 }

@@ -22,14 +22,10 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
         return http
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/", "/api/signup", "/api/login").permitAll();
+                    auth.requestMatchers("/api/signup", "/api/login").permitAll();
                     auth.anyRequest().authenticated();
                 })
-                .oauth2Login(Customizer.withDefaults())
-                .formLogin( (form) ->
-                        form.loginPage("/login").permitAll())
-                .logout((logout) ->
-                                logout.logoutSuccessUrl("/").permitAll())
+                .httpBasic(Customizer.withDefaults())
                 .build();
     }
 

@@ -20,7 +20,7 @@ run-local.ps1
 *.iws
 *.iml
 *.ipr
-
+/.env
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/

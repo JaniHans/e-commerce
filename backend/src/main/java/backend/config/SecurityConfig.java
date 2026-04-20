@@ -25,6 +25,10 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/signup", "/api/login").permitAll();
                     auth.anyRequest().authenticated();
                 })
+                .formLogin((form) ->
+                        form.loginPage("/login")
+                                .permitAll()
+                )
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }

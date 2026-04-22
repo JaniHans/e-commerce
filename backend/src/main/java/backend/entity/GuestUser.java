@@ -30,9 +30,8 @@ public class GuestUser {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @NotEmpty(message = "First name must not be empty")
     private String firstName;
-    @NotEmpty(message = "Last name must not be empty")
+
     private String lastName;
 
     @Email

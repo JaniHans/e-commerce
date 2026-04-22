@@ -61,6 +61,10 @@ public class User {
     private Profile profile;
 
     @OneToOne
+    @JoinColumn(name = "address_id")
+    private Address address;
+
+    @OneToOne
     @JoinColumn(name = "refresh_token_id")
     private RefreshToken refreshToken;
 

@@ -4,25 +4,25 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import java.util.Date;
+import java.math.BigInteger;
+import java.time.LocalDate;
 
 @Entity
 @Getter
 @Setter
-@Table(name = "profiles")
+@Table(name = "profile")
 public class Profile {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private BigInteger id;
 
     @NotEmpty(message = "First name must not be empty")
     private String firstName;
@@ -31,9 +31,8 @@ public class Profile {
     private String lastName;
 
     @DateTimeFormat // check what this means actually
-    private Date dob;
+    private LocalDate dob;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
+    @OneToOne(mappedBy = "profile")
     private User user;
 }

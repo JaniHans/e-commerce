@@ -9,3 +9,5 @@
 # Editor-based HTTP Client requests
 /httpRequests/
 ../PLAN.MD
+../TASK.md
+../.idea

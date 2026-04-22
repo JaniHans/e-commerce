@@ -8,19 +8,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class AuthController {
 
-    @GetMapping("/login")
-   public String login() {
-       return null;
-   }
+    @GetMapping("/demo")
+    public String demo() {
+        return "You are authenticated";
+    }
 
     @GetMapping("/login")
+    public String login() {
+        return "Trying to login enter credentials";
+    }
+    @GetMapping("/signup")
     public String signup() {
-        return null;
+        return "Trying to sign up, enter credentials";
     }
-    @GetMapping("/home")
-    public String homePageWithoutLogin() {
-        return null;
-    }
-
 
 }

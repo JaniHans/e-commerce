@@ -16,6 +16,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -33,8 +34,8 @@ public class OrderItem {
     @Min(1)
     private int quantity;
 
-    private Timestamp createdAt;
-    private Timestamp updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
     private boolean discountApplied;
     private BigDecimal unitPriceAtPurchase;
 

@@ -10,7 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigInteger;
-import java.sql.Timestamp;
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -25,9 +25,9 @@ public class RefreshToken {
     private String token;
     private boolean isExpired;
     private boolean isRevoked;
-    private Timestamp createdAt;
-    private Timestamp expiredAt;
-    private Timestamp revokedAt;
+    private Instant createdAt;
+    private Instant expiredAt;
+    private Instant revokedAt;
 
     @OneToOne(mappedBy = "refreshToken")
     private User user;

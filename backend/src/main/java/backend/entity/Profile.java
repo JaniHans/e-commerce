@@ -12,7 +12,7 @@ import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigInteger;
-import java.util.Date;
+import java.time.LocalDate;
 
 @Entity
 @Getter
@@ -31,7 +31,7 @@ public class Profile {
     private String lastName;
 
     @DateTimeFormat // check what this means actually
-    private Date dob;
+    private LocalDate dob;
 
     @OneToOne(mappedBy = "profile")
     private User user;

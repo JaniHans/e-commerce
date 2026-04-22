@@ -21,6 +21,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -46,8 +47,8 @@ public class User {
     @Column(nullable = false)
     private String email;
 
-    private Timestamp createdAt;
-    private Timestamp deletedAt;
+    private Instant createdAt;
+    private Instant deletedAt;
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();

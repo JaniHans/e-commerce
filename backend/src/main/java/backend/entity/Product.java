@@ -1,6 +1,7 @@
 package backend.entity;
 
 import backend.enums.Size;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 
 import jakarta.persistence.FetchType;
@@ -47,16 +48,10 @@ public class Product {
     private String brand;
 
     @NotNull
-    private BigDecimal weight; //grams
+    private int weight; //grams
 
-    @NotNull
-    private BigDecimal length; //mm
-
-    @NotNull
-    private BigDecimal width; // mm
-
-    @NotNull
-    private BigDecimal height; // mm
+    @Embedded
+    private Dimension dimension;
 
     private Size size;
 

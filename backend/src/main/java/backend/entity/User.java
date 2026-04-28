@@ -15,6 +15,9 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 
 import lombok.Getter;
@@ -36,15 +39,14 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @NotEmpty(message = "Name may not be empty")
-    @Column(nullable = false)
+    @Min(3)
+    @Max(15)
     private String username;
 
     @NotEmpty
     private String hashedPassword;
 
     @Email
-    @Column(nullable = false)
     private String email;
 
     private Instant createdAt;

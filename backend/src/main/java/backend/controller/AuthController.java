@@ -1,6 +1,12 @@
 package backend.controller;
 
+import backend.dto.login.user.LoginRequest;
+import backend.dto.login.user.SignUpRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,13 +19,16 @@ public class AuthController {
         return "You are authenticated";
     }
 
-    @GetMapping("/login")
-    public String login() {
-        return "Trying to login enter credentials";
+    @PostMapping("/auth/login")
+    public ResponseEntity<String> login(@RequestBody @Valid LoginRequest loginRequest) {
+
     }
-    @GetMapping("/signup")
-    public String signup() {
-        return "Trying to sign up, enter credentials";
+
+    @PostMapping("/auth/signup")
+    public ResponseEntity<String> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
+
+
+
     }
 
 }

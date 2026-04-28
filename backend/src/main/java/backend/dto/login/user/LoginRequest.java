@@ -1,7 +1,8 @@
 package backend.dto.login.user;
 
 
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,10 +14,11 @@ import lombok.Setter;
 @Setter
 public class LoginRequest {
 
-    @NotEmpty
+    @NotBlank(message = "Enter username or email")
+    @Max(30)
     private String userNameOrEmail;
 
-    @NotEmpty
+    @NotBlank(message = "Enter your password")
     private String password;
 
 }

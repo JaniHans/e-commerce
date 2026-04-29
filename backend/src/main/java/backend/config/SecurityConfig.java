@@ -25,7 +25,6 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/signup", "/api/login").permitAll();
                     auth.anyRequest().authenticated();
                 })
-                .httpBasic(Customizer.withDefaults())
                 .build();
     }
     @Bean

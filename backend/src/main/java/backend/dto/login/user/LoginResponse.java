@@ -11,5 +11,6 @@ import lombok.Setter;
 @Setter
 public class LoginResponse {
 
-    String token;
+    private Boolean success;
+    private String token;
 }

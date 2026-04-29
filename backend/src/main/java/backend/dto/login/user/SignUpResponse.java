@@ -14,5 +14,6 @@ import lombok.Setter;
 public class SignUpResponse {
 
 
-    String token;
+    private Boolean success;
+    private String token;
 }

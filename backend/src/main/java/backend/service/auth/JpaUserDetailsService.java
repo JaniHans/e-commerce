@@ -35,7 +35,7 @@ public class JpaUserDetailsService implements UserDetailsService {
                 orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
     }
 
-    private boolean isEmail(String username) {
+    public static boolean isEmail(String username) {
         Pattern pattern = Pattern.compile("^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$", Pattern.CASE_INSENSITIVE);
         Matcher matcher = pattern.matcher(username);
         return matcher.find();

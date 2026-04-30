@@ -6,6 +6,7 @@ import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.service.auth.AuthService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,12 +33,21 @@ public class AuthController {
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest) {
 
     LoginResponse response = authService.login(loginRequest);
-
+    if (!response.getSuccess()) {
+        return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+    }
+    return ResponseEntity.ok(response);
     }
 
     @PostMapping("/auth/signup")
     public ResponseEntity<SignUpResponse> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
 
+        SignUpResponse response = authService.register(signUpRequest);
+        if (!response.getSuccess()) {
+            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+        }
+        return ResponseEntity.ok(response);
+    }
     }
 
-}
+

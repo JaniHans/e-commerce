@@ -21,18 +21,18 @@ public class JpaUserDetailsService implements UserDetailsService {
     private UserRepository userRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String username)  {
+    public UserDetails loadUserByUsername(String identifier)  {
 
         Optional<User> user;
 
-        if (isEmail(username)) {
-            user = userRepository.findUserByEmail(username);
+        if (isEmail(identifier)) {
+            user = userRepository.findUserByEmail(identifier);
         } else {
-            user = userRepository.findUserByUsername(username);
+            user = userRepository.findUserByUsername(identifier);
         }
 
         return user.map(SecurityUser::new).
-                orElseThrow(() -> new UsernameNotFoundException("Username not found" + username));
+                orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
     }
 
     private boolean isEmail(String username) {

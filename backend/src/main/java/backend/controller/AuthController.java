@@ -33,13 +33,10 @@ public class AuthController {
 
     LoginResponse response = authService.login(loginRequest);
 
-
     }
 
     @PostMapping("/auth/signup")
     public ResponseEntity<SignUpResponse> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
-
-
 
     }
 

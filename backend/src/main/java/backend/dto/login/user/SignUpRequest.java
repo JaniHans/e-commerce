@@ -16,7 +16,6 @@ import lombok.Setter;
 public class SignUpRequest {
 
     @NotBlank(message = "Enter username or email")
-    @Max(30)
     private String userNameOrEmail;
     @NotEmpty
     private String password;

@@ -41,10 +41,10 @@ public class GuestUser {
     private Instant createdAt;
     private Instant deletedAt;
 
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guest_user") // user must match the field name of the Order class User object
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Review class User object
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Review class User object
     private List<Review> reviews = new ArrayList<>();
 
 

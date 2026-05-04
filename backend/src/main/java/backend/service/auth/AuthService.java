@@ -11,6 +11,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -41,6 +42,8 @@ public class AuthService {
                 loginRequest.getPassword()
         );
         Authentication result = authenticationManager.authenticate(request);
+
+        JwtEncoder jwtEncoder =
 
         if (!result.isAuthenticated()) {
             return new LoginResponse(false, "you are not logged in");

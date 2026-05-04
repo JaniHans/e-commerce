@@ -35,11 +35,10 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest loginRequest) {
 
-        UserDetails securedUser = jpaUserDetailsService.loadUserByUsername(loginRequest.getUserNameOrEmail());
 
         Authentication request = UsernamePasswordAuthenticationToken.unauthenticated(
-               securedUser.getUsername(),
-                securedUser.getPassword()
+               loginRequest.getUserNameOrEmail(),
+                loginRequest.getPassword()
         );
         Authentication result = authenticationManager.authenticate(request);
 

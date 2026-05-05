@@ -66,8 +66,7 @@ public class User {
     @JoinColumn(name = "address_id")
     private Address address;
 
-    @OneToOne
-    @JoinColumn(name = "refresh_token_id")
-    private RefreshToken refreshToken;
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user")
+    private List<RefreshToken>  refreshTokens = new ArrayList<>();
 
 }

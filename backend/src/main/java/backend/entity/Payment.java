@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
 
@@ -25,7 +26,7 @@ public class Payment {
     @OneToOne(mappedBy = "payment")
     private Order order;
 
-    private int amount;
+    private BigDecimal amount;
     private String provider;
     private boolean status;
 

@@ -33,7 +33,7 @@ public class CartItem {
 
     @NotNull
     @Min(1)
-    private int quantity;
+    private long quantity;
 
     private BigDecimal unitPriceAtPurchase;
 

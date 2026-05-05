@@ -32,7 +32,7 @@ public class OrderItem {
 
     @NotNull
     @Min(1)
-    private int quantity;
+    private long quantity;
 
     private Instant createdAt;
     private Instant updatedAt;

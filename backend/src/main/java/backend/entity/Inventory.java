@@ -18,6 +18,7 @@ public class Inventory {
     @Id
     private Long id;
 
+    private String name;
     //! Join table, primary keys
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "inventory")
     private ArrayList<Product> products = new ArrayList<>();

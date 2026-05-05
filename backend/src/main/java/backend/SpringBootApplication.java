@@ -2,6 +2,7 @@ package backend;
 
 import org.springframework.boot.SpringApplication;
 
+
 @org.springframework.boot.autoconfigure.SpringBootApplication
 public class SpringBootApplication {
 

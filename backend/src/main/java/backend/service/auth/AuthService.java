@@ -43,7 +43,6 @@ public class AuthService {
         );
         Authentication result = authenticationManager.authenticate(request);
 
-        JwtEncoder jwtEncoder =
 
         if (!result.isAuthenticated()) {
             return new LoginResponse(false, "you are not logged in");

@@ -19,7 +19,7 @@ import java.math.BigInteger;
 public class Address {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private BigInteger id;
     private String street;
     private String city;

@@ -60,10 +60,10 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 1: Auth contract
 
-- [ ] Decide final auth endpoint names
-- [ ] Document request/response shapes in `docs/architecture/API-docs.md`
-- [ ] Decide whether refresh token lives only in an `HttpOnly` cookie
-- [ ] Decide the HTTP status codes for login, refresh, logout, and auth failures
+- [x] Decide final auth endpoint names
+- [x] Document request/response shapes in `docs/architecture/API-docs.md`
+- [x] Decide whether refresh token lives only in an `HttpOnly` cookie
+- [x] Decide the HTTP status codes for login, refresh, logout, and auth failures
 
 ### Step 2: Compilable auth baseline
 

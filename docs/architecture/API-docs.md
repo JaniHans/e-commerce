@@ -30,6 +30,44 @@ Write API contract -> implement DTOs/controllers -> test against contract
 
 ## Auth Contract V1
 
+### Security Requirements
+
+The platform is a Business-to-Consumer e-commerce system. Authentication must
+support ordinary customer accounts while leaving room for stronger controls
+around account recovery, OAuth login, token theft, and optional 2FA.
+
+The following requirements are part of the auth contract:
+
+- Email-password authentication is required.
+- OAuth authentication is required, with Google sign-in planned after the first
+  username/email-password flow is stable.
+- Registration must include CAPTCHA verification.
+- Access tokens are JWTs and must be explainable as header, payload, and
+  signature.
+- Access tokens are stored in browser memory, not `localStorage`.
+- Refresh tokens are stored only in `HttpOnly` cookies.
+- Refresh token rotation is required.
+- Refresh tokens are single-use: every successful refresh issues a new refresh
+  token and invalidates the old one.
+- Reuse of an old refresh token must be rejected.
+- Refresh tokens must support server-side revocation.
+- Access tokens must support a revocation mechanism, even if the first
+  implementation starts with short expiry plus later denylist support.
+- Password recovery and reset via email are required.
+- 2FA is optional and user-enabled.
+- Authentication forms require validation on both client and server.
+
+Impact on the first implementation pass:
+
+- Registration must reserve a CAPTCHA field in the request contract now.
+- Login must be designed so it can later return a "2FA required" challenge
+  instead of immediately returning tokens.
+- Refresh-token persistence must model rotation and single-use validation from
+  the beginning.
+- Logout must revoke the active refresh token and clear the cookie.
+- Access-token revocation can be documented now and implemented after the basic
+  login/refresh/logout loop is stable.
+
 ### Design Decisions
 
 - Registration endpoint name: `POST /api/auth/register`
@@ -108,7 +146,8 @@ Request body:
 {
   "username": "maria",
   "email": "maria@example.com",
-  "password": "plain-text-password-from-client"
+  "password": "plain-text-password-from-client",
+  "captchaToken": "<captcha-provider-token>"
 }
 ```
 
@@ -137,6 +176,7 @@ Error responses:
 ```text
 400 Bad Request       malformed JSON or validation failure
 409 Conflict          username or email already exists
+422 Unprocessable Content CAPTCHA verification failed
 500 Internal Server Error unexpected server failure
 ```
 
@@ -145,6 +185,10 @@ Security note:
 Registration errors should avoid giving attackers more information than needed.
 If the product chooses to reveal duplicate username/email, that is a conscious
 UX tradeoff.
+
+CAPTCHA verification is server-side. The frontend may render the CAPTCHA widget,
+but the backend must verify the submitted CAPTCHA token with the CAPTCHA provider
+before creating the user.
 
 ### Login
 
@@ -185,6 +229,23 @@ Set-Cookie: refresh_token=<opaque-token>; HttpOnly; Path=/api/auth; SameSite=Lax
 }
 ```
 
+2FA challenge response:
+
+If the user has 2FA enabled, valid username/email and password do not immediately
+complete login. The backend returns a challenge response instead of tokens.
+
+```text
+Status: 202 Accepted
+```
+
+```json
+{
+  "challengeId": "opaque-login-challenge-id",
+  "type": "totp",
+  "expiresInSeconds": 300
+}
+```
+
 Error responses:
 
 ```text
@@ -197,6 +258,56 @@ Security note:
 
 Use a generic invalid-credentials message. Do not reveal whether the username,
 email, or password was wrong.
+
+The first implementation can skip 2FA execution, but the login service should
+not be designed in a way that makes 2FA impossible to add.
+
+### Verify 2FA Login Challenge
+
+```text
+POST /api/auth/login/2fa
+Authentication: temporary login challenge
+```
+
+Completes login for users who have optional 2FA enabled.
+
+Request body:
+
+```json
+{
+  "challengeId": "opaque-login-challenge-id",
+  "code": "123456"
+}
+```
+
+Success response:
+
+```text
+Status: 200 OK
+Set-Cookie: refresh_token=<opaque-token>; HttpOnly; Path=/api/auth; SameSite=Lax
+```
+
+```json
+{
+  "accessToken": "<jwt-access-token>",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 900,
+  "user": {
+    "id": "uuid",
+    "username": "maria",
+    "email": "maria@example.com"
+  }
+}
+```
+
+Error responses:
+
+```text
+400 Bad Request       malformed JSON or validation failure
+401 Unauthorized      invalid, expired, or already-used challenge
+429 Too Many Requests too many failed 2FA attempts
+500 Internal Server Error unexpected server failure
+```
 
 ### Refresh
 
@@ -248,6 +359,40 @@ Security note:
 The stored refresh token should be revocable. A production-grade design should
 prefer storing a hash of the refresh token instead of the raw token.
 
+Refresh-token rotation rule:
+
+```text
+old refresh token -> accepted once -> revoked/replaced -> new refresh token issued
+old refresh token -> used again -> rejected as reuse
+```
+
+Reuse detection should be treated as a high-risk event. A later implementation
+may revoke the whole token family or all sessions for that user.
+
+Refresh-token state model:
+
+```text
+valid          token can be used for refresh
+rotated        token was used successfully and replaced by a newer token
+revoked        token was explicitly invalidated, usually by logout
+expired        token is past its expiry time
+reused         token was presented again after rotation
+```
+
+For ordinary logout, marking the current refresh token as `revoked` is enough.
+For refresh rotation, the old token should not simply disappear. Keeping a
+record of the old token lets the backend distinguish:
+
+```text
+revoked token used again -> reject
+rotated token used again -> reject and treat as possible token theft
+unknown token -> reject
+```
+
+The first implementation can model this with a validity flag plus timestamps,
+but the production direction should preserve enough state to tell why the token
+is no longer valid.
+
 ### Logout
 
 ```text
@@ -283,6 +428,11 @@ Security note:
 
 Logout should be idempotent from the client perspective. A repeated logout
 request should not create a confusing client error.
+
+For access-token revocation, the first implementation may rely on a short access
+token lifetime. The documented production direction is an access-token denylist
+or equivalent token-version strategy when immediate access-token invalidation is
+required.
 
 ### Current User
 
@@ -373,14 +523,124 @@ Recommended auth error codes:
 validation_failed
 invalid_credentials
 duplicate_account
+captcha_failed
+two_factor_required
+invalid_two_factor_code
 missing_access_token
 invalid_access_token
 expired_access_token
+revoked_access_token
 invalid_refresh_token
 expired_refresh_token
 revoked_refresh_token
+reused_refresh_token
 insufficient_authority
 ```
+
+## Password Recovery Contract
+
+Password recovery is required but is not part of the first login/register pass.
+It must be designed as an email-based reset flow with single-use, expiring reset
+tokens.
+
+### Request Password Reset
+
+```text
+POST /api/auth/password/forgot
+Authentication: public
+```
+
+Request body:
+
+```json
+{
+  "email": "maria@example.com"
+}
+```
+
+Success response:
+
+```text
+Status: 204 No Content
+```
+
+Security rule:
+
+Return the same response whether the email exists or not. Do not leak account
+existence through password recovery.
+
+### Reset Password
+
+```text
+POST /api/auth/password/reset
+Authentication: password-reset token
+```
+
+Request body:
+
+```json
+{
+  "resetToken": "<opaque-reset-token>",
+  "newPassword": "new-plain-text-password-from-client"
+}
+```
+
+Success response:
+
+```text
+Status: 204 No Content
+```
+
+Error responses:
+
+```text
+400 Bad Request       malformed JSON or validation failure
+401 Unauthorized      invalid, expired, or already-used reset token
+500 Internal Server Error unexpected server failure
+```
+
+Security rule:
+
+Reset tokens must be random, short-lived, single-use, and stored server-side in
+a protected form.
+
+## JWT Learning Requirement
+
+Students should be able to explain a JWT as three Base64URL-encoded parts:
+
+```text
+header.payload.signature
+```
+
+Header:
+
+```json
+{
+  "alg": "HS256",
+  "typ": "JWT"
+}
+```
+
+Payload:
+
+```json
+{
+  "sub": "user-id",
+  "iat": 1777982400,
+  "exp": 1777983300,
+  "jti": "token-id"
+}
+```
+
+Signature:
+
+```text
+cryptographic proof that header and payload were issued by the trusted backend
+and were not modified by the client
+```
+
+Do not put passwords, refresh tokens, CAPTCHA tokens, or sensitive profile data
+inside JWT payloads.
 
 ## Future Google Sign-In Contract
 
@@ -441,3 +701,9 @@ Do not mix this into the first username/password implementation pass.
   https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 - OWASP Authentication Cheat Sheet
   https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- OWASP Forgot Password Cheat Sheet
+  https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+- OWASP Multifactor Authentication Cheat Sheet
+  https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+- OWASP JSON Web Token for Java Cheat Sheet
+  https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html

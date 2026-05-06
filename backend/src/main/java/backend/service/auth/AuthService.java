@@ -6,6 +6,7 @@ import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.entity.User;
+import backend.exception.DuplicateException;
 import backend.repository.UserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -60,10 +61,10 @@ public class AuthService {
     public SignUpResponse register(SignUpRequest signUpRequest) {
 
         if (userRepository.existsUserByUsername(signUpRequest.getUserNameOrEmail())) {
-            throw new RuntimeException("Username already exists" + signUpRequest.getUserNameOrEmail());
+            throw new DuplicateException("Duplicate credentials");
         }
         if (userRepository.existsUserByEmail(signUpRequest.getUserNameOrEmail())) {
-            throw new RuntimeException("Email already exists" + signUpRequest.getUserNameOrEmail());
+            throw new DuplicateException("Duplicate credentials");
         }
         User user = new User();
         if (JpaUserDetailsService.isEmail(signUpRequest.getUserNameOrEmail())) {

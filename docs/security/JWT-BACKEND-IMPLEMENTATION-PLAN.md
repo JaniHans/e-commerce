@@ -67,16 +67,16 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 2: Compilable auth baseline
 
-- [ ] Fix unfinished JWT logic in `AuthService`
-- [ ] Remove stale placeholder code and imports
-- [ ] Align auth response DTOs with the real contract
-- [ ] Get the backend compiling cleanly again
+- [x] Fix unfinished JWT logic in `AuthService`
+- [x] Remove stale placeholder code and imports
+- [x] Align auth response DTOs with the real contract
+- [x] Get the backend compiling cleanly again
 
 ### Step 3: Access-token validation model
 
-- [ ] Commit to self-issued JWTs for this phase
-- [ ] Align `SecurityConfig`, JWT beans, and `app.jwt.*` properties
-- [ ] Remove or replace the fake external `issuer-uri` setup
+- [x] Commit to self-issued JWTs for this phase
+- [x] Align `SecurityConfig`, JWT beans, and `app.jwt.*` properties
+- [x] Remove or replace the fake external `issuer-uri` setup
 
 ### Step 4: Refresh-token persistence
 
@@ -87,8 +87,8 @@ Google OAuth and a full authorization server can come later.
 ### Step 5: Registration rules
 
 - [x] Decide whether login is by email, username - decided both
-- [ ] Decide whether `username` is mandatory
-- [ ] Decide whether `email` is mandatory
+- [x] Decide whether `username` is mandatory
+- [x] Decide whether `email` is mandatory
 - [ ] Add or verify DB uniqueness rules for the chosen identity fields
 - [ ] Decide whether registration returns tokens immediately or only a success response
 

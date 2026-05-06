@@ -34,19 +34,19 @@ public class AuthController {
 
     LoginResponse response = authService.login(loginRequest);
     if (!response.getSuccess()) {
-        return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
     }
     return ResponseEntity.ok(response);
     }
 
-    @PostMapping("/auth/signup")
+    @PostMapping("/auth/register")
     public ResponseEntity<SignUpResponse> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
 
         SignUpResponse response = authService.register(signUpRequest);
         if (!response.getSuccess()) {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
-        return ResponseEntity.ok(response);
+        return ResponseEntity.created(response);
     }
     }
 

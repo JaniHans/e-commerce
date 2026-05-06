@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-import java.sql.Time;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -28,6 +28,11 @@ public class JwtTokenService {
     public final JwtEncoder jwtEncoder;
     public final JwtDecoder jwtDecoder;
 
+    /**
+     * Generates a JWT access token for the authenticated user.
+     * @param authentication the authentication object containing the user's credentials and details
+     * @return a string representing the encoded JWT access token
+     */
     public String generateAccessToken(Authentication authentication) {
 
         Instant now = Instant.now();

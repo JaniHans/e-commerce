@@ -2,6 +2,7 @@ package backend.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import javax.crypto.SecretKey;
 import java.time.Duration;
 
 

@@ -86,7 +86,7 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 5: Registration rules
 
-- [ ] Decide whether login is by email, username, or both
+- [x] Decide whether login is by email, username - decided both
 - [ ] Decide whether `username` is mandatory
 - [ ] Decide whether `email` is mandatory
 - [ ] Add or verify DB uniqueness rules for the chosen identity fields

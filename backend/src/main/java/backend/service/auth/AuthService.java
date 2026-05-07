@@ -44,18 +44,16 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest loginRequest) {
 
-        try {
-            Authentication request = UsernamePasswordAuthenticationToken.unauthenticated(
+        Authentication request = UsernamePasswordAuthenticationToken.unauthenticated(
                     loginRequest.getUserNameOrEmail(),
                     loginRequest.getPassword()
             );
-            Authentication result = authenticationManager.authenticate(request);
-            String token = jwtTokenService.generateAccessToken(result);
-            return new LoginResponse(token, "Bearer", jwtProperties.getAccessExpiry().getSeconds());
-        } catch (AuthenticationException e) {
+        Authentication result = authenticationManager.authenticate(request);
 
-        }
 
+        String token = jwtTokenService.generateAccessToken(result);
+
+        return new LoginResponse(token, "Bearer", jwtProperties.getAccessExpiry().getSeconds());
 
     }
     public SignUpResponse register(SignUpRequest signUpRequest) {
@@ -75,6 +73,7 @@ public class AuthService {
         user.setHashedPassword(passwordEncoder.encode(signUpRequest.getPassword()));
         user.setCreatedAt(Instant.now());
         userRepository.save(user);
-        return new SignUpResponse(true, "Account registered");
+
+        return new SignUpResponse(user.getId(), signUpRequest.getUserNameOrEmail(),user.getCreatedAt(),true, "Account registered");
     }
 }

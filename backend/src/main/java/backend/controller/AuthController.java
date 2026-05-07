@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+
 @RestController
 @RequestMapping("/api")
 public class AuthController {
@@ -31,23 +33,14 @@ public class AuthController {
 
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest) {
-
-    LoginResponse response = authService.login(loginRequest);
-    if (!response.getSuccess()) {
-        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-    }
-    return ResponseEntity.ok(response);
+        return ResponseEntity.ok(authService.login(loginRequest));
     }
 
     @PostMapping("/auth/register")
     public ResponseEntity<SignUpResponse> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
-
         SignUpResponse response = authService.register(signUpRequest);
-        if (!response.getSuccess()) {
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
-        }
-        return ResponseEntity.created(response);
+        URI location = URI.create("/api/users" + response.getId());
+        return ResponseEntity.created(location).body(response);
     }
-    }
-
+}
 

@@ -86,17 +86,17 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 5: Registration rules
 
-- [x] Decide whether login is by email, username - decided both
-- [x] Decide whether `username` is mandatory
-- [x] Decide whether `email` is mandatory
+- [x] Decide whether login is by email, username, or both
+- [x] Decide whether `username` is mandatory at registration
+- [x] Decide whether `email` is mandatory at registration
 - [ ] Add or verify DB uniqueness rules for the chosen identity fields
-- [ ] Decide whether registration returns tokens immediately or only a success response
+- [x] Decide whether registration returns tokens immediately or only a success response
 
 ### Step 6: Login flow
 
-- [ ] Authenticate credentials via `AuthenticationManager`
-- [ ] Build the access-token claim set
-- [ ] Mint a short-lived access JWT
+- [x] Authenticate credentials via `AuthenticationManager`
+- [x] Build the access-token claim set
+- [x] Mint a short-lived access JWT
 - [ ] Create a refresh-token record
 - [ ] Set refresh token as an `HttpOnly` cookie
 - [ ] Return the access token in the response body
@@ -279,23 +279,25 @@ Official reading:
 
 ### Step 5: Clean up the user model and registration rules
 
-Registration should be stable before login/refresh.
+Current decision:
 
-Decide the identity rule:
+- registration uses one flexible identifier field: `userNameOrEmail`
+- the identifier may be a username or an email
+- `username` is not mandatory at initial registration
+- `email` is not mandatory at initial registration
+- registration returns a success response only, not tokens
+- login accepts either username or email
+- checkout, order receipts, password recovery, and security notifications require email later
+- email should be verified before checkout and password recovery are treated as production-ready
 
-1. login by email only
-2. login by username only
-3. login by either email or username
+This is a quick-registration model, not a full customer-profile completion model.
 
-Your current code is trying to support "email or username", but the domain model is still weak around that rule.
+The remaining Step 5 work is:
 
-You need to make explicit decisions about:
-
-- whether `username` is mandatory
-- whether `email` is mandatory
-- uniqueness constraints in the DB
-- validation constraints for username/email/password
-- whether registration returns tokens immediately or only a success response
+- add or verify DB uniqueness rules for the chosen identifier columns
+- decide the exact validation constraints for username/email/password
+- document how a username-only account adds and verifies an email later
+- document password-recovery behavior for username-only accounts
 
 Also review error behavior:
 
@@ -369,15 +371,13 @@ The refresh endpoint should:
 6. revoke or supersede the previous refresh token
 7. set the new refresh cookie
 
-Important design question:
-
-- Will you store raw refresh tokens in DB, or only a hash?
-
 Production-oriented answer:
 
 - prefer storing a hash, not the raw refresh token
 
 Also decide how you handle refresh-token reuse detection. That is a strong signal of theft or replay.
+
+- using isRevoked boolean. If both isExpired and isRevoked are true and some one is using it again, that is signaling a theft or replay. Not sure what we should do then, log out all accounts ?
 
 Official reading:
 
@@ -542,8 +542,8 @@ Do this in order:
 
 - [x] Keep `backend/src/main/resources/db/migration` as the only source of truth
 - [x] Remove or stop using `backend/migration/V1__.sql`
-- [ ] Make sure the kept migration includes the `refresh_token` table
-- [ ] Make sure `refresh_token.user_id` has a foreign key to `app_user(id)`
+- [x] Make sure the kept migration includes the `refresh_token` table
+- [x] Make sure `refresh_token.user_id` has a foreign key to `app_user(id)`
 - [x] Stop using `spring.jpa.hibernate.ddl-auto=create-drop`
 - [x] Switch to Flyway-managed schema startup
 

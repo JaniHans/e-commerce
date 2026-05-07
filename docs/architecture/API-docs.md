@@ -30,55 +30,81 @@ Write API contract -> implement DTOs/controllers -> test against contract
 
 ## Auth Contract V1
 
-### Security Requirements
+### Current Implementation Status
 
 The platform is a Business-to-Consumer e-commerce system. Authentication must
 support ordinary customer accounts while leaving room for stronger controls
 around account recovery, OAuth login, token theft, and optional 2FA.
 
-The following requirements are part of the auth contract:
+This document now separates the current implemented contract from future
+security requirements. The backend currently supports:
 
-- Email-password authentication is required.
-- OAuth authentication is required, with Google sign-in planned after the first
-  username/email-password flow is stable.
-- Registration must include CAPTCHA verification.
-- Access tokens are JWTs and must be explainable as header, payload, and
-  signature.
-- Access tokens are stored in browser memory, not `localStorage`.
-- Refresh tokens are stored only in `HttpOnly` cookies.
-- Refresh token rotation is required.
-- Refresh tokens are single-use: every successful refresh issues a new refresh
-  token and invalidates the old one.
-- Reuse of an old refresh token must be rejected.
-- Refresh tokens must support server-side revocation.
-- Access tokens must support a revocation mechanism, even if the first
-  implementation starts with short expiry plus later denylist support.
-- Password recovery and reset via email are required.
-- 2FA is optional and user-enabled.
-- Authentication forms require validation on both client and server.
+- quick registration with one flexible identifier field: `userNameOrEmail`
+- login with the same flexible identifier field
+- access-token issuance on login
+- duplicate-identifier rejection before creating a user
 
-Impact on the first implementation pass:
+The backend does not yet support:
 
-- Registration must reserve a CAPTCHA field in the request contract now.
-- Login must be designed so it can later return a "2FA required" challenge
-  instead of immediately returning tokens.
-- Refresh-token persistence must model rotation and single-use validation from
-  the beginning.
-- Logout must revoke the active refresh token and clear the cookie.
-- Access-token revocation can be documented now and implemented after the basic
-  login/refresh/logout loop is stable.
+- refresh-token cookie issuance during login
+- refresh-token rotation
+- logout and refresh-token revocation
+- CAPTCHA verification
+- email verification
+- password recovery
+- 2FA
+- a stable application-wide JSON error body
 
 ### Design Decisions
 
 - Registration endpoint name: `POST /api/auth/register`
-- Login accepts either username or email in one field: `usernameOrEmail`
+- Registration currently accepts either username or email in one field:
+  `userNameOrEmail`
+- Login accepts either username or email in one field: `userNameOrEmail`
+- Initial registration is intentionally quick: email is not mandatory at account
+  creation time
+- Checkout, order receipts, password recovery, and security notifications require
+  email later
+- Email should become verified before checkout and password recovery are treated
+  as production-ready
 - Access token is returned in the JSON response body
-- Frontend stores the access token in memory only, not `localStorage`
-- Refresh token is delivered only as an `HttpOnly` cookie
-- Refresh token is not returned in any JSON response body
+- Frontend should store the access token in memory only, not `localStorage`
+- Refresh token will be delivered only as an `HttpOnly` cookie once implemented
+- Refresh token must not be returned in any JSON response body
 - Protected API requests use `Authorization: Bearer <accessToken>`
-- Logout revokes the current refresh token server-side and clears the cookie
+- Logout will revoke the current refresh token server-side and clear the cookie
+  once implemented
 - Google sign-in is future scope and is documented separately below
+
+### Account Identity Model
+
+Current registration creates an account using one identifier:
+
+```text
+userNameOrEmail
+```
+
+If the identifier is email-shaped, the user record stores it as `email`. If it
+is not email-shaped, the user record stores it as `username`.
+
+This means the current account invariant is:
+
+```text
+registered account -> password + at least one login identifier
+```
+
+The ecommerce invariant is stricter:
+
+```text
+checkout-capable account -> verified email required
+```
+
+Password recovery is also email-based, so a username-only account is not
+recoverable until an email is added and verified.
+
+The database should still enforce uniqueness for whichever identifier columns
+are used for login. Service-level duplicate checks are not a replacement for
+database-level uniqueness.
 
 ### Token Transport
 
@@ -97,6 +123,7 @@ Location: HttpOnly cookie
 Client storage: browser cookie jar
 Readable by JavaScript: no
 Used by: POST /api/auth/refresh and POST /api/auth/logout
+Status: planned, not currently issued by login/register
 ```
 
 Recommended cookie name:
@@ -136,18 +163,16 @@ POST /api/auth/register
 Authentication: public
 ```
 
-Creates a new user account. For this phase, successful registration also starts
-an authenticated session by returning an access token and setting a refresh
-cookie.
+Creates a new user account with one flexible login identifier. Registration does
+not currently start an authenticated session. The client should call login after
+registration if it wants an access token.
 
 Request body:
 
 ```json
 {
-  "username": "maria",
-  "email": "maria@example.com",
-  "password": "plain-text-password-from-client",
-  "captchaToken": "<captcha-provider-token>"
+  "userNameOrEmail": "maria",
+  "password": "plain-text-password-from-client"
 }
 ```
 
@@ -155,19 +180,17 @@ Success response:
 
 ```text
 Status: 201 Created
-Set-Cookie: refresh_token=<opaque-token>; HttpOnly; Path=/api/auth; SameSite=Lax
+Location: /api/users/<user-id>
+Set-Cookie: none
 ```
 
 ```json
 {
-  "accessToken": "<jwt-access-token>",
-  "tokenType": "Bearer",
-  "expiresInSeconds": 900,
-  "user": {
-    "id": "uuid",
-    "username": "maria",
-    "email": "maria@example.com"
-  }
+  "id": "uuid",
+  "userNameOrEmail": "maria",
+  "createdAt": "2026-05-07T12:00:00Z",
+  "created": true,
+  "message": "Account registered"
 }
 ```
 
@@ -175,20 +198,22 @@ Error responses:
 
 ```text
 400 Bad Request       malformed JSON or validation failure
-409 Conflict          username or email already exists
-422 Unprocessable Content CAPTCHA verification failed
+409 Conflict          identifier already exists
 500 Internal Server Error unexpected server failure
 ```
 
 Security note:
 
 Registration errors should avoid giving attackers more information than needed.
-If the product chooses to reveal duplicate username/email, that is a conscious
-UX tradeoff.
+The current duplicate response should stay generic instead of revealing whether
+the existing account used username or email.
 
-CAPTCHA verification is server-side. The frontend may render the CAPTCHA widget,
-but the backend must verify the submitted CAPTCHA token with the CAPTCHA provider
-before creating the user.
+Future registration hardening:
+
+- CAPTCHA verification should be added server-side.
+- Email collection and verification should be required before checkout.
+- Registration may later return tokens directly, but the current implementation
+  does not.
 
 ### Login
 
@@ -198,13 +223,14 @@ Authentication: public
 ```
 
 Authenticates a user with either username or email plus password. On success,
-the backend returns a short-lived access token and sets a rotated refresh cookie.
+the backend currently returns a short-lived access token. Refresh-cookie issuance
+is planned but not implemented yet.
 
 Request body:
 
 ```json
 {
-  "usernameOrEmail": "maria@example.com",
+  "userNameOrEmail": "maria@example.com",
   "password": "plain-text-password-from-client"
 }
 ```
@@ -213,26 +239,22 @@ Success response:
 
 ```text
 Status: 200 OK
-Set-Cookie: refresh_token=<opaque-token>; HttpOnly; Path=/api/auth; SameSite=Lax
+Set-Cookie: none currently
 ```
 
 ```json
 {
   "accessToken": "<jwt-access-token>",
   "tokenType": "Bearer",
-  "expiresInSeconds": 900,
-  "user": {
-    "id": "uuid",
-    "username": "maria",
-    "email": "maria@example.com"
-  }
+  "expiresIn": 900
 }
 ```
 
 2FA challenge response:
 
-If the user has 2FA enabled, valid username/email and password do not immediately
-complete login. The backend returns a challenge response instead of tokens.
+Planned only. If the user has 2FA enabled in a future implementation, valid
+username/email and password should not immediately complete login. The backend
+should return a challenge response instead of tokens.
 
 ```text
 Status: 202 Accepted
@@ -259,8 +281,7 @@ Security note:
 Use a generic invalid-credentials message. Do not reveal whether the username,
 email, or password was wrong.
 
-The first implementation can skip 2FA execution, but the login service should
-not be designed in a way that makes 2FA impossible to add.
+The current implementation skips 2FA execution.
 
 ### Verify 2FA Login Challenge
 
@@ -269,7 +290,7 @@ POST /api/auth/login/2fa
 Authentication: temporary login challenge
 ```
 
-Completes login for users who have optional 2FA enabled.
+Planned only. Completes login for users who have optional 2FA enabled.
 
 Request body:
 
@@ -316,9 +337,9 @@ POST /api/auth/refresh
 Authentication: refresh_token cookie
 ```
 
-Issues a new access token using the refresh token cookie. Refresh-token rotation
-is required: a successful refresh invalidates the old refresh token and sets a
-new refresh cookie.
+Planned only. Issues a new access token using the refresh token cookie.
+Refresh-token rotation is required: a successful refresh invalidates the old
+refresh token and sets a new refresh cookie.
 
 Request body:
 
@@ -400,9 +421,9 @@ POST /api/auth/logout
 Authentication: refresh_token cookie, access token optional
 ```
 
-Revokes the current refresh token server-side and clears the refresh cookie.
-The access token remains valid until its short expiry unless a future denylist
-or token-version strategy is added.
+Planned only. Revokes the current refresh token server-side and clears the
+refresh cookie. The access token remains valid until its short expiry unless a
+future denylist or token-version strategy is added.
 
 Request body:
 
@@ -441,7 +462,7 @@ GET /api/auth/me
 Authentication: access token required
 ```
 
-Returns the authenticated user represented by the access token.
+Planned only. Returns the authenticated user represented by the access token.
 
 Request header:
 
@@ -473,8 +494,8 @@ Error responses:
 
 ## Protected API Rule
 
-All protected endpoints outside `/api/auth/register`, `/api/auth/login`, and
-`/api/auth/refresh` must require:
+Target rule: all protected endpoints outside `/api/auth/register`,
+`/api/auth/login`, and `/api/auth/refresh` must require:
 
 ```text
 Authorization: Bearer <accessToken>
@@ -489,7 +510,9 @@ Common protected endpoint failures:
 
 ## Standard Error Shape
 
-Use one stable JSON error shape for client-visible failures:
+Target direction: use one stable JSON error shape for client-visible failures.
+The current implementation uses Spring `ProblemDetail` for at least duplicate
+registration and authentication failures.
 
 ```json
 {

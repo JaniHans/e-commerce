@@ -17,6 +17,7 @@ import lombok.Setter;
 public class LoginRequest {
 
     @NotBlank(message = "Enter username or email")
+    @Size(min = 3, max = 20, message = "Username must be between 3 and 20 characters")
     private String userNameOrEmail;
 
     @NotBlank(message = "Enter your password")

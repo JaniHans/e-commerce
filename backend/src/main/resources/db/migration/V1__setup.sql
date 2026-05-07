@@ -5,9 +5,9 @@ CREATE SEQUENCE IF NOT EXISTS refresh_token_seq START WITH 1 INCREMENT BY 50;
 CREATE TABLE app_user
 (
     id              UUID         NOT NULL,
-    username        VARCHAR(255) NOT NULL,
+    username        VARCHAR(255),
     hashed_password VARCHAR(255),
-    email           VARCHAR(255) NOT NULL,
+    email           VARCHAR(255),
     profile_id NUMERIC(38, 0),
     address_id NUMERIC(38, 0),
     created_at TIMESTAMP,

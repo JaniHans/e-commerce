@@ -49,12 +49,5 @@ public class JwtTokenService {
 
     }
 
-    public long extractUserId(String token) {
-
-    }
-
-    public boolean isTokenValid(String token) {
-
-    }
 
 }

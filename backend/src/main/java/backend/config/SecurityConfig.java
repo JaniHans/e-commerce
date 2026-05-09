@@ -1,6 +1,5 @@
 package backend.config;
 
-
 import lombok.AllArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -81,8 +80,6 @@ public class SecurityConfig {
 
         return NimbusJwtDecoder.withSecretKey(secret).build();
     }
-
-
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {

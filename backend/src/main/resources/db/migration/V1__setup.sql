@@ -29,7 +29,7 @@ CREATE TABLE guest_user
 CREATE TABLE refresh_token
 (
     id NUMERIC(38, 0),
-    token VARCHAR(255) NOT NULL,
+    hashed_token VARCHAR(255) NOT NULL,
     is_expired boolean,
     is_revoked boolean,
     created_at TIMESTAMP,
@@ -157,8 +157,6 @@ CREATE TABLE profile
     CONSTRAINT pk_profiles PRIMARY KEY (id)
 );
 
-
-
 CREATE TABLE review
 (
     id                  NUMERIC(38, 0),
@@ -227,7 +225,6 @@ CREATE INDEX idx_orders_user_id ON customer_order(user_id);
 
 ALTER TABLE app_user
     ADD CONSTRAINT uc_app_user_profile UNIQUE (profile_id);
-
 
 ALTER TABLE app_user
     ADD CONSTRAINT uc_app_user_address UNIQUE (address_id);

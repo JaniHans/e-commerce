@@ -10,7 +10,6 @@ public class JwtProperties {
     private Duration accessExpiry;
     private Duration refreshExpiry;
     private String accessSecret;
-    private String refreshSecret;
 
     public Duration getAccessExpiry() {
         return accessExpiry;
@@ -36,11 +35,4 @@ public class JwtProperties {
         this.accessSecret = accessSecret;
     }
 
-    public String getRefreshSecret() {
-        return refreshSecret;
-    }
-
-    public void setRefreshSecret(String refreshSecret) {
-        this.refreshSecret = refreshSecret;
-    }
 }

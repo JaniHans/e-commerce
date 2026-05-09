@@ -14,7 +14,6 @@ import java.util.UUID;
 @Service
 public class JwtTokenService {
 
-
     public JwtTokenService(JwtProperties jwtProperties, JwtEncoder jwtEncoder, JwtDecoder jwtDecoder) {
         this.jwtProperties = jwtProperties;
         this.jwtEncoder = jwtEncoder;

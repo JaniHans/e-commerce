@@ -25,7 +25,7 @@ public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private BigInteger id;
-    private String token;
+    private String hashedToken;
     private boolean isExpired;
     private boolean isRevoked;
     private Instant createdAt;

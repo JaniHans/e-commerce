@@ -10,7 +10,7 @@ public class RefreshTokenGenerator {
 
     private static final SecureRandom secureRandom = new SecureRandom();
 
-    public static String refreshToken() throws NoSuchAlgorithmException {
+    public static byte[] refreshToken() {
 
         // one byte is 8 bits
         // [ byte0 ][ byte1 ][ byte2 ][ byte3 ] ... [ byte31 ]
@@ -21,10 +21,19 @@ public class RefreshTokenGenerator {
         // Base64 encoding for transportation
         String token = Base64.getUrlEncoder().encodeToString(bytes);
 
+        return bytes;
         // Hashing
         // return the algorithm
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-
-        return Base64.getUrlEncoder().encodeToString(digest.digest(bytes));
+    }
+    public static String hashToken(byte array[]) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return Base64.getUrlEncoder().encodeToString(md.digest(array));
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
+    }
+    public static String transportToken(byte array[]) {
+        return Base64.getUrlEncoder().encodeToString(array);
     }
 }

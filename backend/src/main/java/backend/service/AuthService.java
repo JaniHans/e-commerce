@@ -1,4 +1,4 @@
-package backend.service.auth;
+package backend.service;
 
 import backend.config.JwtProperties;
 import backend.dto.login.user.LoginRequest;
@@ -12,13 +12,12 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -50,10 +49,12 @@ public class AuthService {
             );
         Authentication result = authenticationManager.authenticate(request);
 
+        Optional<User> user = userRepository.findUserByEmail(result.getName());
+
 
         String token = jwtTokenService.generateAccessToken(result);
 
-        return new LoginResponse(token, "Bearer", jwtProperties.getAccessExpiry().getSeconds());
+        return new LoginResponse(user.get().getId(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds());
 
     }
     public SignUpResponse register(SignUpRequest signUpRequest) {

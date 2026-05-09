@@ -1,4 +1,4 @@
-package backend.service.auth;
+package backend.service;
 
 
 import backend.entity.User;

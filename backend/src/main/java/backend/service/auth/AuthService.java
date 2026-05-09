@@ -58,22 +58,15 @@ public class AuthService {
     }
     public SignUpResponse register(SignUpRequest signUpRequest) {
 
-        if (userRepository.existsUserByUsername(signUpRequest.getUserNameOrEmail())) {
-            throw new DuplicateException("Duplicate credentials");
-        }
-        if (userRepository.existsUserByEmail(signUpRequest.getUserNameOrEmail())) {
+        if (userRepository.existsUserByEmail(signUpRequest.getEmail())) {
             throw new DuplicateException("Duplicate credentials");
         }
         User user = new User();
-        if (JpaUserDetailsService.isEmail(signUpRequest.getUserNameOrEmail())) {
-            user.setEmail(signUpRequest.getUserNameOrEmail());
-        } else {
-            user.setUsername(signUpRequest.getUserNameOrEmail());
-        }
+        user.setEmail(signUpRequest.getEmail());
         user.setHashedPassword(passwordEncoder.encode(signUpRequest.getPassword()));
         user.setCreatedAt(Instant.now());
         userRepository.save(user);
 
-        return new SignUpResponse(user.getId(), signUpRequest.getUserNameOrEmail(),user.getCreatedAt(),true, "Account registered");
+        return new SignUpResponse(user.getId(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered");
     }
 }

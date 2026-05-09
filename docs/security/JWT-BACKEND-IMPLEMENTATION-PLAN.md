@@ -80,9 +80,9 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 4: Refresh-token persistence
 
-- [ ] Finalize the one-user-to-many-refresh-tokens model
-- [ ] Decide refresh-token columns needed for expiry, revocation, and rotation
-- [ ] Move schema ownership fully to Flyway for auth tables
+- [x] Finalize the one-user-to-many-refresh-tokens model
+- [x] Decide refresh-token columns needed for expiry, revocation, and rotation
+- [x] Move schema ownership fully to Flyway for auth tables
 
 ### Step 5: Registration rules
 

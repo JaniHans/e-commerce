@@ -5,11 +5,12 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 
+
 public class RefreshTokenGenerator {
 
     private static final SecureRandom secureRandom = new SecureRandom();
 
-    public String refreshToken() throws NoSuchAlgorithmException {
+    public static String refreshToken() throws NoSuchAlgorithmException {
 
         // one byte is 8 bits
         // [ byte0 ][ byte1 ][ byte2 ][ byte3 ] ... [ byte31 ]

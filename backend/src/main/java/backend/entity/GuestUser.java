@@ -24,7 +24,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @Table(name = "guest_user")
-public class GuestUser extends User {
+public class GuestUser  {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

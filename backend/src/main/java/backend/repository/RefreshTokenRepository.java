@@ -1,11 +1,11 @@
 package backend.repository;
 
-import backend.entity.User;
+import backend.entity.RefreshToken;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.math.BigInteger;
 
-import java.util.UUID;
 
-public interface RefreshTokenRepository extends JpaRepository<User, UUID> {
+public interface RefreshTokenRepository extends JpaRepository<RefreshToken, BigInteger> {
 
 
 }

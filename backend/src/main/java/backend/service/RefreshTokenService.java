@@ -9,6 +9,7 @@ import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -38,6 +39,8 @@ public class RefreshTokenService {
         String token = RefreshTokenGenerator.transportToken(refreshTokenArray);
         refreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
 
+        List<RefreshToken> refreshTokens = user.getRefreshTokens();
+
 
         refreshToken.setExpired(false);
         refreshToken.setRevoked(false);
@@ -46,7 +49,13 @@ public class RefreshTokenService {
         user.getRefreshTokens().add(refreshToken);
         refreshToken.setUser(user);
         userRepository.save(user);
+        refreshTokenRepository.save(refreshToken);
 
         return new RefreshTokenDto(token, refreshToken.getExpiredAt());
+    }
+
+    private void revokePreviousTokens(List<RefreshToken> refreshTokens) {
+        //
+
     }
 }

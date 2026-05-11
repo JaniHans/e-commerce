@@ -24,14 +24,13 @@ import java.util.UUID;
 @Getter
 @Setter
 @Table(name = "guest_user")
-public class GuestUser {
+public class GuestUser extends User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String firstName;
-
     private String lastName;
 
     @Email

@@ -5,10 +5,10 @@ import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
-import backend.repository.RefreshTokenRepository;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,18 +46,22 @@ public class AuthController {
     }
 
     @PostMapping("/auth/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest) {
+    public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest, HttpServletResponse httpResponse) {
 
         LoginResponse response = authService.login(loginRequest);
 
         // call refreshTokenService
         RefreshTokenDto tokenDto = refreshTokenService.generateRefreshToken(response.getId());
-        Cookie cookie = new Cookie("refresh", tokenDto.getHashedRefresh());
+        Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
         cookie.setMaxAge(tokenDto.getExp().getNano());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true);
+        cookie.setHttpOnly(false);
+        cookie.setSecure(false);
+
+        httpResponse.addCookie(cookie);
+
 
         return ResponseEntity.ok(response);
+
     }
 
     @PostMapping("/auth/register")

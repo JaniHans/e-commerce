@@ -13,6 +13,6 @@ import java.time.Instant;
 @Setter
 public class RefreshTokenDto {
 
-    private String hashedRefresh;
+    private String refreshToken;
     private Instant exp;
 }

@@ -59,7 +59,6 @@ public class AuthController {
 
         httpResponse.addCookie(cookie);
 
-
         return ResponseEntity.ok(response);
 
     }

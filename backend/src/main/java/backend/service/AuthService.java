@@ -54,7 +54,7 @@ public class AuthService {
 
         String token = jwtTokenService.generateAccessToken(result);
 
-        return new LoginResponse(user.get().getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds());
+        return new LoginResponse(user.get().getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in");
 
     }
     public SignUpResponse register(SignUpRequest signUpRequest) {

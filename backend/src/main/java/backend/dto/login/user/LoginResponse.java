@@ -13,7 +13,7 @@ import java.util.UUID;
 @Setter
 public class LoginResponse {
 
-    private UUID id;
+    private String id;
     private String accessToken;
     private String tokenType;
     private long expiresIn;

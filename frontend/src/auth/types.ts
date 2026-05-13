@@ -4,25 +4,25 @@ export type LoginRequest = {
 }
 
 export type RegisterRequest = {
-    userNameOrEmail: string;
+    email: string;
     password: string;
 }
 
 export type LoginResponse = | {
-    success : true;
-    token : string;
-    } | {
-    success: false;
-    errorMessage: string;
+    id : string;
+    accessToken : string;
+    tokenType : string;
+    expiresIn : bigint;
 }
 
 
 export type RegisterResponse= | {
-    success: true;
-    token: string;
-    } | {
-    success: false;
-    errorMessage: string;
+    id : string;
+    email: string;
+    createdAt? : string;
+    created : boolean;
+    message : string;
+
 }
 
 export type reqisterRequestFunction = (request: RegisterRequest) => Promise<RegisterResponse>;

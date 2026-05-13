@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
@@ -51,7 +52,7 @@ public class AuthController {
         LoginResponse response = authService.login(loginRequest);
 
         // call refreshTokenService
-        RefreshTokenDto tokenDto = refreshTokenService.generateRefreshToken(response.getId());
+        RefreshTokenDto tokenDto = refreshTokenService.generateRefreshToken(UUID.fromString(response.getId()));
         Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
         cookie.setMaxAge(tokenDto.getExp().getNano());
         cookie.setHttpOnly(false);

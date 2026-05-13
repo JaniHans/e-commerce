@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
-import java.util.UUID;
+
 
 @NoArgsConstructor
 @AllArgsConstructor
@@ -17,8 +17,8 @@ import java.util.UUID;
 public class SignUpResponse {
 
 
-    private UUID id;
-    private String userNameOrEmail;
+    private String id;
+    private String email;
     private Instant createdAt;
     private boolean created;
     private String message;

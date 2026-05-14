@@ -14,8 +14,7 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
         if (!response.ok) {
             throw new Error("Invalid response");
         }
-        console.log(response.json())
-        return await response.json();
+        return await response.json()
 
     } catch (e) {
         throw new Error("Invalid response");
@@ -35,7 +34,6 @@ export async function register(request : RegisterRequest) : Promise<RegisterResp
         if (!response.ok) {
             throw new Error("Invalid response");
         }
-        console.log(response.json())
         return await response.json();
 
     } catch (e) {

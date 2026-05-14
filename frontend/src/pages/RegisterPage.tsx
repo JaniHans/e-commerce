@@ -8,7 +8,7 @@ function RegisterPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [message, setMessage] = useState("");
-    const [loading, setLoading] = useState(false);
+    // const [loading, setLoading] = useState(false);
 
     const handleSubmit = async () => {
 
@@ -17,7 +17,7 @@ function RegisterPage() {
             password : password,
         };
         const response : RegisterResponse = await register(request)
-        setLoading(true);
+
         console.log(response)
         setMessage(response.message)
 
@@ -41,6 +41,8 @@ function RegisterPage() {
                         <div className="mt-2">
                             <input
                                 id="email"
+                                value={email}
+                                onChange={(e) => { setEmail(e.target.value)}}
                                 name="email"
                                 type="email"
                                 required
@@ -65,6 +67,8 @@ function RegisterPage() {
                                 id="password"
                                 name="password"
                                 type="password"
+                                value={email}
+                                onChange={(e) => { setPassword(e.target.value)}}
                                 required
                                 autoComplete="current-password"
                                 className="block w-full rounded-2xl border border-[#d7c3a5] bg-white px-4 py-2.5 text-base text-stone-900 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-[#c8a97e] sm:text-sm/6"
@@ -73,6 +77,7 @@ function RegisterPage() {
                     </div>
                     <div>
                         <button
+                            onClick={handleSubmit}
                             type="submit"
                             className="flex w-full justify-center rounded-2xl bg-[#1f1a17] px-3 py-2.5 text-sm/6 font-semibold text-[#f7f3eb] hover:bg-[#342a24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a97e]">
                             Log in
@@ -85,6 +90,7 @@ function RegisterPage() {
                         Log in here
                     </a>
                 </p>
+                <div>{message}</div>
             </div>
         </div>
     );

@@ -1,23 +1,29 @@
 import {login} from "../auth/api.ts";
 import type {LoginRequest, LoginResponse} from "../auth/types.ts";
 import {useState} from "react";
+import * as React from "react";
 
 function LoginPage() {
 
     const [username, setUserName] = useState('');
     const [password, setPassword] = useState('');
-    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async () => {
 
+    async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
+        event.preventDefault();
 
         const request : LoginRequest = {
             userNameOrEmail : username,
             password : password,
         };
-        setLoading(true);
-        const response : LoginResponse = await login(request)
-        console.log(response)
+
+        try {
+            const response : LoginResponse  = await login(request)
+            console.log(response)
+        } catch (e) {
+            console.log(e)
+        }
+
 
     }
 
@@ -33,7 +39,7 @@ function LoginPage() {
                     <h2 className="mt-10 text-center text-2xl/9 font-bold tracking-tight text-stone-900">Log in to your account</h2>
                 </div>
                 <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-                    <form action="#" method="POST" className="space-y-6" id="login">
+                    <form onSubmit={handleSubmit} action="#" method="POST" className="space-y-6" id="login">
                         <div>
                             <label htmlFor="email" className="block text-sm/6 font-medium text-stone-700">
                                 Email address
@@ -41,6 +47,8 @@ function LoginPage() {
                             <div className="mt-2">
                                 <input
                                     id="email"
+                                    value={username}
+                                    onChange={(e) => { setUserName(e.target.value)}}
                                     name="email"
                                     type="email"
                                     required
@@ -63,6 +71,8 @@ function LoginPage() {
                             <div className="mt-2">
                                 <input
                                     id="password"
+                                    value={password}
+                                    onChange={(e) => { setPassword(e.target.value)}}
                                     name="password"
                                     type="password"
                                     required
@@ -88,6 +98,7 @@ function LoginPage() {
                             Sign Up Here
                         </a>
                     </p>
+
                 </div>
             </div>
     );

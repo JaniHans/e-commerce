@@ -12,6 +12,7 @@ import lombok.Setter;
 
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -23,6 +24,7 @@ public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private BigInteger id;
+    private UUID familyId;
     private String hashedToken;
     private boolean isExpired;
     private boolean isRevoked;

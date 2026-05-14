@@ -52,7 +52,7 @@ public class AuthService {
         Optional<User> user = userRepository.findUserByEmail(result.getName());
 
 
-        String token = jwtTokenService.generateAccessToken(result);
+        String token = jwtTokenService.generateAccessTokenOnLogin(result);
 
         return new LoginResponse(user.get().getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in");
 
@@ -67,6 +67,8 @@ public class AuthService {
         user.setHashedPassword(passwordEncoder.encode(signUpRequest.getPassword()));
         user.setCreatedAt(Instant.now());
         userRepository.save(user);
+
+
 
         return new SignUpResponse(user.getId().toString(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered");
     }

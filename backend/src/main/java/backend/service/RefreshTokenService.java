@@ -2,36 +2,39 @@ package backend.service;
 
 import backend.config.JwtProperties;
 import backend.dto.login.user.RefreshTokenDto;
+import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.entity.RefreshToken;
 import backend.entity.User;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+
 import java.time.Instant;
 import java.util.List;
+
 import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
 
 
-    private final UserRepository userRepository;
-
-    public RefreshTokenService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository, JwtProperties jwtProperties) {
+    public RefreshTokenService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository, JwtProperties jwtProperties, JwtTokenService jwtTokenService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.jwtProperties = jwtProperties;
+        this.jwtTokenService = jwtTokenService;
     }
 
+    private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtProperties jwtProperties;
+    private final JwtTokenService jwtTokenService;
 
-
-    public RefreshTokenDto generateRefreshToken(UUID userId) {
+    public RefreshTokenDto issueInitialRefreshToken(UUID userId) {
 
         User user = userRepository.findById(userId).orElseThrow(() ->  new RuntimeException("User with this " + userId + " not found"));
-
         RefreshToken refreshToken = new RefreshToken();
 
         //! RefreshTokenGenerator
@@ -39,13 +42,13 @@ public class RefreshTokenService {
         String token = RefreshTokenGenerator.transportToken(refreshTokenArray);
         refreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
 
-        List<RefreshToken> refreshTokens = user.getRefreshTokens();
 
-
+        refreshToken.setFamilyId(UUID.randomUUID());
         refreshToken.setExpired(false);
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(Instant.now());
         refreshToken.setExpiredAt(Instant.ofEpochSecond(jwtProperties.getRefreshExpiry().getSeconds()));
+
         user.getRefreshTokens().add(refreshToken);
         refreshToken.setUser(user);
         userRepository.save(user);
@@ -56,6 +59,49 @@ public class RefreshTokenService {
 
     private void revokePreviousTokens(List<RefreshToken> refreshTokens) {
         //
+        // kui ainult üks kehtib siis
 
+    }
+    public RefreshTokenRotationDto rotateRefreshToken(String rawToken) {
+
+        RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
+
+        // conditionals
+        if (refreshToken.isRevoked()) {
+            revokePreviousTokens(refreshTokenRepository.getRefreshTokenByFamilyId(refreshToken.getFamilyId()));
+            throw new BadCredentialsException("Authentication failed, bad request");
+        }
+        if (refreshToken.getExpiredAt().isBefore(Instant.now())) {
+            refreshToken.setExpired(true);
+           setRevoked(refreshToken);
+        } else {
+            refreshToken.setRevoked(true);
+            setRevoked(refreshToken);
+        }
+
+        RefreshToken newRefreshToken = new RefreshToken();
+
+        //! RefreshTokenGenerator
+        byte refreshTokenArray[] = RefreshTokenGenerator.refreshToken();
+        String token = RefreshTokenGenerator.transportToken(refreshTokenArray);
+        refreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
+
+        newRefreshToken.setFamilyId(refreshToken.getFamilyId());
+        newRefreshToken.setExpired(false);
+        newRefreshToken.setRevoked(false);
+        newRefreshToken.setCreatedAt(Instant.now());
+        newRefreshToken.setExpiredAt(Instant.ofEpochSecond(jwtProperties.getRefreshExpiry().getSeconds()));
+
+        refreshToken.getUser().getRefreshTokens().add(newRefreshToken);
+        newRefreshToken.setUser(refreshToken.getUser());
+        refreshTokenRepository.save(newRefreshToken);
+
+        String accessToken = jwtTokenService.generateAccessTokenOnRefresh(refreshToken.getUser());
+
+        return new RefreshTokenRotationDto(token, refreshToken.getExpiredAt(), accessToken);
+    }
+    private void setRevoked(RefreshToken refreshToken) {
+        refreshToken.setRevoked(true);
+        refreshToken.setRevokedAt(Instant.now());
     }
 }

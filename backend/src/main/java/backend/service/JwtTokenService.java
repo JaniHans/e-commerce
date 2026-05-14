@@ -1,6 +1,7 @@
 package backend.service;
 
 import backend.config.JwtProperties;
+import backend.entity.User;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -29,7 +30,7 @@ public class JwtTokenService {
      * @param authentication the authentication object containing the user's credentials and details
      * @return a string representing the encoded JWT access token
      */
-    public String generateAccessToken(Authentication authentication) {
+    public String generateAccessTokenOnLogin(Authentication authentication) {
 
         Instant now = Instant.now();
 
@@ -45,6 +46,30 @@ public class JwtTokenService {
                        .expiresAt(exp)
                        .id(jti)
                        .build())).getTokenValue();
+
+    }
+
+    /**
+     * Generates a JWT access token for the authenticated user.
+     * @param user the authentication object containing the user's credentials and details
+     * @return a string representing the encoded JWT access token
+     */
+    public String generateAccessTokenOnRefresh(User user) {
+
+        Instant now = Instant.now();
+
+        String subject = user.getEmail(); // subject
+        Instant iat = now; // iat
+        Instant exp = now.plus(jwtProperties.getAccessExpiry()); // exp
+        String jti = UUID.randomUUID().toString(); // unique ID
+
+        return jwtEncoder.encode(JwtEncoderParameters.from(
+                JwtClaimsSet.builder()
+                        .subject(subject)
+                        .issuedAt(iat)
+                        .expiresAt(exp)
+                        .id(jti)
+                        .build())).getTokenValue();
 
     }
 

@@ -22,10 +22,10 @@ public class RefreshTokenGenerator {
         String token = Base64.getUrlEncoder().encodeToString(bytes);
 
         return bytes;
-        // Hashing
-        // return the algorithm
     }
     public static String hashToken(byte array[]) {
+        // Hashing
+
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return Base64.getUrlEncoder().encodeToString(md.digest(array));
@@ -35,5 +35,8 @@ public class RefreshTokenGenerator {
     }
     public static String transportToken(byte array[]) {
         return Base64.getUrlEncoder().encodeToString(array);
+    }
+    public static byte[] transportedTokenToBytes(String token) {
+        return Base64.getUrlDecoder().decode(token);
     }
 }

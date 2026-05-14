@@ -8,6 +8,7 @@ import backend.entity.User;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +17,7 @@ import java.util.List;
 
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class RefreshTokenService {
 
@@ -57,18 +59,14 @@ public class RefreshTokenService {
         return new RefreshTokenDto(token, refreshToken.getExpiredAt());
     }
 
-    private void revokePreviousTokens(List<RefreshToken> refreshTokens) {
-        //
-        // kui ainult üks kehtib siis
-
-    }
     public RefreshTokenRotationDto rotateRefreshToken(String rawToken) {
 
         RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
 
         // conditionals
         if (refreshToken.isRevoked()) {
-            revokePreviousTokens(refreshTokenRepository.getRefreshTokenByFamilyId(refreshToken.getFamilyId()));
+         int count = refreshTokenRepository.revokeAllTokensInThatFamily(refreshToken.getFamilyId());
+            log.info("Logged out all tokens from this family current count: {}", count);
             throw new BadCredentialsException("Authentication failed, bad request");
         }
         if (refreshToken.getExpiredAt().isBefore(Instant.now())) {

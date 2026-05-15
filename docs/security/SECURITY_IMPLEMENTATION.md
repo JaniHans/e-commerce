@@ -97,14 +97,14 @@ Google OAuth and a full authorization server can come later.
 - [x] Authenticate credentials via `AuthenticationManager`
 - [x] Build the access-token claim set
 - [x] Mint a short-lived access JWT
-- [ ] Create a refresh-token record
-- [ ] Set refresh token as an `HttpOnly` cookie
-- [ ] Return the access token in the response body
+- [x] Create a refresh-token record
+- [x] Set refresh token as an `HttpOnly` cookie
+- [x] Return the access token in the response body
 
 ### Step 7: Protected endpoints
 
 - [ ] Configure bearer-token processing in `SecurityFilterChain`
-- [ ] Configure JWT decode/verify for protected endpoints
+- [x] Configure JWT decode/verify for protected endpoints
 - [ ] Map claims to authorities if roles are used
 - [ ] Verify one protected endpoint without token returns `401`
 - [ ] Verify one protected endpoint with valid token returns `200`
@@ -112,11 +112,11 @@ Google OAuth and a full authorization server can come later.
 
 ### Step 8: Refresh flow
 
-- [ ] Implement `/api/auth/refresh`
-- [ ] Read refresh token from cookie
-- [ ] Reject missing, expired, revoked, or reused refresh tokens
-- [ ] Rotate refresh token on successful refresh
-- [ ] Issue a new access token on successful refresh
+- [x] Implement `/api/auth/refresh`
+- [x] Read refresh token from cookie
+- [x] Reject missing, expired, revoked, or reused refresh tokens
+- [x] Rotate refresh token on successful refresh
+- [x] Issue a new access token on successful refresh
 
 ### Step 9: Logout and revocation
 

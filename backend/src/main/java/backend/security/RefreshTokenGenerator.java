@@ -25,7 +25,6 @@ public class RefreshTokenGenerator {
     }
     public static String hashToken(byte array[]) {
         // Hashing
-
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return Base64.getUrlEncoder().encodeToString(md.digest(array));

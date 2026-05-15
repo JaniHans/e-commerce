@@ -25,5 +25,12 @@ export type RegisterResponse= | {
 
 }
 
+export type AuthResponse = {
+    accessToken : string;
+    tokenType : string;
+    expiresIn : bigint;
+    message : string;
+}
+
 export type reqisterRequestFunction = (request: RegisterRequest) => Promise<RegisterResponse>;
 export type loginRequestFunction = (request : LoginRequest) => Promise<LoginResponse>;

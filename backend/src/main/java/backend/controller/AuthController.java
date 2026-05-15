@@ -1,5 +1,7 @@
 package backend.controller;
 
+import backend.config.JwtProperties;
+import backend.dto.login.user.AuthResponse;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,10 +38,12 @@ public class AuthController {
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
+    private final JwtProperties jwtProperties;
 
-    public AuthController(AuthService authService, RefreshTokenService refreshTokenService) {
+    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
+        this.jwtProperties = jwtProperties;
     }
 
     @GetMapping("/demo")
@@ -58,7 +63,7 @@ public class AuthController {
         // call refreshTokenService
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
         Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
-        cookie.setMaxAge(tokenDto.getExp().getNano());
+        cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
         cookie.setHttpOnly(false);
         cookie.setSecure(false);
 
@@ -76,19 +81,28 @@ public class AuthController {
         return ResponseEntity.created(location).body(response);
     }
     @PostMapping("/auth/refresh")
-    public ResponseEntity<?> refresh(HttpServletRequest request) {
+    public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 
-        Optional<Cookie> cookie = Arrays.stream(request.getCookies()).filter(cookie1 -> cookie1.getName().equals("refresh")).findFirst();
-
-        if (cookie.isEmpty()) {
-            //TODO Trigger logout
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
-        Cookie cookie1 = cookie.get();
+        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
+        if (optionalCookie.isEmpty()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
+        Cookie cookie = optionalCookie.get();
 
-        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie1.getName());
+        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie.getValue());
 
+        Cookie newCookie = new Cookie("refresh", refreshTokenRotationDto.getRefreshToken());
+        newCookie.setMaxAge((int) refreshTokenRotationDto.getExp().toSeconds());
+        newCookie.setHttpOnly(false);
+        newCookie.setSecure(false);
 
+        httpResponse.addCookie(newCookie);
 
+        return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
     }
 }
 

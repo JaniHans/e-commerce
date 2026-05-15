@@ -56,7 +56,7 @@ public class RefreshTokenService {
         userRepository.save(user);
         refreshTokenRepository.save(refreshToken);
 
-        return new RefreshTokenDto(token, refreshToken.getExpiredAt());
+        return new RefreshTokenDto(token, jwtProperties.getRefreshExpiry());
     }
 
     public RefreshTokenRotationDto rotateRefreshToken(String rawToken) {
@@ -89,14 +89,13 @@ public class RefreshTokenService {
         newRefreshToken.setRevoked(false);
         newRefreshToken.setCreatedAt(Instant.now());
         newRefreshToken.setExpiredAt(Instant.ofEpochSecond(jwtProperties.getRefreshExpiry().getSeconds()));
-
         refreshToken.getUser().getRefreshTokens().add(newRefreshToken);
         newRefreshToken.setUser(refreshToken.getUser());
         refreshTokenRepository.save(newRefreshToken);
 
         String accessToken = jwtTokenService.generateAccessTokenOnRefresh(refreshToken.getUser());
 
-        return new RefreshTokenRotationDto(token, refreshToken.getExpiredAt(), accessToken);
+        return new RefreshTokenRotationDto(token, jwtProperties.getRefreshExpiry(), accessToken);
     }
     private void setRevoked(RefreshToken refreshToken) {
         refreshToken.setRevoked(true);

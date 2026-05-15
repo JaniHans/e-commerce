@@ -7,6 +7,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.jwt")
 public class JwtProperties {
 
+    // config binds duration with string d means day min means minutes etc and converts it into seconds
     private Duration accessExpiry;
     private Duration refreshExpiry;
     private String accessSecret;

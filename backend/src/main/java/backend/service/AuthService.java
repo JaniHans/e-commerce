@@ -69,7 +69,6 @@ public class AuthService {
         userRepository.save(user);
 
 
-
         return new SignUpResponse(user.getId().toString(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered");
     }
 }

@@ -5,7 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.Instant;
+import java.time.Duration;
+
 
 @NoArgsConstructor
 @AllArgsConstructor
@@ -14,6 +15,6 @@ import java.time.Instant;
 public class RefreshTokenRotationDto {
 
     private String refreshToken;
-    private Instant exp;
+    private Duration exp;
     private String accessToken;
 }

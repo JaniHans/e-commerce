@@ -14,7 +14,6 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import lombok.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -96,7 +95,6 @@ public class AuthController {
         Cookie cookie = optionalCookie.get();
 
         RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie.getValue());
-
         Cookie newCookie = new Cookie("refresh", refreshTokenRotationDto.getRefreshToken());
         newCookie.setMaxAge((int) refreshTokenRotationDto.getExp().toSeconds());
         newCookie.setHttpOnly(true);

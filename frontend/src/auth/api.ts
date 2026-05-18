@@ -1,9 +1,10 @@
 import type {AuthResponse, LoginRequest, LoginResponse, RegisterRequest, RegisterResponse} from "./types.ts";
 
+const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
 
 export async function login(request : LoginRequest) : Promise<LoginResponse> {
     try {
-        const response = await fetch('http://localhost:8080/api/auth/login', {
+        const response = await fetch(`${baseUrl}/auth/login`, {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",
@@ -23,7 +24,7 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
 
 export async function register(request : RegisterRequest) : Promise<RegisterResponse> {
     try {
-        const response = await fetch('http://localhost:8080/api/auth/signup', {
+        const response = await fetch(`${baseUrl}/auth/signup`, {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",
@@ -43,7 +44,7 @@ export async function register(request : RegisterRequest) : Promise<RegisterResp
 
 export async function refresh() : Promise<AuthResponse> {
     try {
-        const response = await fetch('http://localhost:8080/api/auth/refresh', {
+        const response = await fetch(`${baseUrl}/auth/refresh`, {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",

@@ -32,5 +32,3 @@ export type AuthResponse = {
     message : string;
 }
 
-export type reqisterRequestFunction = (request: RegisterRequest) => Promise<RegisterResponse>;
-export type loginRequestFunction = (request : LoginRequest) => Promise<LoginResponse>;

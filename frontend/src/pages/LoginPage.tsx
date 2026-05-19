@@ -3,6 +3,7 @@ import type {LoginRequest, LoginResponse} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
 
+
 function LoginPage() {
 
     const [username, setUserName] = useState('');
@@ -66,7 +67,7 @@ function LoginPage() {
                                 name="password"
                                 type="password"
                                 required
-                                autoComplete="current-password"
+
                             />
                         </div>
                     </div>

@@ -3,6 +3,7 @@ import {useState} from "react";
 import type { RegisterRequest, RegisterResponse} from "../auth/types.ts";
 
 
+
 function RegisterPage() {
 
     const [email, setEmail] = useState('');
@@ -25,6 +26,7 @@ function RegisterPage() {
 
     return (
         <div>
+
             <div>
                 <h2>Log in to your account</h2>
             </div>

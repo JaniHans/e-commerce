@@ -1,6 +1,7 @@
 import { register} from "../auth/api.ts";
 import {useState} from "react";
 import type { RegisterRequest, RegisterResponse} from "../auth/types.ts";
+import * as React from "react";
 
 
 
@@ -25,18 +26,22 @@ function RegisterPage() {
     }
 
     return (
-        <div>
-
-            <div>
-                <h2>Log in to your account</h2>
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+            <div className="mb-5 flex flex-col items-center">
+                <img src="" alt="logo"/>
+                <span className="mt-1 text-sm font-semibold tracking-[0.28em] text-stone-800">NaturalMente Amati</span>
             </div>
-            <div>
-                <form action="#" method="POST">
+            <div className="mb-8 text-center">
+                <h2 className="text-3xl font-semibold text-stone-950">Log in to your account</h2>
+
+            </div>
+            <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
+                <form action="#" method="POST" className="space-y-6">
                     <div>
-                        <label htmlFor="email">
+                        <label htmlFor="email" className="block text-sm font-semibold text-stone-800">
                             Email address
                         </label>
-                        <div>
+                        <div className="mt-2">
                             <input
                                 id="email"
                                 value={email}
@@ -45,21 +50,17 @@ function RegisterPage() {
                                 type="email"
                                 required
                                 autoComplete="email"
+                                className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                             />
                         </div>
                     </div>
                     <div>
-                        <div>
-                            <label htmlFor="password">
+                        <div className="flex items-center justify-between">
+                            <label htmlFor="password" className="block text-sm font-semibold text-stone-800">
                                 Password
                             </label>
-                            <div>
-                                <a href="#">
-                                    Forgot password?
-                                </a>
-                            </div>
                         </div>
-                        <div>
+                        <div className="mt-2">
                             <input
                                 id="password"
                                 name="password"
@@ -68,24 +69,45 @@ function RegisterPage() {
                                 onChange={(e) => { setPassword(e.target.value)}}
                                 required
                                 autoComplete="current-password"
+                                className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <div className="flex items-center justify-between">
+                            <label htmlFor="re-password" className="block text-sm font-semibold text-stone-800">
+                                Re-enter Password
+                            </label>
+                        </div>
+                        <div className="mt-2">
+                            <input
+                                id="re-password"
+                                name="re-password"
+                                type="re-password"
+                                value={email}
+                                onChange={(e) => { setPassword(e.target.value)}}
+                                required
+                                autoComplete="current-password"
+                                className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                             />
                         </div>
                     </div>
                     <div>
                         <button
                             onClick={handleSubmit}
-                            type="submit">
+                            type="submit"
+                            className="flex w-full justify-center rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-white">
                             Log in
                         </button>
                     </div>
                 </form>
-                <p>
+                <p className="mt-6 text-center text-sm text-stone-600">
                     Have an account?{' '}
-                    <a href="/login">
+                    <a href="/login" className="font-semibold text-amber-700 hover:text-amber-800">
                         Log in here
                     </a>
                 </p>
-                <div>{message}</div>
+                <div className="mt-4 text-center text-sm font-medium text-stone-700">{message}</div>
             </div>
         </div>
     );

@@ -2,7 +2,7 @@
 Lauri Hanstin <laurihanstin@gmail.com>
 6:04 PM (15 minutes ago)
 to me
-
+# Initial design
 Build me a NavBar in tailwind
 Acceptance criteria :
 1)
@@ -23,5 +23,13 @@ Profumo OÜ Address placeholder Address placeholder email placeholder
 Register Code Mastercard Icon , Visa Icon
 Copyright by 2026 Profumo, Italy. All rights reserved.
 Then Right is Contact placeholder Phone number Email Facebook Icon, Instagram icon
-Styling This company sells candles made from Beeway so warm whitissh yellow but not too yellow rather light then.
-Start building
+Styling This company sells candles made from Beeway so warm whiteish yellow but not too yellow rather light then.
+## Login and Register Page
+- Build a login page design and register page 
+- Simple blank page without NavBar.tsx
+- On the top there is the Logo and Naturalmente Amati, remove the small text inside the logo just initials of N and A dont change the font size or anything
+- then the usual Enter UserName or Email to login, password
+
+-Register Page only email allowed and password and re enter password just HTML for that no logic i will do the validation myself
+
+Both have a href anchor tag to Already Have An Account Log in or vice versa

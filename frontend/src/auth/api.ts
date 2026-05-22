@@ -7,7 +7,7 @@ import type {
 
 const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
 
-export async function login(request : LoginRequest) : Promise< AuthResult>  {
+export async function login(request : LoginRequest) : Promise<AuthResult>  {
     try {
         const response = await fetch(`${baseUrl}/auth/login`, {
             method : "POST",
@@ -17,11 +17,16 @@ export async function login(request : LoginRequest) : Promise< AuthResult>  {
             body: JSON.stringify(request),
 
         })
-        return await response.json()
-
+        const result = response.json()
+        console.log(result)
+         if (!response.ok) {
+             return { status : false, code : response.status, message : "Something went wrong"}
+         }
+        return result;
     } catch (e) {
         throw new Error("Invalid response");
     }
+
 }
 
 export async function register(request : RegisterRequest) : Promise<AuthResult> {
@@ -33,7 +38,12 @@ export async function register(request : RegisterRequest) : Promise<AuthResult> 
             },
             body: JSON.stringify(request),
         })
-        return await response.json();
+        const result = response.json()
+        console.log(result)
+        if (!response.ok) {
+            return { status : false, code : response.status, message : "Something went wrong"}
+        }
+        return result;
     } catch (e) {
         throw new Error("Invalid response");
     }

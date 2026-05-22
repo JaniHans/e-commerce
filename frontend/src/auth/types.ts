@@ -33,7 +33,8 @@ export type AuthResponse = {
 }
 
 export type ErrorResponse = {
-    status : number
+    status : boolean;
+    code : number;
     message : string;
 }
 

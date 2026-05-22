@@ -13,7 +13,8 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
 
         })
         if (!response.ok) {
-            throw new Error("Invalid response");
+            console.log(`Response status: ${response.status}, error : ${response.body}`)
+
         }
         return await response.json()
 
@@ -24,7 +25,7 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
 
 export async function register(request : RegisterRequest) : Promise<RegisterResponse> {
     try {
-        const response = await fetch(`${baseUrl}/auth/signup`, {
+        const response = await fetch(`${baseUrl}/auth/register`, {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",
@@ -32,10 +33,12 @@ export async function register(request : RegisterRequest) : Promise<RegisterResp
             body: JSON.stringify(request),
 
         })
+        const result = await response.json();
         if (!response.ok) {
-            throw new Error("Invalid response");
+            console.log(`Response status: ${result.status}, error : ${result.detail}`)
+
         }
-        return await response.json();
+        return result;
 
     } catch (e) {
         throw new Error("Invalid response");

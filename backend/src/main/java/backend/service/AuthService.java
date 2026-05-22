@@ -60,7 +60,7 @@ public class AuthService {
     public SignUpResponse register(SignUpRequest signUpRequest) {
 
         if (userRepository.existsUserByEmail(signUpRequest.getEmail())) {
-            throw new DuplicateException("Duplicate credentials");
+            throw new DuplicateException("Email already exists");
         }
         User user = new User();
         user.setEmail(signUpRequest.getEmail());

@@ -1,6 +1,6 @@
 import { register} from "../auth/api.ts";
 import {useState} from "react";
-import type { RegisterRequest, RegisterResponse} from "../auth/types.ts";
+import type {AuthResponse, RegisterRequest, RegisterResponse} from "../auth/types.ts";
 import * as React from "react";
 
 
@@ -11,7 +11,6 @@ function RegisterPage() {
     const [password, setPassword] = useState('');
     const [message, setMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    // const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e: React.SyntheticEvent) => {
 
@@ -22,10 +21,11 @@ function RegisterPage() {
             email : email,
             password : password,
         };
-        const response : RegisterResponse = await register(request)
+        const response = await register(request)
 
+        if (!response.ok)
         console.log(response)
-        setMessage(response.message)
+
         setTimeout(() => {
             setIsLoading(false)
         }, 3000)

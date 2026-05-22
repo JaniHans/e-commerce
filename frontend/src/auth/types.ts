@@ -32,3 +32,10 @@ export type AuthResponse = {
     message : string;
 }
 
+export type ErrorResponse = {
+    status : number
+    message : string;
+}
+
+export type AuthResult =  RegisterResponse | ErrorResponse | LoginResponse
+

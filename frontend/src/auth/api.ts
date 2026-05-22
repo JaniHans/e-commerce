@@ -1,8 +1,13 @@
-import type {AuthResponse, LoginRequest, LoginResponse, RegisterRequest, RegisterResponse} from "./types.ts";
+import type {
+    AuthResponse,
+    AuthResult,
+    LoginRequest,
+    RegisterRequest,
+} from "./types.ts";
 
 const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
 
-export async function login(request : LoginRequest) : Promise<LoginResponse> {
+export async function login(request : LoginRequest) : Promise< AuthResult>  {
     try {
         const response = await fetch(`${baseUrl}/auth/login`, {
             method : "POST",
@@ -12,10 +17,6 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
             body: JSON.stringify(request),
 
         })
-        if (!response.ok) {
-            console.log(`Response status: ${response.status}, error : ${response.body}`)
-
-        }
         return await response.json()
 
     } catch (e) {
@@ -23,7 +24,7 @@ export async function login(request : LoginRequest) : Promise<LoginResponse> {
     }
 }
 
-export async function register(request : RegisterRequest) : Promise<RegisterResponse> {
+export async function register(request : RegisterRequest) : Promise<AuthResult> {
     try {
         const response = await fetch(`${baseUrl}/auth/register`, {
             method : "POST",
@@ -31,15 +32,8 @@ export async function register(request : RegisterRequest) : Promise<RegisterResp
                 "Content-Type" : "application/json",
             },
             body: JSON.stringify(request),
-
         })
-        const result = await response.json();
-        if (!response.ok) {
-            console.log(`Response status: ${result.status}, error : ${result.detail}`)
-
-        }
-        return result;
-
+        return await response.json();
     } catch (e) {
         throw new Error("Invalid response");
     }

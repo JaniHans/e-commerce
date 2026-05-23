@@ -11,10 +11,7 @@ import backend.security.RefreshTokenGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
-import java.util.List;
-
 import java.util.UUID;
 
 @Slf4j
@@ -43,7 +40,6 @@ public class RefreshTokenService {
         byte refreshTokenArray[] = RefreshTokenGenerator.refreshToken();
         String token = RefreshTokenGenerator.transportToken(refreshTokenArray);
         refreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
-
 
         refreshToken.setFamilyId(UUID.randomUUID());
         refreshToken.setExpired(false);

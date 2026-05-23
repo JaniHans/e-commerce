@@ -22,4 +22,5 @@ public class SignUpResponse {
     private Instant createdAt;
     private boolean created;
     private String message;
+    private boolean status;
 }

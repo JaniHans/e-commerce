@@ -17,5 +17,5 @@ public class LoginResponse {
     private String tokenType;
     private long expiresIn;
     private String message;
-
+    private boolean status;
 }

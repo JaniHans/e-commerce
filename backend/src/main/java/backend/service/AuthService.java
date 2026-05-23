@@ -54,7 +54,7 @@ public class AuthService {
 
         String token = jwtTokenService.generateAccessTokenOnLogin(result);
 
-        return new LoginResponse(user.get().getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in");
+        return new LoginResponse(user.get().getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in", true);
 
     }
     public SignUpResponse register(SignUpRequest signUpRequest) {
@@ -69,6 +69,6 @@ public class AuthService {
         userRepository.save(user);
 
 
-        return new SignUpResponse(user.getId().toString(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered");
+        return new SignUpResponse(user.getId().toString(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered", true);
     }
 }

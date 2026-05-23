@@ -1,7 +1,8 @@
 import { register} from "../auth/api.ts";
 import {useState} from "react";
-import type {AuthResponse, RegisterRequest, RegisterResponse} from "../auth/types.ts";
+import type {AuthResult, RegisterRequest,} from "../auth/types.ts";
 import * as React from "react";
+
 
 
 
@@ -21,10 +22,13 @@ function RegisterPage() {
             email : email,
             password : password,
         };
-        const response = await register(request)
+        const result : AuthResult  = await register(request)
 
-        if (!response.ok)
-        console.log(response)
+        if (result.kind === "error") {
+            //TODO error messaging
+            //
+            setMessage(result.message);
+        }
 
         setTimeout(() => {
             setIsLoading(false)

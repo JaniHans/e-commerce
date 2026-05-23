@@ -13,6 +13,9 @@ export type LoginResponse = | {
     accessToken : string;
     tokenType : string;
     expiresIn : bigint;
+    success : boolean;
+    message : string;
+    kind: "login"
 }
 
 
@@ -20,9 +23,9 @@ export type RegisterResponse= | {
     id : string;
     email: string;
     createdAt? : string;
-    created : boolean;
     message : string;
-
+    success : boolean;
+    kind: "register"
 }
 
 export type AuthResponse = {
@@ -32,11 +35,17 @@ export type AuthResponse = {
     message : string;
 }
 
-export type ErrorResponse = {
-    status : boolean;
-    code : number;
-    message : string;
+export type ProblemDetail = {
+    title? : string;
+    detail: string;
 }
 
-export type AuthResult =  RegisterResponse | ErrorResponse | LoginResponse
+export type ErrorResponse = {
+    success: boolean;
+    code : number;
+    message : string;
+    kind : "error"
+}
+
+export type AuthResult = | RegisterResponse | ErrorResponse | LoginResponse;
 

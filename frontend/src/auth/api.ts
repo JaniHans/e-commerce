@@ -8,6 +8,7 @@ import type {
 const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
 
 export async function login(request : LoginRequest) : Promise<AuthResult>  {
+
     try {
         const response = await fetch(`${baseUrl}/auth/login`, {
             method : "POST",
@@ -15,35 +16,35 @@ export async function login(request : LoginRequest) : Promise<AuthResult>  {
                 "Content-Type" : "application/json",
             },
             body: JSON.stringify(request),
-
         })
-        const result = response.json()
-        console.log(result)
+        const data = response.json()
+        console.log(data)
          if (!response.ok) {
-             return { status : false, code : response.status, message : "Something went wrong"}
+             return { success : false, code : response.status, message : "Something went wrong", kind : "error"}
          }
-        return result;
+        return data;
     } catch (e) {
         throw new Error("Invalid response");
     }
-
 }
 
 export async function register(request : RegisterRequest) : Promise<AuthResult> {
     try {
-        const response = await fetch(`${baseUrl}/auth/register`, {
+        const response: Response = await fetch(`${baseUrl}/auth/register`, {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",
             },
             body: JSON.stringify(request),
         })
-        const result = response.json()
-        console.log(result)
+
+        const data = await response.json();
+
         if (!response.ok) {
-            return { status : false, code : response.status, message : "Something went wrong"}
+            console.log(data)
+                return { success : false, code : response.status, message : data.detail, kind : "error"}
         }
-        return result;
+        return data;
     } catch (e) {
         throw new Error("Invalid response");
     }

@@ -78,13 +78,13 @@ public class RefreshTokenService {
         //! RefreshTokenGenerator
         byte refreshTokenArray[] = RefreshTokenGenerator.refreshToken();
         String token = RefreshTokenGenerator.transportToken(refreshTokenArray);
-        refreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
+        newRefreshToken.setHashedToken(RefreshTokenGenerator.hashToken(refreshTokenArray));
 
         newRefreshToken.setFamilyId(refreshToken.getFamilyId());
         newRefreshToken.setExpired(false);
         newRefreshToken.setRevoked(false);
         newRefreshToken.setCreatedAt(Instant.now());
-        newRefreshToken.setExpiredAt(Instant.ofEpochSecond(jwtProperties.getRefreshExpiry().getSeconds()));
+        newRefreshToken.setExpiredAt(newRefreshToken.getCreatedAt().plusSeconds(jwtProperties.getRefreshExpiry().getSeconds()));
         refreshToken.getUser().getRefreshTokens().add(newRefreshToken);
         newRefreshToken.setUser(refreshToken.getUser());
         refreshTokenRepository.save(newRefreshToken);

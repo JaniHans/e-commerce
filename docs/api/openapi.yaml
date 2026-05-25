@@ -1,0 +1,1313 @@
+openapi: 3.1.0
+info:
+  title: i-love-shopping API
+  version: 0.1.0
+  summary: API contract for the i-love-shopping e-commerce backend.
+  description: >
+    This OpenAPI document describes the current implemented authentication
+    endpoints and the planned project-wide e-commerce API surface. Operations
+    marked with `x-implementation-status: planned` are documentation placeholders
+    and must not be treated as implemented backend routes yet.
+  license:
+    name: Project documentation only
+servers:
+  - url: http://localhost:8080
+    description: Local Spring Boot backend
+tags:
+  - name: Auth
+    description: Registration, login, refresh-token rotation, and account access.
+  - name: Demo
+    description: Protected diagnostic route currently present in the backend.
+  - name: Products
+    description: Product catalog browsing and management.
+  - name: Categories
+    description: Category browsing and product grouping.
+  - name: Cart
+    description: Shopping cart operations.
+  - name: Checkout
+    description: Checkout and payment-start operations.
+  - name: Orders
+    description: Customer order history and order detail operations.
+  - name: Profile
+    description: Customer profile and address operations.
+  - name: Reviews
+    description: Product review operations.
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      x-implementation-status: implemented
+      summary: Register a new user account.
+      description: >
+        Creates a user account with an email and password. The backend hashes the
+        password, persists the user, and returns a created-account response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+            examples:
+              valid:
+                value:
+                  email: shopper@example.test
+                  password: local-dev-password
+      responses:
+        "201":
+          description: User account created.
+          headers:
+            Location:
+              description: URI of the created user resource.
+              schema:
+                type: string
+                example: /api/users/018f7f4e-1111-7222-8333-abcdefabcdef
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignUpResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginUser
+      x-implementation-status: implemented
+      summary: Authenticate and receive an access token.
+      description: >
+        Authenticates an existing user with a username-or-email value and
+        password. On success, returns a bearer access token and sets a refresh
+        cookie. Current code sets the login refresh cookie with HttpOnly=false
+        and Secure=false; production hardening should change that contract.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            examples:
+              valid:
+                value:
+                  userNameOrEmail: shopper@example.test
+                  password: local-dev-password
+      responses:
+        "200":
+          description: Login accepted.
+          headers:
+            Set-Cookie:
+              description: Refresh token cookie named `refresh`.
+              schema:
+                type: string
+                example: refresh=opaque-refresh-token; Path=/; Max-Age=604800
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshAccessToken
+      x-implementation-status: implemented-controller-security-gap
+      summary: Rotate refresh token and issue a new access token.
+      description: >
+        Reads the `refresh` cookie, validates and rotates the refresh token, and
+        returns a new bearer access token. Current controller logic exists, but
+        `SecurityConfig` protects every route except login and register, so this
+        endpoint may be blocked before the controller reads the cookie.
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
+      responses:
+        "200":
+          description: Refresh token accepted and rotated.
+          headers:
+            Set-Cookie:
+              description: Replacement refresh token cookie named `refresh`.
+              schema:
+                type: string
+                example: refresh=rotated-refresh-token; HttpOnly; Path=/; Max-Age=604800
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/demo:
+    get:
+      tags: [Demo]
+      operationId: getAuthenticatedDemo
+      x-implementation-status: implemented
+      summary: Confirm bearer-token authentication.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Request is authenticated.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: You are authenticated
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutUser
+      x-implementation-status: planned
+      summary: Revoke the active refresh token and clear the refresh cookie.
+      security:
+        - refreshCookie: []
+      responses:
+        "204":
+          description: Logout completed; response body is empty.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/auth/password-reset/request:
+    post:
+      tags: [Auth]
+      operationId: requestPasswordReset
+      x-implementation-status: planned
+      summary: Start password reset by email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "202":
+          description: Reset request accepted if the account exists.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/auth/password-reset/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmPasswordReset
+      x-implementation-status: planned
+      summary: Complete password reset with a reset token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmRequest"
+      responses:
+        "204":
+          description: Password changed; response body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      x-implementation-status: planned
+      summary: List products with filtering, sorting, and pagination.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/SearchQuery"
+        - $ref: "#/components/parameters/Category"
+        - $ref: "#/components/parameters/Brand"
+        - $ref: "#/components/parameters/MinPrice"
+        - $ref: "#/components/parameters/MaxPrice"
+        - $ref: "#/components/parameters/ProductSort"
+      responses:
+        "200":
+          description: Product page returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    post:
+      tags: [Products]
+      operationId: createProduct
+      x-implementation-status: planned
+      summary: Create a product.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCreateRequest"
+      responses:
+        "201":
+          description: Product created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/products/{productId}:
+    get:
+      tags: [Products]
+      operationId: getProduct
+      x-implementation-status: planned
+      summary: Get one product by id.
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Product found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    put:
+      tags: [Products]
+      operationId: updateProduct
+      x-implementation-status: planned
+      summary: Replace product details.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCreateRequest"
+      responses:
+        "200":
+          description: Product updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    delete:
+      tags: [Products]
+      operationId: deleteProduct
+      x-implementation-status: planned
+      summary: Remove or archive a product.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "204":
+          description: Product deleted or archived; response body is empty.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      x-implementation-status: planned
+      summary: List product categories.
+      responses:
+        "200":
+          description: Categories returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/categories/{categoryId}/products:
+    get:
+      tags: [Categories, Products]
+      operationId: listProductsByCategory
+      x-implementation-status: planned
+      summary: List products for one category.
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Product page returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/cart:
+    get:
+      tags: [Cart]
+      operationId: getCart
+      x-implementation-status: planned
+      summary: Get the current user's cart.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/cart/items:
+    post:
+      tags: [Cart]
+      operationId: addCartItem
+      x-implementation-status: planned
+      summary: Add a product to the cart.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCartItemRequest"
+      responses:
+        "201":
+          description: Cart item added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/cart/items/{cartItemId}:
+    patch:
+      tags: [Cart]
+      operationId: updateCartItemQuantity
+      x-implementation-status: planned
+      summary: Change cart item quantity.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CartItemId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCartItemRequest"
+      responses:
+        "200":
+          description: Cart updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    delete:
+      tags: [Cart]
+      operationId: removeCartItem
+      x-implementation-status: planned
+      summary: Remove one item from the cart.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CartItemId"
+      responses:
+        "204":
+          description: Cart item removed; response body is empty.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/checkout:
+    post:
+      tags: [Checkout]
+      operationId: createCheckout
+      x-implementation-status: planned
+      summary: Validate cart and create an order.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+      responses:
+        "201":
+          description: Order created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "402":
+          $ref: "#/components/responses/PaymentRequiredProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/UnprocessableContentProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      x-implementation-status: planned
+      summary: List the current user's orders.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Order page returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderListResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/orders/{orderId}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      x-implementation-status: planned
+      summary: Get one order by id.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/profile:
+    get:
+      tags: [Profile]
+      operationId: getProfile
+      x-implementation-status: planned
+      summary: Get the current user's profile.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    put:
+      tags: [Profile]
+      operationId: updateProfile
+      x-implementation-status: planned
+      summary: Update the current user's profile.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Profile"
+      responses:
+        "200":
+          description: Profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/addresses:
+    get:
+      tags: [Profile]
+      operationId: listAddresses
+      x-implementation-status: planned
+      summary: List the current user's saved addresses.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Addresses returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Address"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    post:
+      tags: [Profile]
+      operationId: createAddress
+      x-implementation-status: planned
+      summary: Create a saved address.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Address"
+      responses:
+        "201":
+          description: Address created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/addresses/{addressId}:
+    put:
+      tags: [Profile]
+      operationId: updateAddress
+      x-implementation-status: planned
+      summary: Replace a saved address.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AddressId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Address"
+      responses:
+        "200":
+          description: Address updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+    delete:
+      tags: [Profile]
+      operationId: deleteAddress
+      x-implementation-status: planned
+      summary: Delete a saved address.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AddressId"
+      responses:
+        "204":
+          description: Address deleted; response body is empty.
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+  /api/reviews:
+    post:
+      tags: [Reviews]
+      operationId: createReview
+      x-implementation-status: planned
+      summary: Create a product review.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: Review created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "501":
+          $ref: "#/components/responses/NotImplementedProblem"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token returned by login or refresh.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh
+      description: Opaque refresh token transported as a cookie.
+  parameters:
+    RefreshCookie:
+      name: refresh
+      in: cookie
+      required: true
+      description: Raw refresh token transport value.
+      schema:
+        type: string
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CartItemId:
+      name: cartItemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AddressId:
+      name: addressId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SearchQuery:
+      name: q
+      in: query
+      required: false
+      description: Full-text product search term.
+      schema:
+        type: string
+    Category:
+      name: category
+      in: query
+      required: false
+      schema:
+        type: string
+    Brand:
+      name: brand
+      in: query
+      required: false
+      schema:
+        type: string
+    MinPrice:
+      name: minPrice
+      in: query
+      required: false
+      schema:
+        type: number
+        format: double
+        minimum: 0
+    MaxPrice:
+      name: maxPrice
+      in: query
+      required: false
+      schema:
+        type: number
+        format: double
+        minimum: 0
+    ProductSort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [relevance, price_asc, price_desc, rating_desc, newest]
+        default: relevance
+  responses:
+    BadRequestProblem:
+      description: Malformed request, invalid JSON, invalid parameter, or validation failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    UnauthorizedProblem:
+      description: Authentication is missing, invalid, expired, or rejected.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    ForbiddenProblem:
+      description: Authenticated user is not allowed to perform the operation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    NotFoundProblem:
+      description: Requested resource does not exist or is not visible to this user.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    ConflictProblem:
+      description: Request conflicts with current server state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    PaymentRequiredProblem:
+      description: Payment was required or declined during checkout.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    UnprocessableContentProblem:
+      description: Request is syntactically valid but cannot be processed by business rules.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    NotImplementedProblem:
+      description: Placeholder endpoint is documented but not implemented yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    InternalServerErrorProblem:
+      description: Unexpected server error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+  schemas:
+    SignUpRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          minLength: 7
+          maxLength: 35
+          description: Current DTO validates length and blankness, not email format.
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+    SignUpResponse:
+      type: object
+      required: [id, email, createdAt, created, message, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        created:
+          type: boolean
+        message:
+          type: string
+          example: Account registered
+        status:
+          type: boolean
+    LoginRequest:
+      type: object
+      required: [userNameOrEmail, password]
+      properties:
+        userNameOrEmail:
+          type: string
+          minLength: 3
+          maxLength: 35
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+    LoginResponse:
+      type: object
+      required: [id, accessToken, tokenType, expiresIn, message, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        accessToken:
+          type: string
+          description: JWT access token.
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds.
+        message:
+          type: string
+          example: You are logged in
+        status:
+          type: boolean
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, message]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          format: int64
+        message:
+          type: string
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    PasswordResetConfirmRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+    Product:
+      type: object
+      required: [id, name, description, price, stockQuantity, category, brand, images, dimensions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+          minimum: 0
+        stockQuantity:
+          type: integer
+          minimum: 0
+        category:
+          $ref: "#/components/schemas/Category"
+        brand:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+            format: uri
+        dimensions:
+          $ref: "#/components/schemas/Dimensions"
+        averageRating:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 5
+    ProductCreateRequest:
+      type: object
+      required: [name, description, price, stockQuantity, categoryId, brand, images, dimensions]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+          minimum: 0
+        stockQuantity:
+          type: integer
+          minimum: 0
+        categoryId:
+          type: string
+          format: uuid
+        brand:
+          type: string
+        images:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uri
+        dimensions:
+          $ref: "#/components/schemas/Dimensions"
+    ProductListResponse:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+    Dimensions:
+      type: object
+      properties:
+        weightGrams:
+          type: number
+          format: double
+          minimum: 0
+        weightOunces:
+          type: number
+          format: double
+          minimum: 0
+        widthCm:
+          type: number
+          format: double
+          minimum: 0
+        heightCm:
+          type: number
+          format: double
+          minimum: 0
+        depthCm:
+          type: number
+          format: double
+          minimum: 0
+        widthInches:
+          type: number
+          format: double
+          minimum: 0
+        heightInches:
+          type: number
+          format: double
+          minimum: 0
+        depthInches:
+          type: number
+          format: double
+          minimum: 0
+    Cart:
+      type: object
+      required: [id, items, subtotal]
+      properties:
+        id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+        subtotal:
+          type: number
+          format: double
+    CartItem:
+      type: object
+      required: [id, productId, productName, quantity, unitPrice, lineTotal]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        productName:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        unitPrice:
+          type: number
+          format: double
+        lineTotal:
+          type: number
+          format: double
+    AddCartItemRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+    CheckoutRequest:
+      type: object
+      required: [shippingAddressId, paymentMethod]
+      properties:
+        shippingAddressId:
+          type: string
+          format: uuid
+        paymentMethod:
+          type: string
+          enum: [card, paypal, manual]
+    Order:
+      type: object
+      required: [id, status, items, total, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, paid, shipped, delivered, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+        total:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+    OrderListResponse:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+    Profile:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+    Address:
+      type: object
+      required: [id, line1, city, postalCode, country]
+      properties:
+        id:
+          type: string
+          format: uuid
+        line1:
+          type: string
+        line2:
+          type:
+            - string
+            - "null"
+        city:
+          type: string
+        postalCode:
+          type: string
+        country:
+          type: string
+    CreateReviewRequest:
+      type: object
+      required: [productId, rating, comment]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+    Review:
+      type: object
+      required: [id, productId, rating, comment, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem detail response.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+      additionalProperties: true

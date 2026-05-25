@@ -3,6 +3,8 @@
 - You can only write docs and generate TailWind CSS into the markup HTML elements
 - `LoginPage` and `RegisterPage` may receive palette-only Tailwind class updates without changing their HTML structure.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documenation you build autonomously
+- You can write tests, refer to the [TESTING.md]() document, after which you refer to the [TESTING-PLAN.md]() and then finally after reviewing both documentation you can execute the task.
+- You can write API documentation, refer to the [API.md](), after which which you refer to the [TESTING-PLAN.md]() and then finally after reviewing both documentation you can execute the task.
 
 ### Learning mode
 - For all the below code the following rules apply

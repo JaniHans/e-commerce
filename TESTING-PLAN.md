@@ -116,9 +116,12 @@ Test points:
 
 Risk notes to verify while writing tests:
 
-- [x] Refresh-token expiration currently appears to use `Instant.ofEpochSecond(refreshExpirySeconds)`, which may create a timestamp near 1970 instead of `Instant.now().plus(refreshExpiry)`.
-- [x] During rotation, the existing refresh token appears to receive the new hashed token instead of the newly created refresh token.
-- Login assumes `userRepository.findUserByEmail(result.getName())` always returns a user.
+- [x] Initial refresh-token expiration was corrected to use `createdAt.plusSeconds(refreshExpirySeconds)`. Add a regression test so it cannot return to epoch-second behavior.
+- [x] Rotated refresh-token expiration was corrected to use `createdAt.plusSeconds(refreshExpirySeconds)`. Add a regression test for the same duration rule.
+- [x] During rotation, the newly created refresh token now receives the new hashed token. Add a regression test that the old token cannot be reused and the new token can be used once.
+- [x] Expired refresh tokens now throw `RefreshTokenExpiredException` before replacement credentials are created. Add a regression test for the `401 Unauthorized` response and no replacement token.
+- [ ] Existing-token mutation persistence is still open: old-token revocation and expired-token state changes need transactional or persistence tests.
+- [ ] Login assumes `userRepository.findUserByEmail(result.getName())` always returns a user.
 
 Definition of done:
 
@@ -151,9 +154,10 @@ Test points:
 
 Risk notes to verify while writing tests:
 
-- `SignUpRequest.email` uses size validation but not email-format validation.
-- `LoginRequest` message says 3 to 20 characters while the annotation allows up to 35.
+- `SignUpRequest.email` uses `@Email` and size validation.
+- `LoginRequest` message says 3 to 20 characters while the annotation allows up to 35. Login request is usernameorEmail you havent checked the business logic properly. Fixed.
 - Product image, category, and imperial dimensions are required by `REQUIREMENTS.md` but are not fully represented in the current `Product` entity.
+- `Product.stockQuantity` is a primitive `long`, so `@NotNull` cannot detect a missing stock quantity in validation tests.
 
 Definition of done:
 
@@ -187,7 +191,9 @@ Test points:
 - Login sets a refresh cookie.
 - Refresh without cookie returns `401 Unauthorized`.
 - Refresh with invalid cookie returns `401 Unauthorized`.
+- Refresh with expired cookie returns `401 Unauthorized` through `RefreshTokenExpiredException`.
 - Refresh with valid cookie returns a new access token and replaces the refresh cookie.
+- Refresh works without a bearer access token when a valid refresh cookie is present, because `/api/auth/refresh` is permitted in `SecurityConfig`.
 - Protected endpoint `/api/demo` rejects unauthenticated requests.
 - Protected endpoint `/api/demo` accepts authenticated requests.
 
@@ -392,6 +398,21 @@ cd ..\frontend
 npm run build
 npm run lint
 ```
+
+## First Executable Pass Adjustment
+
+Review recorded in `TESTING-PLAN-REVIEW.md`.
+
+The first automated pass should run without requiring the normal PostgreSQL/Flyway application context. It should cover:
+
+- Auth service unit behavior.
+- JWT claim creation and decoding.
+- Refresh-token hashing, expiry, rotation, replay, and expired-token behavior.
+- Request and product validation annotations that exist today.
+- Auth controller status codes, response body shape, refresh-cookie behavior, and error handling with mocked services.
+- Repository contract checks for known model risks.
+
+Full repository persistence, Flyway migration, and PostgreSQL compatibility tests remain required, but should be added with a deliberate PostgreSQL-compatible test database strategy instead of pretending H2 or mocks validate the production schema.
 
 ## Reporting Template
 

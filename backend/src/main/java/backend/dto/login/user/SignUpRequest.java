@@ -1,6 +1,6 @@
 package backend.dto.login.user;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -14,7 +14,7 @@ import lombok.Setter;
 @Setter
 public class SignUpRequest {
 
-    @NotBlank(message = "Enter email")
+    @Email(message = "Enter email")
     @Size(min = 7, max = 35, message = "Username must be between 7 and 35 characters")
     private String email;
     @NotEmpty

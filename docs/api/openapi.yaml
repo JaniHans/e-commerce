@@ -117,13 +117,13 @@ paths:
     post:
       tags: [Auth]
       operationId: refreshAccessToken
-      x-implementation-status: implemented-controller-security-gap
+      x-implementation-status: implemented
       summary: Rotate refresh token and issue a new access token.
       description: >
         Reads the `refresh` cookie, validates and rotates the refresh token, and
-        returns a new bearer access token. Current controller logic exists, but
-        `SecurityConfig` protects every route except login and register, so this
-        endpoint may be blocked before the controller reads the cookie.
+        returns a new bearer access token. `SecurityConfig` permits this endpoint
+        at the route level, while the controller still requires a valid refresh
+        cookie.
       parameters:
         - $ref: "#/components/parameters/RefreshCookie"
       responses:

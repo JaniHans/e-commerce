@@ -30,7 +30,7 @@ Only these controller endpoints are currently exposed:
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Public | Register a new user account. |
 | `POST` | `/api/auth/login` | Public | Authenticate with email or username and password. |
-| `POST` | `/api/auth/refresh` | Needs verification | Rotate refresh token and issue a new access token. |
+| `POST` | `/api/auth/refresh` | Public with refresh cookie | Rotate refresh token and issue a new access token. |
 | `GET` | `/api/demo` | Bearer JWT | Protected demo endpoint used to prove authentication. |
 
 ## Endpoint Documentation Draft
@@ -182,14 +182,9 @@ Error responses:
 - `401 Unauthorized`: missing refresh cookie, unknown token, revoked token, expired token, or authentication failure.
 - `500 Internal Server Error`: unexpected persistence or server failure.
 
-Current gap:
+Current contract:
 
-`SecurityConfig` currently permits only `/api/auth/login` and `/api/auth/register`. Because every other request is authenticated, `/api/auth/refresh` may be rejected by the security filter before the controller can process the refresh cookie. Decide and implement the intended contract before finalizing OpenAPI:
-
-- Option A: refresh endpoint is public but requires a valid refresh cookie.
-- Option B: refresh endpoint requires both bearer JWT and refresh cookie.
-
-For typical access-token refresh flows, Option A is the expected contract, but this plan records the code as it exists today.
+`SecurityConfig` now permits `/api/auth/refresh` together with `/api/auth/login` and `/api/auth/register`. The implemented contract is Option A: the refresh endpoint is public at the Spring Security route level, but the controller still requires a valid `refresh` cookie.
 
 OpenAPI notes:
 
@@ -306,7 +301,7 @@ These endpoints give the eagle-eye API map for the whole e-commerce project. Onl
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Implemented | Create account, hash password, persist user. | `201 Created` with `SignUpResponse`. |
 | `POST` | `/api/auth/login` | Implemented | Authenticate credentials, return access token, set refresh cookie. | `200 OK` with `LoginResponse`. |
-| `POST` | `/api/auth/refresh` | Controller exists, security gap | Rotate refresh token and return new access token. | `200 OK` with `AuthResponse`. |
+| `POST` | `/api/auth/refresh` | Implemented | Rotate refresh token and return new access token. | `200 OK` with `AuthResponse`. |
 | `POST` | `/api/auth/logout` | Planned | Revoke current refresh token and clear refresh cookie. | `204 No Content`. |
 | `POST` | `/api/auth/password-reset/request` | Planned | Accept email and start password reset flow without leaking account existence. | `202 Accepted`. |
 | `POST` | `/api/auth/password-reset/confirm` | Planned | Validate reset token and set a new password. | `204 No Content`. |
@@ -430,6 +425,7 @@ Current exception-handler coverage:
 | Exception source | Current response |
 | --- | --- |
 | `DuplicateException` | `409 Conflict` with `ProblemDetail`. |
+| `RefreshTokenExpiredException` | `401 Unauthorized` with `ProblemDetail`. |
 | `AuthenticationException` | `401 Unauthorized` with `ProblemDetail`. |
 | `BadCredentialsException` | `401 Unauthorized` with `ProblemDetail`. |
 | Validation exceptions | Currently left to Spring MVC default handling; should be standardized with `ProblemDetail`. |
@@ -447,6 +443,46 @@ Status selection rule:
 - Use `422` when the request shape is valid but domain rules reject it.
 - Use `500` only when the server failed unexpectedly.
 
+## Bug Risk Report
+
+Use this section during API planning, OpenAPI updates, and test planning. A risk is resolved only when implementation, API documentation, and tests all agree.
+
+### Resolved Or Partly Resolved Risks
+
+| Risk | Current review result | Evidence | Follow-up |
+| --- | --- | --- | --- |
+| Rotated refresh token hash was written to the old token instead of the new token. | Partly resolved. `rotateRefreshToken` now calls `newRefreshToken.setHashedToken(...)`. | `RefreshTokenService.rotateRefreshToken`. | Add API/security test proving the old refresh token cannot be reused and the new refresh token can be used once. |
+| New rotated refresh token expiry used epoch seconds instead of creation time plus duration. | Resolved for rotated tokens. `newRefreshToken.setExpiredAt(newRefreshToken.getCreatedAt().plusSeconds(...))` is now used. | `RefreshTokenService.rotateRefreshToken`. | Add regression test asserting rotated token `expiredAt` is after `createdAt` by the configured duration. |
+| Initial refresh token expiry used epoch seconds instead of creation time plus duration. | Resolved in code. `issueInitialRefreshToken` now sets `expiredAt` from `refreshToken.getCreatedAt().plusSeconds(...)`. | `RefreshTokenService.issueInitialRefreshToken`. | Add regression test asserting initial token `expiredAt` is after `createdAt` by the configured duration. |
+| Expired refresh token rotation could still create fresh credentials. | Resolved in response behavior. `rotateRefreshToken` now throws `RefreshTokenExpiredException` before creating a new refresh token or access token, and the global handler maps it to `401 Unauthorized`. | `RefreshTokenService.rotateRefreshToken`; `GlobalExceptionHandler.refreshTokenExpired`. | Add API/security test proving an expired refresh token returns `401` and does not create replacement credentials. Persistence of the expired/revoked marker is still covered by the revocation persistence risk below. |
+| Refresh endpoint was blocked before the controller could read the refresh cookie. | Resolved in route configuration. `/api/auth/refresh` is now included in the permitted request matchers. | `SecurityConfig.appSecurityFilterChain`. | Update OpenAPI status from `implemented-controller-security-gap` to `implemented`, then add integration tests for refresh without bearer token but with a valid refresh cookie. |
+
+### Open Risks
+
+| Severity | Area | Risk | API impact | Recommended documentation/test action |
+| --- | --- | --- | --- | --- |
+| High | Refresh token revocation persistence | `rotateRefreshToken` mutates the old token, and the expired-token branch mutates expired/revoked state, but the service method is not visibly transactional and does not explicitly save the mutated existing token. Those state changes may not persist reliably. | Refresh-token replay protection and expired-token audit state may be weaker than the API contract claims. | Add transactional/service tests proving old-token revocation and expired-token state changes persist after rotation or expiry rejection. |
+| Medium | Refresh family revocation | `revokeAllTokensInThatFamily` uses `@Modifying` but no visible transaction boundary around the service method. | Reuse of a revoked token may fail to revoke the whole family reliably. | Add replay attack test and decide where transaction boundaries should live. |
+| Medium | Login cookie security | Login refresh cookie is currently `HttpOnly=false`, `Secure=false`, and has no explicit `SameSite`. | API docs should not imply production-safe cookie behavior. | Keep current flags documented. Add future production contract: `HttpOnly=true`, `Secure=true`, explicit `SameSite`. |
+| Medium | Login principal lookup | Login accepts `userNameOrEmail`, but after authentication the service looks up only by email and calls `user.get()`. If authentication principal is username or user lookup fails, this can become a `500`. | Login error behavior may violate documented `401` or `400` contract. | Add login tests for username and email paths. Document current response-risk as `500` until fixed. |
+| Medium | Validation error shape | Validation exceptions are not explicitly handled in `GlobalExceptionHandler`. | `400` responses may not match the planned RFC 9457 `ProblemDetail` model consistently. | Add validation exception handling plan and API tests for invalid register/login payloads. |
+| Medium | Product id contract mismatch | OpenAPI planned product paths use UUID ids, while current `Product.id` is `BigInteger` and `ProductRepository` uses `jakarta.persistence.Id` as the repository id type. | Future product API contract may drift from persistence model. | Decide product id type before implementing product controllers. Update OpenAPI if ids remain numeric. |
+| Medium | Product repository type | `ProductRepository extends JpaRepository<Product, Id>` uses the annotation type instead of the entity id type. | Product endpoints may fail when implemented. | Track as implementation risk before product API work starts. |
+| Medium | Product requirements mismatch | Requirements call for images and metric/imperial dimensions. Current `Product` has no image model, category relation is indirect through `Category`, and `Dimension` only exposes width and height fields. | OpenAPI planned product schema is aspirational and broader than current entity support. | Keep product endpoints marked `planned`; add implementation tasks before marking product API implemented. |
+| Low | DTO validation messages | `LoginRequest` allows max 35 but message says 20; `SignUpRequest.email` message says username and lacks email-format validation. | Client-facing validation messages may confuse API consumers. | Record as API polish risk and add validation tests once messages are standardized. |
+| Low | Error handler specificity | Both `AuthenticationException` and `BadCredentialsException` handlers exist. Spring usually selects the most specific handler, but tests should prove the intended body detail. | `401` problem detail text may vary from docs. | Add controller tests for invalid login and invalid refresh token. |
+
+### Risk Reporting Rule
+
+Every future API-plan review should answer:
+
+1. Which risks were resolved by code changes?
+2. Which risks are still open but documented correctly?
+3. Which risks require OpenAPI changes because the contract and implementation no longer match?
+4. Which risks need tests before the endpoint can be called production-ready?
+
+When a risk is resolved, move it to `Resolved Or Partly Resolved Risks` with the exact code evidence and the test that proves it.
+
 ## OpenAPI Execution Result
 
 Created `docs/api/openapi.yaml` with:
@@ -459,12 +495,18 @@ Created `docs/api/openapi.yaml` with:
 - Shared RFC 9457 `ProblemDetail` schema.
 - Shared reusable error responses for `400`, `401`, `402`, `403`, `404`, `409`, `422`, `500`, and `501`.
 
+Current result from the May 25, 2026 risk review:
+
+- `/api/auth/refresh` was changed from `x-implementation-status: implemented-controller-security-gap` to `implemented`, because `SecurityConfig` now permits the route and the controller requires the refresh cookie.
+- Keep `401 Unauthorized` documented for expired refresh tokens, now backed by `RefreshTokenExpiredException`.
+
 ## Review Notes
 
-Reviewed after drafting:
+Reviewed after drafting and again during bug-risk review:
 
-- The plan only includes endpoints found in `AuthController`.
-- The plan separates current behavior from intended behavior for `/api/auth/refresh`.
+- The implemented endpoint list only includes endpoints found in `AuthController`.
+- The plan records `/api/auth/refresh` as public at the Spring Security route level while still requiring a valid refresh cookie at the controller level.
 - Every current endpoint has description, functionality, returns, and error responses.
 - The OpenAPI folder structure is documented and matched by `docs/api/README.md`.
 - Product and ecommerce endpoints remain placeholders because they are represented by entities and repositories but do not yet have controllers.
+- The bug-risk report should be reviewed before changing `docs/api/openapi.yaml` from planned or gap status to implemented status.

@@ -5,6 +5,7 @@ import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.entity.RefreshToken;
 import backend.entity.User;
+import backend.exception.RefreshTokenExpiredException;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
@@ -45,7 +46,7 @@ public class RefreshTokenService {
         refreshToken.setExpired(false);
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(Instant.now());
-        refreshToken.setExpiredAt(Instant.ofEpochSecond(jwtProperties.getRefreshExpiry().getSeconds()));
+        refreshToken.setExpiredAt(refreshToken.getCreatedAt().plusSeconds(jwtProperties.getRefreshExpiry().getSeconds()));
 
         user.getRefreshTokens().add(refreshToken);
         refreshToken.setUser(user);
@@ -59,19 +60,22 @@ public class RefreshTokenService {
 
         RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
 
-        // conditionals
+        // 1. first check expiry
+        if (refreshToken.getExpiredAt().isBefore(Instant.now())) {
+            refreshToken.setExpired(true);
+            setRevoked(refreshToken);
+            log.info("Expired token with id: {} and expiry at: {}", refreshToken.getFamilyId(), refreshToken.getExpiredAt());
+            throw new RefreshTokenExpiredException("Token expired");
+        }
+
+        // 2. check if is revoked for example it could be not expired but logged out
         if (refreshToken.isRevoked()) {
          int count = refreshTokenRepository.revokeAllTokensInThatFamily(refreshToken.getFamilyId());
             log.info("Logged out all tokens from this family current count: {}", count);
             throw new BadCredentialsException("Authentication failed, bad request");
         }
-        if (refreshToken.getExpiredAt().isBefore(Instant.now())) {
-            refreshToken.setExpired(true);
-           setRevoked(refreshToken);
-        } else {
-            refreshToken.setRevoked(true);
-            setRevoked(refreshToken);
-        }
+        // revoke old token and continue to create a new one
+        refreshToken.setRevoked(true);
 
         RefreshToken newRefreshToken = new RefreshToken();
 

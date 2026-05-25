@@ -62,8 +62,8 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - [x] Endpoints created on the controller level
 
 #### Remaining
-- [ ] login with email/username and password
-- [ ] implement methods on service level
+- [x] login with email/username and password
+- [x] implement methods on service level
 
 ## [SC-3] Security
 

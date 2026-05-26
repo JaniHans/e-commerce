@@ -26,6 +26,8 @@ function RegisterPage() {
             //TODO error messaging
             //
             setErrorMessage(data.code + data.message);
+        } else {
+            setMessage(data.message)
         }
 
         setTimeout(() => {

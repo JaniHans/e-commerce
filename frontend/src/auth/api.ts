@@ -1,9 +1,4 @@
-import type {
-    AuthResponse,
-    AuthResult,
-    LoginRequest,
-    RegisterRequest,
-} from "./types.ts";
+import type {AuthResponse, AuthResult, LoginRequest, LoginResponse, RegisterRequest,} from "./types.ts";
 
 const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
 
@@ -37,7 +32,6 @@ export async function register(request : RegisterRequest) : Promise<AuthResult> 
             },
             body: JSON.stringify(request),
         })
-
         const data = await response.json();
 
         if (!response.ok) {
@@ -56,10 +50,8 @@ export async function refresh() : Promise<AuthResponse> {
             method : "POST",
             headers : {
                 "Content-Type" : "application/json",
-
             },
             credentials : "include",
-
         })
         if (!response.ok) {
             console.log(response.status)
@@ -72,3 +64,18 @@ export async function refresh() : Promise<AuthResponse> {
     }
 }
 
+export async function getUserData(id : string, authenticatedSession : LoginResponse) : Promise<any> {
+    try {
+        const response: Response = await fetch(`${baseUrl}/user/${id}`, {
+            method: "GET",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `${authenticatedSession.tokenType} ${authenticatedSession.accessToken}`
+            },
+
+        })
+        return await response.json();
+    } catch (e) {
+        throw new Error("Could not fetch user data")
+    }
+}

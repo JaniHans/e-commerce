@@ -1,8 +1,11 @@
 
 
 function DashBoard() {
+
+
+
     return (
-        <div></div>
+        <div>You are finally on dashboard page</div>
     );
 }
 

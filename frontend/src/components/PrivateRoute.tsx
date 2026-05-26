@@ -1,21 +1,24 @@
 import { useAuth} from "../context/AuthProvider.tsx";
 import {useNavigate} from "react-router";
-import {useState} from "react";
+import type {ReactNode} from "react";
 
-function PrivateRoute(props) {
+interface ProtectedRoutes {
+    children : ReactNode;
+}
 
-    const {user} = useAuth();
+function PrivateRoute({ children } : ProtectedRoutes) {
+
+    const { authenticatedSession } = useAuth();
     const navigate = useNavigate();
-    const [isAuthenticated, setAuthenticated] = useState(!!user);
 
 
-
-    function reDirectToHomePage() {
-        navigate("/")
+    if (!!authenticatedSession) {
+        navigate("/login")
+        return;
     }
 
     return (
-        <div>{isAuthenticated ? {props} : reDirectToHomePage()}</div>
+        <div>{children}</div>
     );
 }
 

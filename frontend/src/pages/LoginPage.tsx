@@ -1,28 +1,39 @@
 import {login} from "../auth/api.ts";
-import type {LoginRequest, LoginResponse} from "../auth/types.ts";
+import type {AuthResult, LoginRequest, LoginResponse} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
+import {useAuth} from "../context/AuthProvider.tsx";
 
 
 function LoginPage() {
 
     const [username, setUserName] = useState('');
     const [password, setPassword] = useState('');
+    const [errorMessage, setErrorMessage] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const context = useAuth();
 
 
     async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        const request : LoginRequest = {
+        setIsLoading(true);
+        const requestObject : LoginRequest = {
             userNameOrEmail : username,
             password : password,
         };
-        try {
-            const response : LoginResponse  = await login(request)
-            console.log(response)
-        } catch (e) {
-            console.log(e)
+        const data : AuthResult  = await login(requestObject)
+        if (data.kind === "error") {
+            setErrorMessage(`${data.code}: ${data.message}`);
         }
+        if (data.kind === "login") {
+            context?.login(data);
+
+        }
+        setTimeout(() => {
+            setIsLoading(false)
+            setErrorMessage("");
+        }, 4000)
     }
 
     return (

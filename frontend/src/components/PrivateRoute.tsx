@@ -1,8 +1,6 @@
-
 import { useAuth} from "../context/AuthProvider.tsx";
 import {useNavigate} from "react-router";
 import {useState} from "react";
-
 
 function PrivateRoute(props) {
 

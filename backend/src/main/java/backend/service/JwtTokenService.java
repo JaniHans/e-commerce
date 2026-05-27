@@ -15,16 +15,15 @@ import java.util.UUID;
 @Service
 public class JwtTokenService {
 
-    public JwtTokenService(JwtProperties jwtProperties, JwtEncoder jwtEncoder, JwtDecoder jwtDecoder) {
+    public JwtTokenService(JwtProperties jwtProperties, JwtEncoder jwtEncoder) {
         this.jwtProperties = jwtProperties;
         this.jwtEncoder = jwtEncoder;
-        this.jwtDecoder = jwtDecoder;
+
     }
 
     public final JwtProperties jwtProperties;
     //! JwtEncoder contract type requested by your service
     public final JwtEncoder jwtEncoder;
-    public final JwtDecoder jwtDecoder;
 
     /**
      * Builds the payload on claims
@@ -78,6 +77,4 @@ public class JwtTokenService {
                         .build())).getTokenValue();
 
     }
-
-
 }

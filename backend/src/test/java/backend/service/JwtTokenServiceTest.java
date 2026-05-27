@@ -33,8 +33,8 @@ class JwtTokenServiceTest {
         jwtDecoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
         jwtTokenService = new JwtTokenService(
                 jwtProperties,
-                NimbusJwtEncoder.withSecretKey(secretKey).build(),
-                jwtDecoder
+                NimbusJwtEncoder.withSecretKey(secretKey).build()
+
         );
     }
 

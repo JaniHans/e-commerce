@@ -51,7 +51,7 @@ This workstream covers the core backend data model for the e-commerce platform. 
 ### Modules 
 - Spring Security configuration for authentication with JWT
 - Signing and Validating JWTs with nimbusJwtEncoder and NimbusJwtDecoder
-- JwtTokenService utility methods for generating and setting JWS payload (a set of claims) for jwt tokens using Authentication object on login and User on refresh
+- JwtTokenService and JwtEncoder, JwtDecoder beans utility methods for generating, signing and validating jwt tokens using Authentication object on login and User on refresh
 - Refresh Token(session id) full flow
 - Full Frontend Foundational Architecture
 - LoginPage and Registration Page

@@ -8,7 +8,7 @@ This file tracks important project decisions, the current status of larger tasks
 - Estimated effort: 7 days
 - Actual effort: 14 days
 - Started: 2026-04-13
-- Last updated: 2026-04-27
+- Last updated: 2026-04-22
 
 ### Summary
 
@@ -47,19 +47,30 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 ### Notes
 
-## [SC-2] Full-Stack Login Flow - started 
+## [SC-2] Full-Stack Login Flow - 
+### Modules 
+- Spring Security configuration for authentication with JWT
+- Signing and Validating JWTs with nimbusJwtEncoder and NimbusJwtDecoder
+- JwtTokenService utility methods for generating and setting JWS payload (a set of claims) for jwt tokens using Authentication object on login and User on refresh
+- Refresh Token(session id) full flow
+- Full Frontend Foundational Architecture
+- LoginPage and Registration Page
+- Authenticated Pipeline with CreateContext and ProtectedRoutes foundation
 
 - Status: Done
 - Estimated effort: 4 days
-- Started: 2026-04-27
-- Last updated: 2026-04-30
+- Started: 2026-04-22
+- Last updated: 2026-05-27
 - 
 #### Completed
 
 - [x] Frontend endpoints ready, types and functions defined
-- [x] Backend entities ready
+- [x] Backend entities fully formed and adjusted
 - [x] UserDetails and UserDetailsService methods overode
 - [x] Endpoints created on the controller level
+- [x] Configuration properties configure secrets in JwtProperties
+- [x] Rewrote the entire Flyway migrations table for base entities
+- [x]
 
 #### Remaining
 - [x] login with email/username and password

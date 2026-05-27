@@ -22,11 +22,12 @@ public class JwtTokenService {
     }
 
     public final JwtProperties jwtProperties;
+    //! JwtEncoder contract type requested by your service
     public final JwtEncoder jwtEncoder;
     public final JwtDecoder jwtDecoder;
 
     /**
-     * Generates a JWT access token for the authenticated user.
+     * Builds the payload on claims
      * @param authentication the authentication object containing the user's credentials and details
      * @return a string representing the encoded JWT access token
      */
@@ -38,6 +39,11 @@ public class JwtTokenService {
         Instant iat = now; // iat
         Instant exp = now.plus(jwtProperties.getAccessExpiry()); // exp
         String jti = UUID.randomUUID().toString(); // unique ID
+
+        // jwtEncoder is the injected NimbusJwtEncoder implementation
+        // header - produced by the encoder unless you pass an explicitly JWsHeader
+        //  .payload - produced from JwtClaimsSet
+        //   .signature - produced by NimbusJwtEncoder using the configured secret key
 
        return jwtEncoder.encode(JwtEncoderParameters.from(
                JwtClaimsSet.builder()

@@ -63,15 +63,27 @@ public class SecurityConfig {
 
         return new ProviderManager(authenticationProvider);
     }
+
+    /**
+     * jwtSigning - registration name in Spring container returning JwtEncoder interface
+     * Implementations of this interface are responsible for encoding a JSON Web Token (JWT) to its compact claims representation format.
+     * NimbusJwtEncoder - An implementation of a JwtEncoder that encodes a JSON Web Token (JWT) using the JSON Web Signature (JWS) Compact Serialization format.
+     */
     @Bean
-    public JwtEncoder jwtSigning() {
+    public JwtEncoder jwtSigning()  {
 
      byte[] array = Base64.getDecoder().decode(jwtProperties.getAccessSecret());
 
      SecretKey secret = new SecretKeySpec(array, "HmacSHA256");
 
+     // implementation object at runtime
      return NimbusJwtEncoder.withSecretKey(secret).build();
     }
+
+    /**
+     * Injectable bean for JWT infrastructure, which is used by SecurityFilterChain JWT config at customizer with defaults
+     * @return a configured instance of {@link JwtDecoder} for JWT validation
+     */
     @Bean
     public JwtDecoder jwtValidation() {
         byte[] array = Base64.getDecoder().decode(jwtProperties.getAccessSecret());

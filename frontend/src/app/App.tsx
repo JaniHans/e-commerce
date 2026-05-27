@@ -12,7 +12,6 @@ import PrivateRoute from "../components/PrivateRoute.tsx";
 
 function App() {
 
-
   return (
     <>
         <Routes>

@@ -4,9 +4,9 @@
 - You can only write docs and generate TailWind CSS into the markup HTML elements
 - `LoginPage` and `RegisterPage` may receive palette-only Tailwind class updates without changing their HTML structure.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documentation you build autonomously
-- You can write tests code the only Exception for Java files modifications, refer to the [TESTING.md]() document, after which you refer to the [TESTING-PLAN.md]() and then finally after reviewing both documentations you can execute the task.
-- You can write OpenAPI specification, refer to the [API.md](), after which you refer to the [TESTING-PLAN.md]() 
-- Finally, after reviewing both documentations, you can execute the task. .yaml file is an exception you CAN NOT IN ANY CIRCUMSTANCE write backend and frontend logic or modify the files from Java or React, TS 
+- You can write test code. The only exception for Java file modifications is testing work: first refer to [agents/testing/TESTING.md](agents/testing/TESTING.md), then [agents/testing/TESTING-PLAN.md](agents/testing/TESTING-PLAN.md), and only after reviewing both documents execute the task.
+- You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agents/openapi/API.md), then [agents/openapi/API-PLAN.md](agents/openapi/API-PLAN.md), and only after reviewing both documents execute the task.
+- For OpenAPI tasks, `.yaml` specification files are the only non-documentation exception. You CAN NOT IN ANY CIRCUMSTANCE write backend or frontend logic or modify Java, React, or TS files for OpenAPI specification work.
 
 
 ### Learning mode

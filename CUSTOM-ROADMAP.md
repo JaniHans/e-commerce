@@ -60,7 +60,7 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - Status: Done
 - Estimated effort: 4 days
 - Started: 2026-04-22
-- Last updated: 2026-05-27
+- Last updated: 2026-05-28
 - 
 #### Completed
 
@@ -70,7 +70,7 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - [x] Endpoints created on the controller level
 - [x] Configuration properties configure secrets in JwtProperties
 - [x] Rewrote the entire Flyway migrations table for base entities
-- [x]
+- [] Security and full stack pipeline working with JWT and RefreshTokens
 
 #### Remaining
 - [x] login with email/username and password
@@ -84,15 +84,12 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 ### Suggested Build Order
 
-1. `SC-3.1` Google OAuth
-2. `SC-3.9` input validation for auth forms
-3. `SC-3.3` JWT
-4. `SC-3.4` access tokens stored in memory
-5. `SC-3.5` refresh token rotation with single-use validation
-6. `SC-3.6` token revocation
-7. `SC-3.7` password recovery and reset via email
-8. `SC-3.2` CAPTCHA
-9. `SC-3.8` optional user-enabled 2FA
+1. `SC-3.1` input validation for auth forms frontend
+2. `SC-3.2` Google OAuth
+3. `SC-3.3` token revocation
+4. `SC-3.4` password recovery and reset via email
+5. `SC-3.5` CAPTCHA
+6. `SC-3.6` optional user-enabled 2FA
 
 ### Branch Naming For Security Work
 

@@ -70,7 +70,10 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - [x] Endpoints created on the controller level
 - [x] Configuration properties configure secrets in JwtProperties
 - [x] Rewrote the entire Flyway migrations table for base entities
-- [] Security and full stack pipeline working with JWT and RefreshTokens
+- [] Old refresh tokens should be revoked after a new login
+- [] JWT token needs to be stored in memory in the pipeline first at the 
+- [] UI - need a redirect after a succesful login to dashboard
+- [] Check for bugs such as await missing etc
 
 #### Remaining
 - [x] login with email/username and password

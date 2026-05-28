@@ -11,11 +11,12 @@ export async function login(request : LoginRequest) : Promise<AuthResult>  {
                 "Content-Type" : "application/json",
             },
             body: JSON.stringify(request),
+            credentials : "include",
         })
-        const data = response.json()
+        const data = await response.json();
         console.log(data)
          if (!response.ok) {
-             return { success : false, code : response.status, message : "Something went wrong", kind : "error"}
+             return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
          }
         return data;
     } catch (e) {
@@ -36,7 +37,7 @@ export async function register(request : RegisterRequest) : Promise<AuthResult> 
 
         if (!response.ok) {
             console.log(data)
-                return { success : false, code : response.status, message : data.detail, kind : "error"}
+                return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
         }
         return data;
     } catch (e) {
@@ -51,7 +52,7 @@ export async function refresh() : Promise<AuthResponse> {
             headers : {
                 "Content-Type" : "application/json",
             },
-            credentials : "include",
+            credentials : "include", // it's about storing and sending
         })
         if (!response.ok) {
             console.log(response.status)

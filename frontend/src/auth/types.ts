@@ -42,6 +42,7 @@ export type ProblemDetail = {
 
 export type ErrorResponse = {
     success: boolean;
+    title: string;
     code : number;
     message : string;
     kind : "error"

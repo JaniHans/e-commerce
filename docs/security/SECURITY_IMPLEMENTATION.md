@@ -4,47 +4,12 @@
 
 Have a backend that supports:
 
-1. registration
-2. login with short-lived JWT access tokens
-3. refresh with rotated refresh tokens
-4. logout / revocation
+1. registration 
+2. login with short-lived JWT access token
+3.  refresh with rotated refresh tokens
+4.  logout and revocation 
 5. protected endpoints authenticated by bearer access tokens
 
-This plan is based on the current repository state, not a generic Spring Security template.
-
-## Current State Assessment
-
-Before implementing JWT auth properly, note the present blockers:
-
-- The backend does not currently compile because `AuthService` stops at an unfinished `JwtEncoder` assignment.
-- `SecurityConfig` permits `/api/auth/login` and `/api/auth/signup`, but it does not yet configure bearer-token authentication for protected endpoints.
-- `application.properties` mixes a placeholder external `issuer-uri` with custom `app.jwt.*` secrets. That is two different models and you need to choose one.
-- A `RefreshToken` entity exists, but the current model is `User -> one refresh token`, which is too limited for real sessions and device support.
-- The SQL migration shown in `db/migration/V1__setup.sql` does not create a `refresh_token` table yet.
-- The controller currently exposes only `login` and `signup`; there is no `refresh`, `logout`, or `me/session` endpoint yet.
-- The application has moved toward Flyway-managed schema startup; keep Hibernate schema generation disabled so Flyway remains the schema source of truth.
-
-## Recommendation Before You Start
-
-Do **not** try to combine:
-
-- custom username/password login
-- self-issued JWT access tokens
-- DB-backed refresh tokens
-- Google OAuth login
-- Spring Authorization Server
-
-in one pass.
-
-For this phase, keep the scope narrow:
-
-1. custom registration
-2. custom login
-3. self-issued access JWT
-4. DB-backed refresh token rotation
-5. protected API with bearer access token
-
-Google OAuth and a full authorization server can come later.
 
 ## Progress Checklist
 
@@ -89,7 +54,7 @@ Google OAuth and a full authorization server can come later.
 - [x] Decide whether login is by email, username, or both
 - [x] Decide whether `username` is mandatory at registration
 - [x] Decide whether `email` is mandatory at registration
-- [ ] Add or verify DB uniqueness rules for the chosen identity fields
+- [x] Add or verify DB uniqueness rules for the chosen identity fields
 - [x] Decide whether registration returns tokens immediately or only a success response
 
 ### Step 6: Login flow
@@ -100,6 +65,12 @@ Google OAuth and a full authorization server can come later.
 - [x] Create a refresh-token record
 - [x] Set refresh token as an `HttpOnly` cookie
 - [x] Return the access token in the response body
+
+### Problem definition
+- [ ] New login should revoke old refresh tokens or not - It should not, 
+- [ ] What about different devices will they match the family id or not ? They will be separate
+- [ ] Family IDs are about tracking the chain of rotation refresh tokens from the start RefreshToken1, RefreshToken2, RefreshtToken3
+- [ ] How to distinguish between different devices
 
 ### Step 7: Protected endpoints
 
@@ -156,19 +127,15 @@ Google OAuth and a full authorization server can come later.
 - [ ] Confirm HTTPS assumptions for non-local environments
 - [ ] Document token TTLs and rotation rules
 
-## Step-by-Step Execution Order
 
-### Step 1: Lock the auth contract before editing code
-
-Define the exact backend contract first.
-
-Decide and document:
+### Auth contract
 
 - endpoint names:
   - `POST /api/auth/register` or keep `signup`
   - `POST /api/auth/login`
   - `POST /api/auth/refresh`
   - `POST /api/auth/logout`
+  - `POST /api/auth/logout-all-devices` - find all tokens that are not revoked from DB custom method and revoke them
   - optional `GET /api/auth/me`
 - what login returns in JSON
 - whether refresh token is returned in the body or only as an `HttpOnly` cookie
@@ -192,44 +159,12 @@ Official reading:
 - Spring Security resource server JWT: https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html
 - OWASP Authentication Cheat Sheet, authentication responses: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 
-### Step 2: Get the backend into a compilable auth baseline
 
-Before adding features, remove the current broken/incomplete state.
+### Spring Security model for access-token validation
 
-You need to fix:
+Clear architecture decision :
 
-- unfinished JWT generation logic in `AuthService`
-- any now-unused imports / placeholder beans
-- response DTOs so they reflect the real contract
-
-Acceptance check:
-
-- `mvn test` should compile cleanly before you continue
-
-Why this is first:
-
-- right now, you cannot safely iterate on auth because the module is already broken at compile time
-
-### Step 3: Choose one Spring Security model for access-token validation
-
-You need a clear architecture decision here:
-
-1. use Spring Security resource server support with a `JwtDecoder` for your self-issued JWTs
-2. do **not** pretend you have an external issuer if you are minting tokens yourself inside this backend
-
-Given the repo state, the correct question is:
-
-- Are you validating JWTs produced by an external IdP?
-- Or are you issuing and validating your own JWTs locally?
-
-For this project phase, it should be the second one.
-
-That means you need to align:
-
-- `SecurityConfig`
-- JWT encoder/decoder beans
-- `app.jwt.*` properties
-- removal or replacement of the fake `issuer-uri` placeholder
+- uses Spring Security resource server support with a `JwtDecoder` for your self-issued JWTs
 
 Official reading:
 
@@ -238,11 +173,10 @@ Official reading:
 
 ### Step 4: Normalize the persistence model for refresh tokens
 
-The current `User` <-> `RefreshToken` one-to-one model is not the right long-term shape.
+The current `User` <-> `RefreshToken` one-to-many model
 
 For production-style auth, you should decide whether one user can have:
 
-- one active session only, or
 - multiple sessions/devices
 
 The better default is:
@@ -255,7 +189,7 @@ Why:
 - token rotation is easier to model
 - logout-per-device and logout-all-sessions become possible
 
-Your refresh-token persistence model should support at least:
+Your refresh-token persistence model support at least:
 
 - token identifier
 - user reference
@@ -266,11 +200,6 @@ Your refresh-token persistence model should support at least:
 - replaced-by relation or family tracking for rotation
 - optional metadata like user agent / IP
 
-Also fix schema ownership:
-
-- stop relying on `create-drop`
-- move auth schema changes into Flyway migrations
-- make sure the `refresh_token` table actually exists in migration scripts
 
 Official reading:
 

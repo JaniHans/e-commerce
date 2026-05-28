@@ -65,13 +65,11 @@ public class AuthController {
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
         Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
         cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
-        cookie.setHttpOnly(false);
+        cookie.setHttpOnly(true);
         cookie.setSecure(false);
-
         httpResponse.addCookie(cookie);
 
         return ResponseEntity.ok(response);
-
     }
 
     @PostMapping("/auth/register")

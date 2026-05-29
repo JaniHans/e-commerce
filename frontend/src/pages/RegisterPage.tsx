@@ -9,32 +9,121 @@ function RegisterPage() {
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [rePassword, setRePassword] = useState("");
     const [message, setMessage] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
 
+    let maxRequests = 5;
+
+    /**
+     *
+     * @param input
+     */
+    function validateEmail(input: string) : boolean {
+
+        if (input === undefined || input === null) {
+            setErrorMessage("Provide email before submitting a request")
+            return false;
+        }
+        if (typeof input !== "string") {
+            setErrorMessage("Only of type strings is allowed as a email")
+            return false;
+        }
+        if (input.length < 3) {
+            setErrorMessage("Email is too short. Minimum length is 7 characters")
+            return false;
+        }
+        if (input.length > 64) {
+            setErrorMessage("Email is too long. Maximum length is 64 characters");
+            return false;
+        }
+        return true;
+    }
+    function validatePassword(password : string, passwordTwo: string) : boolean {
+
+        //!TODO strong password requirement upperCase character and special character and or number
+
+        if (!isPasswordMatching(password, passwordTwo)) {
+            setErrorMessage("Passwords are not matching");
+            return false;
+        }
+        if (password === undefined || password === null) {
+            setErrorMessage("Password is required")
+            return false;
+        }
+        if (typeof password !== "string") {
+            setErrorMessage("Only of type strings is allowed as a password")
+            return false;
+        }
+        if (password.length < 5) {
+            setErrorMessage("Password is too short. Minimum length is 5 characters")
+            return false;
+        }
+        if (password.length > 64) {
+            setErrorMessage("Password is too long. Maximum length is 64 characters");
+            return false;
+        }
+        return true;
+    }
+    function isPasswordMatching(password : string, passwordTwo: string) : boolean {
+        return password === passwordTwo;
+    }
+
+    function reduceRequests() {
+
+            setIsLoading(true);
+            setErrorMessage("Too many requests, you are locked out for 30 seconds")
+            setTimeout(() => {
+                setIsLoading(false);
+                maxRequests = 5;
+            }, 30000)
+    }
+
     const handleSubmit = async (e: React.SyntheticEvent) => {
+
+        if (maxRequests < 1) {
+            reduceRequests();
+        }
         e.preventDefault();
 
+        if (!validateEmail(email)) {
+            return;
+        }
+        if (!validatePassword(password, rePassword)) {
+            return;
+        }
+
+        //!start loading
         setIsLoading(true);
         const requestObject : RegisterRequest = {
             email : email,
             password : password,
         };
         const data : AuthResult  = await register(requestObject)
+        maxRequests--;
+        console.log(data)
 
-        setTimeout(() => {
-            setIsLoading(false)
-            if (data.kind === "error") {
-                setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
-            }
-            if (data.kind === "register") {
+        if (data.kind === "error") {
+
+            setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
+            setTimeout(() => {
+                //!stop loading
+                setIsLoading(false);
                 setErrorMessage("");
-                setMessage(data.message);
+            }, 3000)
+            return;
+        }
 
-            }
-        }, 3000)
+        setIsLoading(false);
+        setMessage(data.message);
+        setTimeout(() => {
+                setMessage("");
+            //!stop loading
+            setIsLoading(false);
+            navigate("/login");
+            }, 2000)
     }
 
     return (
@@ -44,7 +133,7 @@ function RegisterPage() {
                 <span className="mt-1 text-sm font-semibold tracking-[0.28em] text-stone-800">NaturalMente Amati</span>
             </div>
             <div className="mb-8 text-center">
-                <h2 className="text-3xl font-semibold text-stone-950">Log in to your account</h2>
+                <h2 className="text-3xl font-semibold text-stone-950">Sign up</h2>
 
             </div>
             <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
@@ -99,7 +188,7 @@ function RegisterPage() {
                                 name="re-password"
                                 type="password"
                                 onChange={(e) => {
-                                    setPassword(e.target.value)
+                                    setRePassword(e.target.value)
                                 }}
                                 required
                                 className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
@@ -126,10 +215,10 @@ function RegisterPage() {
                             type="submit"
                             className="flex w-full justify-center rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-white"
                         >
-                            Log in
+                            Sign up
                         </button>}
 
-                    <div className="mt-4 text-center text-sm font-medium text-red-500">{message}</div>
+                    <div className="mt-4 text-center text-sm font-medium text-green-500">{message}</div>
                     <div className="mt-4 text-center text-sm font-medium text-red-500">{errorMessage}</div>
 
 
@@ -137,7 +226,7 @@ function RegisterPage() {
                 <p className="mt-6 text-center text-sm text-stone-600">
                     Have an account?{' '}
                     <a href="/login" className="font-semibold text-amber-700 hover:text-amber-800">
-                        Log in here
+                        Sign up
                     </a>
                 </p>
 

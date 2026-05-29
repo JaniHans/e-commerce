@@ -3,6 +3,7 @@ import type {AuthResult, LoginRequest} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
 import {useAuth} from "../context/AuthProvider.tsx";
+import {useNavigate} from "react-router";
 
 
 function LoginPage() {
@@ -13,11 +14,64 @@ function LoginPage() {
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const context = useAuth();
+    const navigate = useNavigate();
 
+    /**
+     *
+     * @param input
+     */
+     function validateInput(input: string) : boolean {
+
+        if (input === undefined || input === null) {
+            setErrorMessage("Provide username before submitting a request")
+            return false;
+        }
+        if (typeof input !== "string") {
+            setErrorMessage("Only of type strings is allowed as a username")
+            return false;
+        }
+        if (input.length < 3) {
+            setErrorMessage("Username is too short. Minimum length is 3 characters")
+            return false;
+        }
+        if (input.length > 64) {
+            setErrorMessage("Username is too long. Maximum length is 64 characters");
+            return false;
+        }
+        return true;
+    }
+
+    function validatePassword(password : string) : boolean {
+
+        if (password === undefined || password === null) {
+            setErrorMessage("Password is required")
+            return false;
+        }
+        if (typeof password !== "string") {
+            setErrorMessage("Only of type strings is allowed as a password")
+            return false;
+        }
+        if (password.length < 5) {
+            setErrorMessage("Password is too short. Minimum length is 5 characters")
+            return false;
+        }
+        if (password.length > 64) {
+            setErrorMessage("Password is too long. Maximum length is 64 characters");
+            return false;
+        }
+        return true;
+    }
 
     async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        if (!validateInput(username)) {
+            return;
+        }
+        if (!validatePassword(password)) {
+            return;
+        }
+        //!start loading
         setIsLoading(true);
         const requestObject : LoginRequest = {
             userNameOrEmail : username,
@@ -25,17 +79,25 @@ function LoginPage() {
         };
         const data : AuthResult  = await login(requestObject)
 
-        setTimeout(() => {
-            setIsLoading(false)
-            if (data.kind === "error") {
-                setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
-            }
-            if (data.kind === "login") {
-                context?.login(data);
-                setMessage(data.message);
+        console.log(data)
+
+        if (data.kind === "error") {
+            setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
+            setIsLoading(false);
+            setTimeout(() => {
                 setErrorMessage("");
-            }
-        }, 3000)
+            }, 4000)
+            return;
+        }
+        if (data.kind === "login") {
+            context?.login(data);
+            setIsLoading(false);
+            setMessage(data.message);
+            setTimeout(() => {
+                navigate("/dashboard")
+            }, 2000)
+        }
+
     }
 
     return (
@@ -138,7 +200,7 @@ function LoginPage() {
                             Log in
                         </button>}
 
-                    <div className="mt-4 text-center text-sm font-medium text-red-500">{message}</div>
+                    <div className="mt-4 text-center text-sm font-medium text-green-500">{message}</div>
                     <div className="mt-4 text-center text-sm font-medium text-red-500">{errorMessage}</div>
                 </form>
 

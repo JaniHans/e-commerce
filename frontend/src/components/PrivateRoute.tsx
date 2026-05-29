@@ -8,11 +8,12 @@ interface ProtectedRoutes {
 
 function PrivateRoute({ children } : ProtectedRoutes) {
 
-    const { authenticatedSession } = useAuth();
+    const { authenticatedSession} = useAuth();
     const navigate = useNavigate();
 
+    console.log(authenticatedSession)
 
-    if (!!authenticatedSession) {
+    if (!authenticatedSession) {
         navigate("/login")
         return;
     }

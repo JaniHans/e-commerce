@@ -15,7 +15,7 @@ export type LoginResponse = | {
     expiresIn : bigint;
     success : boolean;
     message : string;
-    kind: "login"
+    kind : "login"
 }
 
 
@@ -25,7 +25,7 @@ export type RegisterResponse= | {
     createdAt? : string;
     message : string;
     success : boolean;
-    kind: "register"
+    kind : "register"
 }
 
 export type AuthResponse = {

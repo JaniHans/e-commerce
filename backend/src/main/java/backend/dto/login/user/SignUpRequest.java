@@ -15,8 +15,9 @@ import lombok.Setter;
 public class SignUpRequest {
 
     @Email(message = "Enter email")
-    @Size(min = 7, max = 35, message = "Username must be between 7 and 35 characters")
+    @Size(min = 7, max = 64, message = "Email must be between 7 and 64 characters")
     private String email;
     @NotEmpty
+    @Size(min = 5, max = 64, message = "Password must be between 5 and 64 characters")
     private String password;
 }

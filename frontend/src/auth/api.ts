@@ -13,11 +13,13 @@ export async function login(request : LoginRequest) : Promise<AuthResult>  {
             body: JSON.stringify(request),
             credentials : "include",
         })
-        const data = await response.json();
+        let data = await response.json();
         console.log(data)
          if (!response.ok) {
              return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
          }
+        data["kind"] = "login";
+        data["message"] = "logging in..."
         return data;
     } catch (e) {
         throw new Error("Invalid response");
@@ -33,12 +35,14 @@ export async function register(request : RegisterRequest) : Promise<AuthResult> 
             },
             body: JSON.stringify(request),
         })
-        const data = await response.json();
+        let data = await response.json();
 
         if (!response.ok) {
             console.log(data)
                 return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
         }
+        data["kind"] = "register";
+        data["message"] = "account created, redirecting..."
         return data;
     } catch (e) {
         throw new Error("Invalid response");
@@ -65,9 +69,9 @@ export async function refresh() : Promise<AuthResponse> {
     }
 }
 
-export async function getUserData(id : string, authenticatedSession : LoginResponse) : Promise<any> {
+export async function getUserData(authenticatedSession : LoginResponse) : Promise<any> {
     try {
-        const response: Response = await fetch(`${baseUrl}/user/${id}`, {
+        const response: Response = await fetch(`${baseUrl}/user/${authenticatedSession.id}`, {
             method: "GET",
             headers: {
                 "Content-Type": "application/json",

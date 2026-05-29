@@ -1,7 +1,14 @@
+import {useAuth} from "../../context/AuthProvider.tsx";
 
 
 function DashBoard() {
 
+    const { authenticatedSession } = useAuth();
+    console.log(authenticatedSession)
+
+
+    // load userdata and render it somewhere
+    // have products page inside the component
 
 
     return (

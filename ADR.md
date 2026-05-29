@@ -72,8 +72,8 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - [x] Rewrote the entire Flyway migrations table for base entities
 - [] Old refresh tokens should be revoked after a new login
 - [] JWT token needs to be stored in memory in the pipeline first at the 
-- [] UI - need a redirect after a succesful login to dashboard
-- [] Check for bugs such as await missing etc
+- [x] UI - need a redirect after a successful login to dashboard
+- [x] Check for bugs such as await missing etc
 
 #### Remaining
 - [x] login with email/username and password
@@ -87,12 +87,12 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 ### Suggested Build Order
 
-1. `SC-3.1` input validation for auth forms frontend
-2. `SC-3.2` Google OAuth
-3. `SC-3.3` token revocation
-4. `SC-3.4` password recovery and reset via email
-5. `SC-3.5` CAPTCHA
-6. `SC-3.6` optional user-enabled 2FA
+1. `SC-3.1` input validation for auth forms frontend - DONE
+2. `SC-3.2` Google OAuth - not started
+3. `SC-3.3` token revocation - done on backend, frontend havent tested in Dashboard
+4. `SC-3.4` password recovery and reset via email - not started
+5. `SC-3.5` CAPTCHA - not started
+6. `SC-3.6` optional user-enabled 2FA - not started
 
 ### Branch Naming For Security Work
 

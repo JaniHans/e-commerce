@@ -15,7 +15,7 @@ public class RefreshTokenGenerator {
         // one byte is 8 bits
         // [ byte0 ][ byte1 ][ byte2 ][ byte3 ] ... [ byte31 ]
         // byte0 = 01101010
-        byte bytes[] = new byte[32]; // 256 bits memory OWASP session token entroy guidance
+        byte bytes[] = new byte[32]; // 256 bits memory OWASP session token entry guidance
         secureRandom.nextBytes(bytes);
 
         // Base64 encoding for transportation

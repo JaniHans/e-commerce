@@ -67,9 +67,9 @@ Have a backend that supports:
 - [x] Return the access token in the response body
 
 ### Problem definition
-- [ ] New login should revoke old refresh tokens or not - It should not, 
-- [ ] What about different devices will they match the family id or not ? They will be separate
-- [ ] Family IDs are about tracking the chain of rotation refresh tokens from the start RefreshToken1, RefreshToken2, RefreshtToken3
+- [x] New login should revoke old refresh tokens or not - It should not, 
+- [x] What about different devices will they match the family id or not ? They will be separate
+- [x] Family IDs are about tracking the chain of rotation refresh tokens from the start RefreshToken1, RefreshToken2, RefreshtToken3
 - [ ] How to distinguish between different devices
 
 ### Step 7: Protected endpoints

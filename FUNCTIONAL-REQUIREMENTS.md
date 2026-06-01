@@ -3,13 +3,14 @@
 ## SECURITY
 -[ ] email password and Oauth
 -[ ] CAPTCHA
--[ ] JWT
--[ ] Access tokens stored in memory
--[ ] Refresh token rotation is implemented with single use validations
--[ ] Token revocation mechanism is in place for both access and refresh tokens
+-[x] JWT
+-[x] Access tokens stored in memory
+-[x] Refresh token rotation is implemented with single use validations
+-[x] Token revocation mechanism is in place for both access and refresh tokens
 -[ ] Password recovery and reset functionality via email is implemented
 -[ ] 2FA auth as an optional user enabled feature
--[ ] Input validation both client and server side for auth forms
+-[ ] - Role based flow user, admin and guest_user or only user
+-[x] Input validation both client and server side for auth forms
 
 ## ENTITY RELATIONSHIP DIAGRAM
 -[x] Student can explain the chosen database's scalability features and how they support potential growth of the e-commerce platform.
@@ -26,8 +27,8 @@
 -[ ] Product images are stored with proper file handling and basic serving functionality
 
 ## Testing
--[ ] Automated test exist for Unit, API integration and Security tests convering auth and product catalog functionality
--[ ] Student can explain their approach to testing, integration of automated and usage of manual tests throughout the development process.
+-[x] Automated test exist for Unit, API integration and Security tests convering auth and product catalog functionality
+-[x] Student can explain their approach to testing, integration of automated and usage of manual tests throughout the development process.
 
 
 ## SETUP INSTRUCTIONS 

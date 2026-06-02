@@ -12,10 +12,8 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.sql.Timestamp;
 import java.time.Instant;
 
 
@@ -33,7 +31,7 @@ public class CartItem {
 
     @NotNull
     @Min(1)
-    private int quantity;
+    private long quantity;
 
     private BigDecimal unitPriceAtPurchase;
 

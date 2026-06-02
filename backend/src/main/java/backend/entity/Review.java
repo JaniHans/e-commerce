@@ -27,6 +27,9 @@ public class Review {
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
+    @ManyToOne
+    @JoinColumn(name = "guest_user_id")
+    private GuestUser guestUser;
 
     @ManyToOne
     @JoinColumn(name = "product_id")

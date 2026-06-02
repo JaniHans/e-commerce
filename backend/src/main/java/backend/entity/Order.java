@@ -37,7 +37,7 @@ public class Order {
 
     @ManyToOne
     @JoinColumn(name = "guest_user_id") // "user_id" --> name of the column, actual value User.id because we reference the user entity
-    private GuestUser guest_user;
+    private GuestUser guestUser;
 
     @OneToOne
     @JoinColumn(name = "payment_id")

@@ -1,192 +1,57 @@
-# Database Design And Scalability
+# Database Design And ERD
 
-## Purpose
+## Required Explanation
 
-This note explains how the current database design supports scalability for the e-commerce platform and what could be considered next as the project grows.
+**Scalability.** The chosen database is PostgreSQL, used with a normalized relational schema. Growth is supported by separating high-growth data into dedicated tables: `customer_order`, `order_item`, `cart_item`, `review`, and `refresh_token` grow independently instead of making `app_user` or `product` oversized. Primary keys and foreign keys protect relationship integrity as volume increases, while indexes support common lookup paths such as finding orders by `user_id`. PostgreSQL also supports more advanced growth options later, including additional indexes, full-text-search indexes, concurrency control through MVCC, and controlled schema evolution through Flyway migrations. Official references: [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html), [indexes](https://www.postgresql.org/docs/current/indexes.html), and [MVCC/concurrency control](https://www.postgresql.org/docs/current/mvcc.html).
 
-The main point is not that the system is built for massive traffic today. The stronger argument is that the current relational design supports **structured growth**, **maintainability**, and **predictable expansion**.
+**ACID.** ACID matters because e-commerce data must stay correct during authentication, profile management, cart changes, checkout, payment, stock updates, and order history. In the current branch, the implemented flow is centered on users, login, registration, JWT access tokens, and persisted refresh tokens. The cart, checkout, payment, and order tables already exist in the schema and entity model, but the purchase workflow is intended for the second branch. That means the strongest current ACID examples are around `app_user`, `profile`, `address`, and `refresh_token`, while the purchase examples describe the database guarantees the later checkout flow must rely on.
 
-## Current Database Choices That Support Scalability
+### Atomicity
 
-### 1. Normalized relational structure
+Atomicity means a business operation should either fully complete or leave the database as if it never happened. The important idea is not "one SQL statement"; it is "one complete business change."
 
-The database is split into separate tables for the main business areas, including users, products, orders, order items, reviews, payments, categories, carts, and inventory in [backend/migration/V1__.sql](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/migration/V1__.sql:3).
+For user registration, the current system writes an `app_user` row with email, hashed password, and `created_at`. If registration later grows to create a `profile`, `address`, default `cart`, or authority record at the same time, those rows should be saved in one transaction. A user should not be created without the required dependent records if the application treats those dependencies as part of a complete account.
 
-This supports scalability because:
+For login, the current backend authenticates the user and then issues an initial refresh token. The database part is the `refresh_token` row connected to `app_user` through `user_id`. The intended atomic boundary is: the token record should be created, linked to the correct user, and persisted together. A response should not tell the client that a refresh cookie exists if the matching database token was not saved.
 
-- data is organized by responsibility instead of being stored in one very large table
-- duplication is reduced
-- updates are easier to manage
-- growth happens by adding rows to related tables rather than redesigning the whole schema
+For refresh token rotation, the old token is marked revoked and a new token in the same `family_id` is created. In production terms, those two changes belong in the same transaction: either the old token is revoked and the replacement token exists, or neither change should be committed. Otherwise the system could accidentally leave a user logged out without a valid replacement, or leave two usable tokens in the same rotation family.
 
-For an e-commerce system, this is important because orders, reviews, and cart items can grow much faster than users or products.
+For checkout in the next branch, atomicity becomes even more important. Creating `customer_order`, copying `cart_item` rows into `order_item`, linking `payment`, reducing `product.stock_quantity`, and clearing or updating the cart should be treated as one checkout transaction. The database should never persist a paid order without order items, an order item without its order, or a stock reduction without the corresponding order.
 
-### 2. Foreign keys and entity relationships
+### Cardinality
 
-The schema already uses foreign keys in [backend/migration/V1__.sql](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/migration/V1__.sql:111), and the JPA model maps the core business relationships:
+Cardinality is not technically the "C" in ACID; ACID uses consistency. In this database design, cardinality is one of the main ways the schema enforces consistency because it defines which relationships are allowed.
 
-- `User` to `Order` and `Review` in [backend/src/main/java/backend/entity/User.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/User.java:52)
-- `Order` to `OrderItem` and `Payment` in [backend/src/main/java/backend/entity/Order.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Order.java:29)
-- `Product` to `Review`, `OrderItem`, and `CartItem` in [backend/src/main/java/backend/entity/Product.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Product.java:68)
-- `Review` to `User` and `Product` in [backend/src/main/java/backend/entity/Review.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Review.java:27)
+The `app_user` table is the center of many dependencies. A user can have many `refresh_token` rows over time because refresh tokens rotate and old tokens are retained for revocation and reuse detection. This is modeled as `app_user 1 -> 0..* refresh_token`, with `refresh_token.user_id` referencing `app_user.id`. That relationship protects token ownership: a token should belong to one user, and a user may have many token records.
 
-This supports scalability because:
+A user has optional one-to-one dependencies for `profile` and `address`. The migration adds unique constraints on `app_user.profile_id` and `app_user.address_id`, so the same profile or address row cannot be attached to multiple users. This supports the domain rule that a profile represents one account identity, not a shared record.
 
-- referential integrity prevents inconsistent data as volume grows
-- business entities stay connected in a predictable way
-- the schema can grow without losing structure
+The purchase model uses similar cardinality rules. One user can have many `customer_order` rows, one order can have many `order_item` rows, and one order can reference one `payment`. The unique constraint on `customer_order.payment_id` prevents multiple orders from sharing the same payment row. `cart` to `cart_item` and `product` to `cart_item`/`order_item` relationships prepare the schema for the later checkout flow, where cart lines become order lines while preserving `unit_price_at_purchase`.
 
-In practice, scalable systems are not only about speed. They also need data integrity to remain reliable as the number of records increases.
+These cardinality rules support consistency because they prevent invalid shapes of data: refresh tokens without a valid user, order items without a valid order, cart items pointing to missing products, or multiple users sharing a one-to-one profile.
 
-### 3. One-to-many design for high-growth data
+### Isolation
 
-Some parts of the schema are naturally high-volume, especially:
+Isolation means concurrent requests should not corrupt each other's data. This matters even before checkout exists because auth flows can run concurrently.
 
-- `OrderItem`
-- `CartItem`
-- `Review`
+For refresh token rotation, two requests using the same refresh cookie at almost the same time should not both succeed and create two valid replacement tokens. The current schema stores `family_id`, `is_revoked`, `is_expired`, and timestamps, which gives the service enough state to detect reuse and revoke a family. At the transaction level, the rotation operation should be isolated so one request sees the other request's revocation before it decides whether to create another valid token.
 
-These are modeled as child records rather than repeated fields inside parent tables. Examples:
+For registration, isolation protects uniqueness checks. The service checks whether an email already exists before saving a user. In a production schema, a database unique constraint on `app_user.email` would be the final protection against two concurrent registration requests creating the same email. Application checks help the user experience, but the database constraint is the reliable concurrency guard.
 
-- `Order` to `OrderItem` in [backend/src/main/java/backend/entity/Order.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Order.java:29)
-- `Cart` to `CartItem` in [backend/src/main/java/backend/entity/CartItem.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/CartItem.java:42)
-- `Product` to `Review` in [backend/src/main/java/backend/entity/Product.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Product.java:68)
+For checkout in the second branch, isolation protects stock and payment correctness. If two shoppers try to buy the last unit of a product, the order transaction must isolate the stock check and stock update so both orders cannot spend the same inventory. PostgreSQL supports this with transaction isolation, row-level locking, and MVCC, depending on the final checkout design.
 
-This supports scalability because the database can handle growth in transactional and user-generated data without bloating core tables such as `product` or `app_user`.
+### Durability
 
-### 4. Lazy loading reduces unnecessary retrieval
+Durability means once the database commits a change, the system can rely on it after a crash, restart, or network interruption.
 
-Several associations use `FetchType.LAZY`, for example:
+For users, a committed `app_user` row should remain available for future login. For profile and address data, committed changes should still be connected to that user after the application restarts. For refresh tokens, durability is security-critical: once a token is revoked or expired in the database, that state must survive so the same token cannot become valid again after a restart.
 
-- `User.orders` and `User.reviews` in [backend/src/main/java/backend/entity/User.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/User.java:52)
-- `Product.reviews`, `Product.orderItems`, and `Product.cartItems` in [backend/src/main/java/backend/entity/Product.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Product.java:68)
-- `Order.orderItems` in [backend/src/main/java/backend/entity/Order.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/Order.java:29)
+For token rotation, durability means the old token's revoked state and the new token's stored hash are not just in memory. The client receives a refresh cookie, but the server only trusts the persisted hashed token in `refresh_token`. If the application restarts, the database remains the source of truth for whether the token family is still valid.
 
-This helps application scalability because:
+For checkout later, durability means a completed order, its order items, payment reference, and purchased prices must remain recorded after commit. This is why `order_item.unit_price_at_purchase` is important: even if the product price changes later, the historical order keeps the price that was used at purchase time.
 
-- the backend does not need to load full related collections every time a parent entity is read
-- query cost can stay lower for common operations
-- large object graphs are avoided unless needed
+Official references: [PostgreSQL transactions](https://www.postgresql.org/docs/current/tutorial-transactions.html), [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html), [PostgreSQL MVCC/concurrency control](https://www.postgresql.org/docs/current/mvcc.html), and [Spring transaction management](https://docs.spring.io/spring-framework/reference/data-access/transaction.html).
 
-That matters more as the number of orders, reviews, and cart items increases.
+**ERD coverage.** The ERD below shows entities, main attributes, primary keys, foreign keys, cardinality, and modality. `1` means mandatory one, `0..1` means optional one, and `0..*` means optional many.
 
-### 5. Indexing has already started
-
-The current migration defines an index on `customer_order(user_id)` in [backend/migration/V1__.sql](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/migration/V1__.sql:129).
-
-This is a good scalability choice because order history is a common e-commerce access pattern. Without an index, performance degrades more quickly as the number of orders grows.
-
-### 6. Schema evolution is managed through Flyway
-
-The project includes Flyway in [backend/pom.xml](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/pom.xml:18).
-
-This supports scalability from a maintenance perspective because:
-
-- database changes can be versioned
-- schema evolution is repeatable
-- future growth can be handled through controlled migrations instead of manual database edits
-
-For a growing application, that makes expansion safer and more manageable.
-
-## Honest Evaluation Of The Current State
-
-The current design supports **clean growth** better than **high-scale production traffic**, which is an appropriate position for this project.
-
-That is still a valid scalability argument. A scalable design begins with:
-
-- good table separation
-- correct entity relationships
-- foreign keys
-- sensible fetch strategies
-- targeted indexing
-- controlled schema evolution
-
-However, the current implementation also has some limitations that should be acknowledged.
-
-### Schema and entity mismatch
-
-Some JPA entities define fields and relationships that are not fully reflected in the SQL migration yet.
-
-Example:
-
-- [backend/src/main/java/backend/entity/OrderItem.java](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/src/main/java/backend/entity/OrderItem.java:29) defines fields such as `name`, `quantity`, `order_id`, and `product_id`
-- but the `order_item` table in [backend/migration/V1__.sql](/C:/Users/ThinkpadT580/Desktop/i-love-shopping1/backend/migration/V1__.sql:59) currently only defines the primary key column
-
-This means the design direction is sound, but the schema still needs refinement before it can fully support the intended model.
-
-### Limited indexing so far
-
-Only one explicit index is currently present in the migration. That is a useful start, but more indexes will likely be needed as the platform grows.
-
-### Missing uniqueness constraints on business keys
-
-Fields such as `email` and possibly `username` should usually have unique constraints. This helps both correctness and scalability because lookup paths stay efficient and duplicate user records are prevented.
-
-## What Could Be Considered Next
-
-These are reasonable next-step scalability improvements that do not depend on adding more hardware.
-
-### 1. Add more indexes based on access patterns
-
-Useful examples include indexes on:
-
-- `review(product_id)`
-- `review(user_id)`
-- `order_item(order_id)`
-- `order_item(product_id)`
-- `cart_item(cart_id)`
-- `cart_item(product_id)`
-- product search/filter fields such as `name`, `brand`, and category references
-
-The key principle is that indexes should support real query patterns, not be added everywhere without reason.
-
-### 2. Add unique constraints for important business fields
-
-Good candidates:
-
-- `app_user.email`
-- `app_user.username`
-
-This improves both data quality and query efficiency.
-
-### 3. Use pagination for large result sets
-
-As product listings, reviews, and order history grow, pagination becomes important so the database does not return large result sets in one request.
-
-This is especially relevant for:
-
-- product catalog pages
-- customer order history
-- product reviews
-- admin dashboards
-
-### 4. Plan for archiving or partitioning later
-
-If transactional tables such as orders or reviews become large over time, older data could later be archived or partitioned.
-
-That is not necessary now, but it is a valid scalability consideration for the future because these tables usually grow continuously.
-
-### 5. Cache read-heavy catalog data later
-
-If the platform grows, some read-heavy data such as product listings or category pages could be cached at the application layer.
-
-This would reduce repeated database reads while keeping transactional data such as orders and payments strongly consistent in the relational database.
-
-## Presentation-Friendly Conclusion
-
-A good way to explain the current design is:
-
-> The database design supports scalability mainly through a normalized relational structure in PostgreSQL. Core areas such as users, products, orders, order items, reviews, and payments are separated into dedicated tables, which reduces duplication and allows the platform to grow by adding related records instead of redesigning large tables. Foreign keys help maintain data integrity as the dataset grows, lazy-loaded relationships reduce unnecessary data retrieval, and indexing has already started for common access patterns such as fetching orders by user. To improve scalability further, more indexes, unique constraints, pagination, and later archiving or caching strategies could be added.
-
-## Key Takeaway
-
-The current project does not claim to be built for massive traffic today. Its strength is that the database design already follows several scalable principles:
-
-- normalized data structure
-- clear entity mappings
-- foreign key relationships
-- lazy loading for collections
-- initial indexing
-- migration-based schema evolution
-
-That is a credible and academically sound explanation of how the chosen database design supports future e-commerce growth.
+**Search.** The product search should start from the `product` table because the searchable catalog fields are `name`, `description`, and `brand`, with `product_category.name` supporting category filtering. A basic implementation can use Spring Data JPA query methods or declared queries for case-insensitive text matching, then later move to PostgreSQL full-text search with `tsvector`/`tsquery` and a GIN index when the catalog becomes large. Official references: [Spring Data JPA query methods](https://docs.spring.io/spring-data/jpa/reference/jpa/query-methods.html) and [PostgreSQL text-search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html).

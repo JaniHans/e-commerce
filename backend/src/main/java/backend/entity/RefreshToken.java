@@ -4,13 +4,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -22,13 +24,15 @@ public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private BigInteger id;
-    private String token;
+    private UUID familyId;
+    private String hashedToken;
     private boolean isExpired;
     private boolean isRevoked;
     private Instant createdAt;
     private Instant expiredAt;
     private Instant revokedAt;
 
-    @OneToOne(mappedBy = "refreshToken")
+    @ManyToOne
+    @JoinColumn(name = "user_id")
     private User user;
 }

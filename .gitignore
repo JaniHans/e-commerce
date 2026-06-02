@@ -16,7 +16,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-TASK.md
+
 # IDE
 .vscode/
 .idea/
@@ -33,3 +33,4 @@ postgres_data/
 
 # Coverage
 coverage/
+/backend/src/main/resources/application.properties

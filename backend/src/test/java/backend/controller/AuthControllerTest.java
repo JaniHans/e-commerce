@@ -1,0 +1,171 @@
+package backend.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import backend.config.JwtProperties;
+import backend.dto.login.user.LoginResponse;
+import backend.dto.login.user.RefreshTokenDto;
+import backend.dto.login.user.RefreshTokenRotationDto;
+import backend.dto.login.user.SignUpResponse;
+import backend.exception.DuplicateException;
+import backend.exception.GlobalExceptionHandler;
+import backend.service.AuthService;
+import backend.service.RefreshTokenService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+
+class AuthControllerTest {
+
+    private AuthService authService;
+    private RefreshTokenService refreshTokenService;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        authService = org.mockito.Mockito.mock(AuthService.class);
+        refreshTokenService = org.mockito.Mockito.mock(RefreshTokenService.class);
+        JwtProperties jwtProperties = new JwtProperties();
+        jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
+
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setValidator(validator)
+                .build();
+    }
+
+    @Test
+    void registerReturnsCreatedResponseShapeAndLocation() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(authService.register(any())).thenReturn(new SignUpResponse(
+                userId.toString(),
+                "shopper@example.test",
+                Instant.parse("2026-05-25T10:00:00Z"),
+                true,
+                "Account registered",
+                true
+        ));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "shopper@example.test",
+                                  "password": "ValidPassword123!"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/users/" + userId))
+                .andExpect(jsonPath("$.id").value(userId.toString()))
+                .andExpect(jsonPath("$.email").value("shopper@example.test"))
+                .andExpect(jsonPath("$.created").value(true))
+                .andExpect(jsonPath("$.status").value(true));
+    }
+
+    @Test
+    void duplicateRegistrationReturnsConflictProblemDetail() throws Exception {
+        when(authService.register(any())).thenThrow(new DuplicateException("Email already exists"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "shopper@example.test",
+                                  "password": "ValidPassword123!"
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Email already exists"));
+    }
+
+    @Test
+    void invalidRegistrationPayloadReturnsClientError() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "bad",
+                                  "password": ""
+                                }
+                                """))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void loginReturnsAccessTokenAndRefreshCookie() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(authService.login(any())).thenReturn(new LoginResponse(
+                userId.toString(),
+                "access-token",
+                "Bearer",
+                Duration.ofMinutes(15).getSeconds(),
+                "You are logged in",
+                true
+        ));
+        when(refreshTokenService.issueInitialRefreshToken(userId))
+                .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userNameOrEmail": "shopper@example.test",
+                                  "password": "ValidPassword123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId.toString()))
+                .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(cookie().value("refresh", "refresh-token"))
+                .andExpect(cookie().httpOnly("refresh", false));
+    }
+
+    @Test
+    void refreshWithoutCookieReturnsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshWithInvalidCookieReturnsUnauthorizedProblemDetail() throws Exception {
+        when(refreshTokenService.rotateRefreshToken("invalid-refresh"))
+                .thenThrow(new BadCredentialsException("bad token"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new jakarta.servlet.http.Cookie("refresh", "invalid-refresh")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid credentials"));
+    }
+
+    @Test
+    void refreshWithValidCookieReturnsNewAccessTokenAndHttpOnlyCookie() throws Exception {
+        when(refreshTokenService.rotateRefreshToken("valid-refresh"))
+                .thenReturn(new RefreshTokenRotationDto("rotated-refresh", Duration.ofDays(7), "new-access-token"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new jakarta.servlet.http.Cookie("refresh", "valid-refresh")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access-token"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(Duration.ofMinutes(15).getSeconds()))
+                .andExpect(cookie().value("refresh", "rotated-refresh"))
+                .andExpect(cookie().httpOnly("refresh", true));
+    }
+}

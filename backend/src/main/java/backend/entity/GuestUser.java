@@ -6,12 +6,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotEmpty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -24,14 +21,13 @@ import java.util.UUID;
 @Getter
 @Setter
 @Table(name = "guest_user")
-public class GuestUser {
+public class GuestUser  {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String firstName;
-
     private String lastName;
 
     @Email
@@ -41,10 +37,10 @@ public class GuestUser {
     private Instant createdAt;
     private Instant deletedAt;
 
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guest_user") // user must match the field name of the Order class User object
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Review class User object
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Review class User object
     private List<Review> reviews = new ArrayList<>();
 
 

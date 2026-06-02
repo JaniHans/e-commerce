@@ -97,6 +97,24 @@ public class RefreshTokenService {
 
         return new RefreshTokenRotationDto(token, jwtProperties.getRefreshExpiry(), accessToken);
     }
+
+    /**
+     * finds the cookie from repo, logs error if cant find it
+     * revoces the cookies
+     * @return - success and when
+     */
+    public String logut(String rawRefreshToken) {
+        RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawRefreshToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
+        refreshToken.setRevoked(true);
+        refreshToken.setRevokedAt(Instant.now());
+        //TODO kas on vaja removida useri poolt
+        refreshTokenRepository.save(refreshToken);
+
+        //TODO decide on the object
+        return "";
+    }
+
+
     private void setRevoked(RefreshToken refreshToken) {
         refreshToken.setRevoked(true);
         refreshToken.setRevokedAt(Instant.now());

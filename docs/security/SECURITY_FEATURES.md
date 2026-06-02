@@ -688,3 +688,97 @@ void userTokenCannotAccessAdminRoute() throws Exception {
             .andExpect(status().isForbidden());
 }
 ```
+
+## Open Questions
+
+### Question 1: Is a `password_reset_token` persistence model really needed?
+
+Short answer:
+
+- For a production-ready password reset flow, yes, a server-side persistence model is the safer default.
+- The table is not extra architecture for its own sake. It exists because password reset is an authentication bypass path: whoever proves control of the reset token can take over the account password.
+
+OWASP reason:
+
+- OWASP recommends reset tokens that are random, long, single use, expiring, and stored securely.
+- "Single use" and "expiring" are server-side rules. The backend needs durable state to know whether a token exists, whether it is expired, whether it has already been used, and which user it belongs to.
+
+What the table gives you:
+
+- Token lookup by hash, not by raw token.
+- One-time use by setting `consumed_at`.
+- Expiry by checking `expires_at`.
+- Account linkage through `user_id`.
+- Audit/debug metadata such as request IP and user agent.
+- Ability to invalidate older reset tokens after a newer request.
+- Ability to revoke active refresh-token sessions after password change.
+
+Tradeoffs:
+
+- More schema and service code.
+- More tests are needed.
+- More cleanup work, because expired/consumed reset tokens should eventually be removed.
+- Better production behavior: replay protection, expiry enforcement, auditability, and safer incident response.
+
+Simpler alternative:
+
+- A stateless signed JWT reset token could avoid a table, but it is weaker for this project because immediate single-use invalidation is difficult without server-side state.
+- If the reset token leaks, the backend cannot reliably mark only that token as consumed before expiry unless it stores some state anyway.
+- For learning or a prototype, stateless reset tokens are simpler. For production-style behavior, persisted hashed reset tokens are the clearer model.
+
+Implementation links:
+
+- OWASP Forgot Password Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+- OWASP Authentication Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- Spring Security password storage: https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html
+
+### Question 2: Why does CAPTCHA need a backend verifier if the widget is on the frontend?
+
+Short answer:
+
+- CAPTCHA has a frontend part and a backend part.
+- The frontend part shows the challenge and receives a provider token.
+- The backend part verifies that provider token before accepting the protected API call.
+
+Why frontend-only is not enough:
+
+- Attackers do not have to use the React app.
+- They can call `POST /api/auth/register` directly with curl, scripts, or bots.
+- If the backend trusts only that the frontend displayed CAPTCHA, the API is still unprotected.
+- The backend must verify the CAPTCHA token with the provider because the backend is the authority deciding whether registration is accepted.
+
+For this project:
+
+- Keep it simple: require CAPTCHA only for registration first.
+- Later, add it to password-reset request or login only if abuse appears.
+- The first implementation does not need adaptive policy, risk scoring, or multiple endpoints.
+
+Minimal registration flow:
+
+1. User fills `RegisterPage`.
+2. CAPTCHA widget returns a `captchaToken` to the frontend.
+3. Frontend sends `email`, `password`, and `captchaToken` to `/api/auth/register`.
+4. Backend sends `captchaToken` plus the secret key to the CAPTCHA provider verify endpoint.
+5. Provider says success or failure.
+6. Backend creates the account only when verification succeeds.
+
+Tradeoffs:
+
+- Backend verification adds one external API call during registration.
+- Provider downtime can block registration unless you define a fail-open or fail-closed policy.
+- Secret key management is required on the backend.
+- The protection is real because it guards the API boundary, not only the browser UI.
+
+Recommended simple policy:
+
+- Registration: CAPTCHA required.
+- Login: no CAPTCHA initially.
+- Password reset request: no CAPTCHA initially unless abuse appears.
+- Checkout guest flow: no CAPTCHA initially unless abuse appears.
+
+Implementation links:
+
+- OWASP Bot Management and Anti-Automation Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Bot_Management_and_Anti-Automation_Cheat_Sheet.html
+- Cloudflare Turnstile server-side validation: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
+- hCaptcha server-side verification: https://docs.hcaptcha.com/
+- Google reCAPTCHA verification: https://developers.google.com/recaptcha/docs/verify

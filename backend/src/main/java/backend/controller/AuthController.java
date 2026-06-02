@@ -22,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -101,6 +102,32 @@ public class AuthController {
         httpResponse.addCookie(newCookie);
 
         return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
+    }
+
+    /**
+     * logs out and clears the cookies
+     * returns true old refresh token is being revocated alongside its family members
+     * @param request
+     * @return
+     */
+    @PutMapping("/auth/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request) {
+
+
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
+        }
+        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
+        if (optionalCookie.isEmpty()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
+        }
+        Cookie cookie = optionalCookie.get();
+        //TODO 1. kui refresh token on leitud andmebaasist ja on muudetud kehtetuks
+        //TODO 2. siis tühjendame cookied
+        String response = refreshTokenService.logut(cookie.getValue()); //
+
+        return ResponseEntity.ok(response);
     }
 }
 

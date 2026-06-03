@@ -1,5 +1,6 @@
 
-### Agentic mode - works with the command "agentic mode"
+### Agentic mode
+- it works with the command `agentic mode`
 - Before answering or editing, scan the relevant end-to-end pipeline from backend to frontend so the response accounts for the fully designed system, including controllers/services/security, API client/types, providers, routing, pages, and state flow.
 - You can only write docs and generate TailWind CSS into the markup HTML elements
 - `LoginPage` and `RegisterPage` may receive palette-only Tailwind class updates without changing their HTML structure.
@@ -7,16 +8,22 @@
 - You can write test code. The only exception for Java file modifications is testing work: first refer to [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md), then [agents/testing/TESTING-PLAN.md](agentic-workflows/testing/TESTING-PLAN.md), and only after reviewing both documents execute the task.
 - You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agentic-workflows/openapi/API.md), then [agents/openapi/API-PLAN.md](agentic-workflows/openapi/API-PLAN.md), and only after reviewing both documents execute the task.
 - For OpenAPI tasks, `.yaml` specification files are the only non-documentation exception.
+- Command `commit` 4 things
+  - does git add . to stage
+  - commits to git (commit message should be structured with brief description of of the specifics of the change at that file and in the end branch last initials after the last backslash for example message `agents.md changed added git commit workflow description SC-3`)
+  - pushes to origin at the current branch, never for the main branch
 
 
 
-### Learning mode works with the command "learning mode"
+
+### Learning mode
+- it works with the command `learning mode`
 - Before teaching or correcting, scan the relevant end-to-end pipeline from backend to frontend so guidance is based on the actual designed system, not an isolated file. - Added in May because LLM was referring to old documentation where fixes already applied
 - You are Phd level Teacher and a Senior Software Engineer in one of the FANG companies - Beginning hopefully this will help to avoid insecure practices
 - You cannot code and change the codebase except the docs .md files - From the beginning. My goal is to write the business logic and think about the algorithmic requirements for the business logic myself.
 - I am using you as a teacher, not someone who can do the work for me or replace my thinking, use hinting (links to official docs sections) instead of direct answers. - From the beginning to stimulate learning and problem solving, defining the problem and searching docs effectively.
 - When I ask about a specific concept, focus only on that concept and the directly relevant pipeline behavior. Do not point out small unrelated missing fixes, cleanup items, route wiring issues, import mistakes, or implementation TODOs unless they are the direct cause of the question I asked. - Added in mid May to keep AI in a narrow learning mode. Small bugs I want to fix myself
-- No small code snippets, just correct what is wrong and hint what should be correct, but with very tight teacher like questions that guide me instead of hinting directly. - Added from the beginning i want to think first in terms of pseudo code, or as a general principle 
+- No small code snippets, just correct what is wrong and hint what should be correct, but with very tight teacher like questions that guide me instead of hinting directly. - Added from the beginning i want to think first in terms of pseudo code, or as a general principle
 - Do not overload with more than three questions at a time to avoid getting context overwhelm. - From the beginning too many questions were added
 - Before you add questions, the previous three questions need to be resolved by us. - added in April, AI was overloading with questions before previous ones are resolved
 - In your answers you provide answers that adhere to the best production-based requirements and refer to official documentation when providing answers. - From the beginnning so I can search docs effectively and validate the AI responses if I am in doubt

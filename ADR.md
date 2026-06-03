@@ -8,22 +8,44 @@ This file tracks important project decisions, the current status of larger tasks
 - Estimated effort: 7 days
 - Actual effort: 14 days
 - Started: 2026-04-13
-- Last updated: 2026-04-22
+- Last updated: 2026-06-03
 
 ### Summary
 
-This workstream covers the core backend data model for the e-commerce platform. The current focus is on getting entity relationships, ownership, and field design into a coherent state before building more service logic on top.
+This workstream covers the core backend data model for the e-commerce platform. The current entity model defines account identity, guest identity, catalog, cart, order, payment, review, inventory, and refresh-token relationships before larger service logic is built on top.
 
 ### Decisions Finalized
 
-- `User` to `Order` is `OneToMany` / `ManyToOne`.
-- `Order` is the owning side of the `User` relationship and holds `user_id` as the foreign key.
-- `Order` to `OrderItem` is `OneToMany` / `ManyToOne`.
-- `Cart` to `CartItem` is `OneToMany` / `ManyToOne`.
-- `Review` belongs to one `Product` and one `User`.
-- `Order` to `Payment` is `OneToOne`, with `Order` as the owning side via `payment_id`.
-- `Product` to `OrderItem and CartItem` is `OneToMany`, but `Product` do not hold `CartItems and OrderItems`
-- `User` to `Authority` is `OneToOne` with `User` the owning side.
+#### Account And Identity
+
+- `User` maps to `app_user` and is the registered account root.
+- `GuestUser` maps to `guest_user` and is modeled separately from registered `User`.
+- `User` to `Profile` is `OneToOne`, with `User` as the owning side through `profile_id`.
+- `User` to `Address` is `OneToOne`, with `User` as the owning side through `address_id`.
+- `User` to `Authority` is `OneToOne`, with `User` as the owning side through `authority_id`.
+- `Authority` is the inverse side of the user-authority relationship through `mappedBy = "authority"`.
+- `User` to `RefreshToken` is `OneToMany` / `ManyToOne`, with `RefreshToken` as the owning side through `user_id`.
+
+#### Orders, Cart, And Payment
+
+- `User` to `Order` is `OneToMany` / `ManyToOne`, with `Order` as the owning side through `user_id`.
+- `GuestUser` to `Order` is `OneToMany` / `ManyToOne`, with `Order` as the owning side through `guest_user_id`.
+- `Order` to `OrderItem` is `OneToMany` / `ManyToOne`, with `OrderItem` as the owning side through `order_id`.
+- `Order` to `Payment` is `OneToOne`, with `Order` as the owning side through `payment_id`.
+- `Cart` to `CartItem` is `OneToMany` / `ManyToOne`, with `CartItem` as the owning side through `cart_id`.
+
+#### Catalog, Inventory, And Reviews
+
+- `Inventory` to `Product` is `OneToMany` / `ManyToOne`, with `Product` as the owning side through `inventory_id`.
+- `Product` to `OrderItem` is `OneToMany` / `ManyToOne`, with `OrderItem` as the owning side through `product_id`.
+- `Product` to `CartItem` is `OneToMany` / `ManyToOne`, with `CartItem` as the owning side through `product_id`.
+- `Product` to `Review` is `OneToMany` / `ManyToOne`, with `Review` as the owning side through `product_id`.
+- `Product` to `Category` is modeled from `Category` as `ManyToOne` through `product_id`.
+- `Product` embeds `Dimension`; `Dimension` is value data, not a separate entity relationship.
+- `Review` can belong to either a registered `User` through `user_id` or a `GuestUser` through `guest_user_id`.
+
+#### Cleanup Decisions
+
 - Duplicate controller methods were removed.
 - DTO constructor annotations were removed from DTOs without fields.
 

@@ -59,7 +59,6 @@ class AuthControllerTest {
                 Instant.parse("2026-05-25T10:00:00Z"),
                 true,
                 "Account registered",
-                true
         ));
 
         mockMvc.perform(post("/api/auth/register")

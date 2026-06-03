@@ -1,5 +1,28 @@
-### Unit Tests
+# Spring Boot Testing Standards
 
+## Context
+
+- Apply when creating or modifying Spring Boot test classes
+- For testing controllers, services, repositories, and integration scenarios
+- When using Spring Boot Test framework with JUnit 5
+- For both unit tests and integration tests with TestContainers
+- Using JPARepository as an ORM for DB
+- Follow integration-first testing approach: comprehensive API tests, then focused unit tests
+
+## Requirements
+
+1. **Test Strategy:** Prefer integration tests against the API first, then unit tests with mocks for specific logic testing
+2. **Test Structure:** Use appropriate Spring Boot test slices (`@WebMvcTest`, `@DataJpaTest`, `@JsonTest`, etc.)
+3. **Integration Tests:** Use `@SpringBootTest` with TestContainers for full integration testing
+4. **Mocking:** Use `@Mock` + `@InjectMocks` for unit tests. Use `@MockitoBean` in Spring test slices when bean replacement is necessary
+5. **Test Profiles:** Use `@ActiveProfiles("test")` for test-specific configuration
+6. **Database Testing:** Use TestContainers with PostgreSQL for realistic database testing
+7. **Web Layer Testing:** Use MockMvc for controller testing with proper content type assertions
+8. **Base Test Classes:** Use inheritance for shared test infrastructure and common setup
+9. **TestContainers Configuration:** Use singleton pattern with `@ServiceConnection` for container reuse
+10. **External HTTP APIs:** Use WireMock for mocking external HTTP dependencies in tests
+
+### Unit Tests
 - JWT Token Handling - test token generation, validation, and expiration.
 - User Input Validation - verify proper handling of various input scenarios.
 - Product Data Model - verify correct data structure and validation.
@@ -11,13 +34,14 @@
 ### Security Tests
 - Input Validation - test protection against injection attacks and malformed inputs.
 
-Firstly, map out and review or re-create [TESTING-PLAN.md]() for the required dependencies and libraries for the current stack what is needed. We have Maven project in Spring-Boot not Gradle.
+#### Steps
 
-- Secondly, write out the execution part of testing tasks and exactly what will be tested. We don't need to test everything only that the correct API flows work for the existing codebase.
-- Focus should not be quantity, but specific to testing points for Testing points for i-love-shopping (1/3) given the 3 modules in hand Unit Tests, API Integration Tests and Security Tests while combining the fundamentals such as log in , registration, refreshing token, access token access.
+- Firstly, map out or update if existing content available at [TESTING-PLAN.md](). Also update requirements gap. Specific for i-love-shopping (1/3) requirements seen at [FUNCTIONAL-REQUIREMENTS.md]()
+- Secondly, write out the execution part of testing tasks and exactly what will be tested. Aim for 80% code coverage. Also create tests for unmet requirements.
+- Review the [TESTING-PLAN.md]() in [TESTING-PLAN-REVIEW.md](). Then analyze and adjust TESTING-PLAN.md. 
+- Run the test to make sure they can compile and document [TESTING-PLAN.md]()
 
-Review the [TESTING-PLAN.md]() in [TESTING-PLAN-REVIEW.md](). Then analyze and adjust TESTING-PLAN.md. 
+MOST IMPORTANT RUN AS LONG AS THE TEST WILL COMPILE and only then you can `commit`
 
-Thirdly, execute test hard and test smart. Use up-to-date, reputable testing frameworks and libraries to enhance the quality and efficiency. If you need to change some of the Java code for configuration purposes thats fine
 
-Finally, run through the tests and see if they are actually executable that there arent any errors and the testing methods are actually working. Do not focus on the testing output errors, that just means there is a bug. The important point is that tests are running, the result i will analyze myself.
+

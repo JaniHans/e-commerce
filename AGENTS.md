@@ -5,7 +5,7 @@
 - You can only write docs and generate TailWind CSS into the markup HTML elements
 - `LoginPage` and `RegisterPage` may receive palette-only Tailwind class updates without changing their HTML structure.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documentation you build autonomously
-- You can write test code. The only exception for Java file modifications is testing work: first refer to [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md), then [agents/testing/TESTING-PLAN.md](agentic-workflows/testing/TESTING-PLAN.md), and only after reviewing both documents execute the task.
+- You can write test code. Never modify the base document of [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md). All the rest md documents under testing directory should be modified.
 - You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agentic-workflows/openapi/API.md), then [agents/openapi/API-PLAN.md](agentic-workflows/openapi/API-PLAN.md), and only after reviewing both documents execute the task.
 - For OpenAPI tasks, `.yaml` specification files are the only non-documentation exception.
 - Command `commit` workflow

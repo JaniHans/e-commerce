@@ -12,12 +12,14 @@ import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
+import backend.entity.Authority;
 import backend.entity.User;
+import backend.enums.Role;
 import backend.exception.DuplicateException;
 import backend.repository.AuthorityRepository;
 import backend.repository.UserRepository;
+import backend.security.SecurityUser;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,13 +111,16 @@ class AuthServiceTest {
         UUID id = UUID.randomUUID();
         LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!");
         Authentication authentication = org.mockito.Mockito.mock(Authentication.class);
+        Authority authority = new Authority();
+        authority.setRole(Role.USER);
         User user = new User();
         user.setId(id);
         user.setEmail("shopper@example.test");
+        user.setAuthority(authority);
+        SecurityUser securityUser = new SecurityUser(user);
 
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
-        when(authentication.getName()).thenReturn("shopper@example.test");
-        when(userRepository.findUserByEmail("shopper@example.test")).thenReturn(Optional.of(user));
+        when(authentication.getPrincipal()).thenReturn(securityUser);
         when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
 
         LoginResponse response = authService.login(request);
@@ -125,6 +130,7 @@ class AuthServiceTest {
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getExpiresIn()).isEqualTo(Duration.ofMinutes(15).getSeconds());
         assertThat(response.isStatus()).isTrue();
+        assertThat(response.getAuthority()).isEqualTo("USER");
     }
 
     @Test

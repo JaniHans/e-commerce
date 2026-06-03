@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import backend.config.JwtProperties;
+import backend.entity.User;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,21 @@ class JwtTokenServiceTest {
         assertThat(token.getSubject()).isEqualTo("shopper@example.test");
         assertThat(token.getIssuedAt()).isNotNull();
         assertThat(token.getExpiresAt()).isNotNull();
+        assertThat(token.getExpiresAt()).isAfter(token.getIssuedAt());
+        assertThat(token.getId()).isNotBlank();
+    }
+
+    @Test
+    void refreshAccessTokenUsesUserEmailAsSubject() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("shopper@example.test");
+
+        String tokenValue = jwtTokenService.generateAccessTokenOnRefresh(user);
+        Jwt token = jwtDecoder.decode(tokenValue);
+
+        assertThat(token.getSubject()).isEqualTo("shopper@example.test");
+        assertThat(token.getIssuedAt()).isNotNull();
         assertThat(token.getExpiresAt()).isAfter(token.getIssuedAt());
         assertThat(token.getId()).isNotBlank();
     }

@@ -1,24 +1,28 @@
 # Testing Run
 
-Date: 2026-05-25
+Date: 2026-06-03
 
 Branch: `feature/security-oauth-roles/SC-3`
 
-## Commands Run
+Baseline commit before this pass: `a6531ce`
+
+## Backend Command
 
 ```text
 cd backend
 .\mvnw.cmd test
 ```
 
-Result: failed after executing the test suite.
+Result: failed after compiling and executing the test suite.
 
 Summary:
 
-- Tests run: 23
+- Tests run: 26
 - Failures: 1
 - Errors: 0
 - Skipped: 0
+
+Compilation status: passed. Maven reached Surefire and executed the test suite.
 
 Failing test:
 
@@ -29,32 +33,48 @@ Observed result:
 - Expected repository ID type: `java.math.BigInteger`
 - Actual repository ID type: `jakarta.persistence.Id`
 
-Root cause category: code issue.
+Root cause category: production code issue.
 
 Next action:
 
-- Change `ProductRepository` to use the product entity ID type when Java source modifications are allowed for this bug.
+- Change `ProductRepository` from `JpaRepository<Product, Id>` to the product entity ID type when production Java changes are allowed.
+
+## Backend Test Work Completed
+
+Updated tests:
+
+- `AuthControllerTest`
+- `AuthServiceTest`
+- `JwtTokenServiceTest`
+- `RequestValidationTest`
+
+Coverage added or corrected:
+
+- Register response assertions now match current `SignUpResponse` fields.
+- Login response assertions now match current `LoginResponse.authority` field.
+- Login refresh cookie now asserts `HttpOnly(true)`.
+- Login authentication failure returns `401 Unauthorized` problem detail.
+- Expired refresh cookie returns `401 Unauthorized` problem detail.
+- Auth service login test uses the current `SecurityUser` principal path.
+- JWT refresh-token access token uses the user email as subject.
+- Login identifier max-length validation now matches the current 64-character annotation.
+
+## Frontend Build Command
 
 ```text
 cd frontend
 npm run build
 ```
 
-Result: failed during TypeScript checking.
+Result: passed.
 
-Failing file:
+Observed output:
 
-- `frontend/src/pages/LoginPage.tsx`
+- TypeScript build completed.
+- Vite production build completed.
+- Output generated under `frontend/dist`.
 
-Observed result:
-
-- `AuthResult` can be a register result, but the page assigns it to a login-only result shape requiring `accessToken`, `tokenType`, and `expiresIn`.
-
-Root cause category: code issue.
-
-Next action:
-
-- Narrow the auth result to the login variant before assigning it to login-only state when frontend logic modifications are allowed.
+## Frontend Lint Command
 
 ```text
 cd frontend
@@ -63,23 +83,31 @@ npm run lint
 
 Result: failed.
 
-Failing file:
+Failing files:
 
 - `frontend/src/auth/api.ts`
+- `frontend/src/context/AuthProvider.tsx`
 
-Observed result:
+Observed lint categories:
 
-- Three unused caught error variables.
-- Three `preserve-caught-error` violations where thrown replacement errors do not attach the original error as `cause`.
+- `prefer-const` in `auth/api.ts`.
+- Unused caught error variables in `auth/api.ts`.
+- Missing preserved error `cause` in thrown replacement errors in `auth/api.ts`.
+- `no-explicit-any` in `auth/api.ts`.
+- `react-refresh/only-export-components` in `AuthProvider.tsx`.
 
-Root cause category: code issue.
+Root cause category: production frontend code issue.
 
 Next action:
 
-- Preserve caught error causes or avoid catching where replacement errors are not adding value, when frontend logic modifications are allowed.
+- Fix lint issues when frontend logic/module-structure changes are allowed.
 
-## Notes
+## Manual Browser Checks
 
-- The original backend full-context smoke test attempted to connect to PostgreSQL/Flyway before new tests could run. It was replaced with a non-database smoke check so the first executable testing pass can run without a local database dependency.
-- Full Flyway/JPA persistence tests still need a PostgreSQL-compatible test database strategy.
-- Manual browser checks were not run in this pass.
+Not run in this pass.
+
+## Commit Gate
+
+The backend tests compile. The remaining backend failure is a documented production-code contract failure, not a test compilation problem.
+
+`TESTING.md` was not modified in this pass.

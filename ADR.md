@@ -82,24 +82,47 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 ## [SC-3] Security
 
-- Status: Not started
-- Recommended next module task: `SC-3.1` email/password and OAuth hardening after the login flow exists
-- Why this should be next: JWT, refresh token rotation, revocation, password reset, and optional 2FA all depend on a stable authentication flow and clear user identity lifecycle
+- Status: In progress
+- Current branch: `feature/security-oauth-roles/SC-3`
+- Current module task: `SC-3.1` Google OAuth, roles, and authority hardening
+- Why this is next: Google OAuth, JWT role claims, refresh token behavior, password reset, CAPTCHA, and optional 2FA all depend on a stable account identity and authorization model.
 
-### Suggested Build Order
+### SC-3.1 Google OAuth, Roles, And Authority
 
-1. `SC-3.1` Google OAuth - not started 
- - When registering completed
- - in services set User, 
- - while logging in, send the frontend authority field as "user" 
- - and as guest user if not logged in , 
- - add type to TS
-2. `SC-3.2` token revocation – done on backend, frontends haven't tested in Dashboard
+This workstream is currently building the authority and role foundation that Google OAuth will depend on. The branch is not a finished Google OAuth implementation yet.
+
+#### Current Branch / PR Snapshot
+
+- Registration creates an `Authority` row with `Role.USER`.
+- `User` owns the `Authority` relationship through `app_user.authority_id`.
+- Flyway migration adds `app_user.authority_id`, the foreign key to `authority.id`, and a uniqueness constraint.
+- Login authenticates through `AuthenticationManager` and reads the authenticated `SecurityUser` principal.
+- Login response includes an `authority` string from the authenticated user's role.
+- Frontend registration response type includes `authority`.
+- Spring Security currently permits login, register, and refresh routes; all other routes require authentication.
+- Refresh token rotation exists on the backend and still needs frontend/dashboard verification.
+
+#### Immediate Formatting / Alignment Decisions
+
+- [x] Keep authority ownership aligned as `User -> Authority`.
+- [x] Create `Role.USER` authority during registration.
+- [x] Return role/authority information in backend login DTO for frontend UX.
+- [x] Add frontend authority type for registration response.
+- [ ] Add `authority` to the frontend login response type so it matches the backend response.
+- [ ] Replace the current comma-separated `getAuthorities()` value with one role-derived Spring authority.
+- [ ] Decide whether `SecurityConfig` should enforce role-specific routes now or only require authentication until admin/user screens exist.
+- [ ] Decide whether JWT `sub` should stay as username/email or move to immutable user id.
+- [ ] Add coarse role claim to JWT only after the stale-role tradeoff is accepted.
+- [ ] Decide the exact frontend guest-user model before treating unauthenticated visitors as `GUEST_USER`.
+- [ ] Add real Google OAuth entry points only after the local role model is consistent.
+
+#### Suggested Build Order
+
+1. `SC-3.1` Google OAuth, roles, and authority hardening - ongoing
+2. `SC-3.2` token revocation dashboard verification - not started
 3. `SC-3.3` password recovery and reset via email - not started
 4. `SC-3.4` CAPTCHA - not started
 5. `SC-3.5` optional user-enabled 2FA - not started
-
-
 
 ### Branch Naming For Security Work
 

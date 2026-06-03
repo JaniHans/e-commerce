@@ -224,411 +224,299 @@ This workstream is currently building the authority and role foundation that Goo
 
 ### Branch Naming For Security Work
 
-## [SC-4] Endpoints
+## [SC-4] Product
 
 - Status: Not started
-- Planned branch: `feature/catalog-endpoints/SC-4`
-- Current dependency: finish or explicitly carry forward the SC-3 security gates that affect endpoint behavior.
-- Goal: expose the remaining backend API surface required by the foundation project, starting with product catalog browsing, product detail, category browsing, faceted search, search suggestions, and admin-only product management.
+- Planned branch family: `feature/product/SC-4`
+- Current dependency: finish or explicitly carry forward the SC-3 authority gates that affect admin-only product writes.
+- Goal: finish the product/catalog foundation end to end, from database design through public browsing, admin management, frontend views, and documented API behavior.
+- Scope decision: the old `Endpoints` chapter is renamed to `Product` because the remaining work is not only controller routes. Product work includes database shape, indexes, image storage, backend service rules, OpenAPI contracts, frontend route state, guest/user/admin rendering, and tests.
 
-### Requirements Gap Driving SC-4
+### Current Product Pipeline Snapshot
 
-SC-4 exists because the database/entity model and static frontend pages exist, but the project does not yet expose product/catalog endpoints.
+Backend and persistence state:
 
-Current implemented API surface:
+- `Product.id` is currently `BigInteger` with identity generation and maps to `NUMERIC(38, 0)` in the base migration.
+- `ProductRepository` should use `JpaRepository<Product, BigInteger>` before any product lookup by id is implemented.
+- `Product` has name, description, price, stock quantity, brand, weight, embedded dimensions, size, timestamps, reviews, order items, cart items, and an inventory link.
+- `Category` currently maps to `product_category` and points back to `Product`, which makes category browsing weaker than a category-root catalog model.
+- `Dimension` only stores width and height, so it does not yet support complete metric and imperial display requirements.
+- Product images are required by the product UI and OpenAPI placeholder, but no `ProductImage` entity/table exists.
+- `Inventory` exists but has no repository behavior or stock-change service boundary yet.
+- Product DTO files exist but are empty.
+- No product controller or product service exists yet.
+- `SecurityConfig` currently permits auth routes and protects every other route, so public product reads must be deliberately opened when product read endpoints are added.
+- `SecurityUser.getAuthorities()` currently returns one comma-separated authority string, so admin route enforcement must wait until roles are emitted as real Spring authorities.
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
-- `PUT /api/auth/logout`
-- `GET /api/demo`
+Frontend state:
 
-Current missing API surface for project 1:
-
-- Product listing endpoint.
-- Product detail endpoint.
-- Category browsing endpoint.
-- Search suggestions endpoint.
-- Faceted search filters for price, brand, category, and rating.
-- Sorting by relevance, price, rating, and newest.
-- Admin product create/update/delete endpoints.
-- Standardized error responses for product/category not found, invalid filters, invalid sort, and admin authorization failures.
-
-Current code risks that must shape the endpoint work:
-
-- `ProductRepository` currently uses `JpaRepository<Product, jakarta.persistence.Id>` instead of the product ID type. Fix this before any product endpoint relies on repository lookup by id.
-- `Product.id` is `BigInteger`, while the current OpenAPI product placeholder uses UUID. Decide one contract before implementing `GET /api/products/{productId}`.
-- `Category` is modeled as rows in `product_category` pointing to `Product`, which makes category browsing awkward because category is not the owning aggregate root.
-- `Product` has no image model even though requirements require images.
-- `Dimension` currently has only width and height and no metric/imperial split.
-- Product average rating is not materialized; sorting by rating will need either an aggregate query over `Review` or a stored summary.
-- Product frontend is a static route and has no catalog API client yet.
-
-### Backend Modules
-
-#### Product Catalog API
-
-Target files to create or modify:
-
-- `backend/src/main/java/backend/controller/ProductController.java`
-- `backend/src/main/java/backend/service/ProductService.java`
-- `backend/src/main/java/backend/repository/ProductRepository.java`
-- `backend/src/main/java/backend/dto/product/ProductListResponse.java`
-- `backend/src/main/java/backend/dto/product/ProductSearchRequest.java`
-- `backend/src/main/java/backend/dto/product/ProductDetailResponse.java`
-- `backend/src/main/java/backend/dto/product/ProductCreateRequest.java`
-- `backend/src/main/java/backend/dto/product/ProductUpdateRequest.java`
-
-Crude implementation details:
-
-- `GET /api/products`
-- Accept query params: `page`, `size`, `q`, `category`, `brand`, `minPrice`, `maxPrice`, `sort`.
-- Default `page=0`, `size=20`, `sort=relevance`.
-- Validate `size` max, non-negative price range, and known sort values.
-- Use Spring Data `Pageable` and `Sort` where simple.
-- Use a repository query or Specification-style query for optional filters.
-- Return `ProductListResponse` with `items`, `page`, `size`, `totalItems`, `totalPages`, and available filter metadata if feasible.
-
-Crude service logic:
-
-1. Normalize query params.
-2. Reject invalid ranges early.
-3. Build filter criteria.
-4. Query product repository.
-5. Map `Product` entities to DTOs.
-6. Return page metadata and product cards.
-
-#### Product Detail API
-
-Target endpoint:
-
-- `GET /api/products/{productId}`
-
-Crude implementation details:
-
-- Convert path id to the chosen product id type.
-- Fetch product by id.
-- Return `404 ProblemDetail` when missing.
-- Include category, brand, price, stock status, images, metric/imperial dimensions, and rating summary once those fields exist.
-- Keep internal entity relationships out of the response body. Return DTOs only.
-
-#### Category API
-
-Target endpoints:
-
-- `GET /api/categories`
-- `GET /api/categories/{categoryId}/products`
-
-Crude implementation details:
-
-- Decide whether category is a separate catalog root or just a product tag.
-- If category browsing is required, prefer a category-root model where `Product` points to `Category`, not the current inverse-only category-to-product shape.
-- Return categories in a flat list first. Add parent/child hierarchy only if the UI needs it.
-
-#### Search Suggestions API
-
-Target endpoint:
-
-- `GET /api/products/suggestions?q={term}`
-
-Crude implementation details:
-
-- Require a minimum query length such as 2 characters.
-- Return a short deterministic list of product names, brands, and category labels.
-- Limit results, for example 8 to 10 suggestions.
-- Start with case-insensitive matching against product name, brand, and category.
-- Later upgrade to PostgreSQL full-text search when the schema is stable.
-
-#### Admin Product Management API
-
-Target endpoints:
-
-- `POST /api/products`
-- `PUT /api/products/{productId}`
-- `DELETE /api/products/{productId}`
-
-Crude implementation details:
-
-- Require bearer JWT.
-- Require `ROLE_ADMIN` after SC-3 authority work is corrected.
-- Validate required product fields server-side.
-- Treat deletion as soft delete through `deletedAt` unless the business decision is hard delete.
-- Product create/update should not accept arbitrary trusted server fields like `createdAt`, `updatedAt`, or `deletedAt` from the client.
-
-### Security Decisions Needed In SC-4
-
-- Public read endpoints: product listing, product detail, categories, suggestions.
-- Admin-only write endpoints: product create/update/delete.
-- Standard user endpoints remain protected where they affect private user data.
-- Add `403 Forbidden` handling for authenticated non-admin users.
-- Add JWT role claim only if SC-3 finalizes how roles are represented.
-- Ensure `SecurityUser.getAuthorities()` returns a real role authority before using `hasRole` or `hasAuthority`.
-
-### Frontend Modules
-
-Target files to create or modify:
-
-- `frontend/src/product/api.ts`
-- `frontend/src/product/types.ts`
-- `frontend/src/pages/product/ProductPage.tsx`
-- `frontend/src/pages/product/ProductListPage.tsx`
-- `frontend/src/pages/product/components/ProductCard.tsx`
-- `frontend/src/pages/product/components/ProductFilters.tsx`
-- `frontend/src/pages/product/components/ProductSortSelect.tsx`
-- `frontend/src/pages/product/components/SearchSuggestions.tsx`
-- `frontend/src/app/App.tsx`
-
-Crude implementation details:
-
-- Add route `/products` for catalog listing.
-- Change `/product` to `/products/:productId` for product details.
-- Keep the existing static product page as a fallback design scaffold until backend data exists.
-- Product API client should call `GET /api/products` with query params.
-- Store filter and sort state in URL search params, not hidden component-only state, so users can share catalog URLs.
-- Product card should render name, price, brand, primary image, category label, rating summary, and stock state when available.
-- Search suggestions should debounce user input and call the suggestions endpoint.
-
-### API Documentation Work
-
-Target file:
-
-- `docs/api/openapi.yaml`
-
-Crude implementation details:
-
-- Update product ID schema to match the chosen backend ID type.
-- Mark endpoints as `implemented` only after controller routes exist.
-- Keep planned cart/checkout/order endpoints as `planned`.
-- Add examples for product list, product detail, category list, invalid filter, and not-found product.
-
-### Testing Work For SC-4
-
-Backend tests:
-
-- Product controller list success.
-- Product controller invalid filter returns `400`.
-- Product detail missing id returns `404`.
-- Category list success.
-- Search suggestions return capped results.
-- Admin product write rejects unauthenticated users with `401`.
-- Admin product write rejects non-admin users with `403`.
-- Repository contract test for product ID type should pass before product endpoint work is treated as complete.
-
-Frontend checks:
-
-- `npm run build`
-- `npm run lint`
-- Manual catalog route check with URL filters.
-- Manual product detail route check.
-
-### SC-4 Completion Criteria
-
-- Product read endpoints exist and are documented.
-- Product frontend routes consume backend data.
-- Product filtering, sorting, and suggestions work at a basic level.
-- Admin product write endpoints are either implemented with role enforcement or explicitly deferred.
-- OpenAPI implementation statuses match actual controller routes.
-- Backend tests compile and product endpoint tests pass.
-
-## [SC-5] Storing Into Database And Frontend-Backend Flow
-
-- Status: Not started
-- Planned branch: `feature/catalog-persistence-flow/SC-5`
-- Current dependency: SC-4 endpoint contract and SC-3 role/authority hardening.
-- Goal: make product catalog data real, persistent, reviewable, searchable, and visible through the frontend instead of relying on static page scaffolds.
-
-### Requirements Gap Driving SC-5
-
-SC-5 exists because the entity model is present but the data shape does not yet satisfy all product-catalog requirements, and the frontend does not yet load catalog state from the backend.
-
-Current database/product gaps:
-
-- Product images are required but no `ProductImage` table or field exists.
-- Product dimensions require metric and imperial units, but `Dimension` only has width and height.
-- Product category browsing is required, but category ownership is currently awkward for browsing.
-- Product search must be demonstrable, but there are no search indexes or search repository methods yet.
-- Product rating sorting is required, but rating aggregation is not implemented.
-- Product repository generic type is wrong.
-- Inventory repository is an empty interface.
-- No seed data exists for catalog demos.
-- No product controller/service writes product records yet.
-
-Current frontend/backend flow gaps:
-
-- `ProductPage` is static.
+- `App.tsx` currently routes `/product` to a static `ProductPage`.
+- `ProductPage` is static Tailwind markup and does not read route params or call an API.
 - `ProductCard` is empty.
-- No product API client exists.
-- No product TypeScript DTOs exist.
-- No provider or route-level state exists for product list filters, pagination, loading, and errors.
-- No frontend rendering exists for categories, search suggestions, images, rating, or stock state.
+- `ProductPreview` links to `/product`.
+- No product API client, product TypeScript DTOs, catalog provider/query state, filter state, search suggestions, image gallery, or admin product screens exist yet.
 
-### Database Module
+API/documentation state:
 
-Target files:
+- `docs/api/openapi.yaml` already contains planned product/category routes, but product and category IDs are currently documented as UUID while the backend product id is numeric.
+- OpenAPI product routes must not be marked implemented until matching controllers exist.
 
-- `backend/src/main/resources/db/migration/V4__catalog_product_model.sql`
-- `backend/src/main/java/backend/entity/Product.java`
-- `backend/src/main/java/backend/entity/Category.java`
-- `backend/src/main/java/backend/entity/Dimension.java`
-- `backend/src/main/java/backend/entity/ProductImage.java`
-- `backend/src/main/java/backend/entity/Inventory.java`
-- `backend/src/main/java/backend/repository/ProductRepository.java`
-- `backend/src/main/java/backend/repository/CategoryRepository.java`
-- `backend/src/main/java/backend/repository/ProductImageRepository.java`
-- `backend/src/main/java/backend/repository/InventoryRepository.java`
+### Product Architecture Decisions To Finalize First
 
-Crude implementation details:
+- Product ID contract: keep numeric `BigInteger`/`NUMERIC(38, 0)` for this project stage unless the database/entity model is deliberately migrated to UUID. The OpenAPI document must match the chosen backend ID type before endpoint work starts.
+- Category model: prefer `category(id, name, slug, parent_id)` as a catalog root with `product.category_id` for the first production-grade browsing model. Use many-to-many only if a product truly belongs to multiple categories.
+- Image storage: store image metadata in the database, not image bytes. Persist stable image URL or object-storage key, alt text, display position, primary-image flag, content type, width, height, and timestamps. Serve images from static storage, CDN, S3-compatible storage, or a controlled backend file endpoint; product list/detail DTOs should only expose safe public URLs or signed URLs when needed.
+- Initial image loading: load only the primary image in product listing DTOs, then load the full ordered image gallery in product detail DTOs. Add width/height metadata so the frontend can reserve layout space and avoid cumulative layout shift.
+- Dimensions: store canonical metric values in persistence, then compute imperial values in DTO mapping unless exact merchant-entered imperial values become a business requirement.
+- Price: keep `BigDecimal` in backend and decimal/numeric in PostgreSQL. Never use floating point for price. Frontend should treat prices as display strings or minor-unit-safe values from the API.
+- Soft delete: use `deletedAt` for product archive behavior. Public reads must filter archived products. Admin reads may include archived products behind explicit filters.
+- Rating summary: do not sort by rating from raw lazy review collections. Add either aggregate query support or materialized summary fields when rating sort becomes required.
+- Search: begin with indexed case-insensitive matching for name, brand, and category slug/name. Move to PostgreSQL full-text search with GIN indexes after the schema is stable.
+- Authorization: public catalog reads are anonymous. Product create/update/archive is admin-only. Admin enforcement should use real `ROLE_ADMIN` authorities, not client-supplied role values.
+- DTO boundary: controllers return DTOs only. Do not expose entity graphs or accept server-controlled fields like `createdAt`, `updatedAt`, `deletedAt`, rating summary, or inventory audit state from product write requests.
 
-- Fix `ProductRepository` to use the real product id type.
-- Decide product id type before migration changes. Current entity uses `BigInteger`; OpenAPI currently says UUID.
-- Add a product image model:
-  - `id`
-  - `product_id`
-  - `url` or storage key
-  - `alt_text`
-  - `position`
-  - `is_primary`
-- Add product dimensions that cover both metric and imperial requirements:
-  - `weight_grams`
-  - `weight_ounces`
-  - `width_cm`
-  - `height_cm`
-  - `depth_cm`
-  - `width_inches`
-  - `height_inches`
-  - `depth_inches`
-- Decide whether imperial values are stored or computed. If computed, document the conversion boundary and keep only metric columns in persistence.
-- Rework category relation for browsing:
-  - preferred shape: `category(id, name, slug, parent_id)` and `product.category_id`.
-  - alternative shape: many-to-many product categories if products can belong to multiple categories.
-- Add indexes for:
-  - `product.name`
-  - `product.brand`
-  - `product.price`
-  - `product.category_id`
-  - full-text search vector or lower-case text search fields when ready.
-- Add soft-delete filtering strategy for `deletedAt`.
-- Add seed data for review/demo:
-  - at least 8 to 12 products.
-  - multiple brands.
-  - multiple categories.
-  - mixed prices.
-  - images or image URLs.
-  - enough reviews to demonstrate rating sorting.
+### PR-4 Product Model And Persistence Design Finish
 
-### Backend Persistence Flow
+- Status: Not started
+- Planned branch: `feature/product-model/PR-4`
+- Purpose: make the product database model safe, queryable, and aligned with the API contract before endpoint implementation.
 
-Target service flow:
+Backend/database work:
 
-1. Admin creates or updates product data through DTO.
-2. Service validates business rules beyond annotation checks.
-3. Service persists category/inventory/image relationships in one transaction.
-4. Public read endpoint loads product DTOs with required display fields.
-5. Product list queries support filters and sorting.
-6. Product detail query returns all fields needed for detail page rendering.
+- Fix or verify `ProductRepository` uses `JpaRepository<Product, BigInteger>` if numeric product IDs remain.
+- Decide the final product ID type and update OpenAPI references before implementation continues.
+- Create a Flyway migration for the product model adjustment instead of modifying old migrations after they are shared.
+- Replace the current category-to-product browsing shape with a category-root model, or document why a many-to-many model is required.
+- Add `ProductImage` persistence with `product_id`, storage key or public URL, alt text, position, primary flag, content type, width, height, created timestamp, and updated timestamp.
+- Extend dimensions to canonical metric fields: `weight_grams`, `width_cm`, `height_cm`, and `depth_cm`. Compute ounces/inches in response DTOs unless exact stored imperial values are deliberately required.
+- Add product-level `slug` if product detail URLs should be human-readable later; otherwise keep numeric ID route for this stage.
+- Add `deleted_at` filtering strategy for public product queries.
+- Add indexes for common read paths: category, brand, price, created date, deleted date, and lower-case search fields or generated search vector.
+- Add database constraints for required product fields, non-negative price, non-negative stock, image position, one primary image per product when supported by the database, and unique category slug.
+- Add seed/demo data only after the schema supports images, categories, stock, and prices.
 
-Transaction boundaries:
+Security and optimization requirements:
 
-- Product create should be transactional because product, images, dimensions, category, and inventory must stay consistent.
-- Product update should be transactional because stale partial product updates would break catalog display.
-- Inventory changes should be transactional when stock quantity is modified.
+- Keep image uploads and image metadata changes behind admin-only service methods.
+- Do not store raw uploaded file names as trusted paths. Generate storage keys server-side.
+- Validate image content type and size at upload/storage boundary when upload work is added.
+- Avoid N+1 product listing queries by designing list DTO queries around explicit joins, projections, entity graphs, or repository methods that fetch only card fields.
+- Keep product detail loading separate from product list loading so list pages do not fetch full descriptions, all reviews, or full image galleries.
 
-### Frontend-Backend Flow Module
+Completion criteria:
 
-Target files:
+- Product/category/image/dimension persistence shape is documented and migrated.
+- Product ID type is consistent across entity, repository, migration, and OpenAPI planning.
+- Query indexes and constraints support catalog browsing without relying on application-only validation.
+- Repository contract tests cover the product ID type and basic persistence shape.
 
-- `frontend/src/product/api.ts`
-- `frontend/src/product/types.ts`
-- `frontend/src/product/query.ts`
-- `frontend/src/pages/product/ProductListPage.tsx`
-- `frontend/src/pages/product/ProductPage.tsx`
-- `frontend/src/pages/product/components/ProductCard.tsx`
-- `frontend/src/pages/product/components/ProductFilters.tsx`
-- `frontend/src/pages/product/components/ProductGrid.tsx`
-- `frontend/src/pages/product/components/ProductImageGallery.tsx`
-- `frontend/src/pages/product/components/ProductSearchBox.tsx`
-- `frontend/src/pages/product/components/ProductSortSelect.tsx`
+### PR-5 Product API Contract And Public Endpoints
 
-Crude implementation details:
+- Status: Not started
+- Planned branch: `feature/product-public-api/PR-5`
+- Purpose: expose stable public product reads after the model is correct.
 
-- `product/api.ts` functions:
-  - `listProducts(params)`
-  - `getProduct(productId)`
-  - `listCategories()`
-  - `getSearchSuggestions(q)`
-- `product/types.ts` types:
-  - `ProductSummary`
-  - `ProductDetail`
-  - `Category`
-  - `ProductListResponse`
-  - `ProductSearchParams`
-  - `ProductImage`
-  - `ProductDimensions`
-- Use route params for product detail.
-- Use URL search params for list filters and sorting.
-- Track loading, error, empty, and success states.
-- Keep auth credentials only where needed. Public product reads should not require bearer tokens.
-- Show backend `ProblemDetail.detail` when product requests fail.
+Backend endpoint work:
 
-### Module Flow From Browser To Database
+- `GET /api/products` for paginated product listing.
+- `GET /api/products/{productId}` for product detail.
+- `GET /api/categories` for category navigation.
+- `GET /api/categories/{categoryId}/products` only if it adds value beyond `GET /api/products?category=...`.
+- `GET /api/products/suggestions?q={term}` for capped search suggestions.
 
-Product listing flow:
+Request rules:
 
-1. User opens `/products`.
-2. React reads URL search params.
-3. Product API client calls `GET /api/products`.
-4. Product controller validates query params.
-5. Product service builds filter criteria.
-6. Product repository queries PostgreSQL.
-7. Service maps entities to DTOs.
-8. Frontend renders cards, pagination, filters, and sort state.
+- Support query params: `page`, `size`, `q`, `category`, `brand`, `minPrice`, `maxPrice`, and `sort`.
+- Default to `page=0`, bounded `size`, and deterministic sort.
+- Validate non-negative page and size, size maximum, valid price ranges, known sort values, and minimum search length.
+- Prefer category slugs for public filters if slugs exist. Use numeric category IDs only where route identity is clearer.
 
-Product detail flow:
+Response rules:
 
-1. User opens `/products/{productId}`.
-2. React API client calls `GET /api/products/{productId}`.
-3. Controller parses id.
-4. Service fetches product with category/images/dimensions.
-5. Missing product returns `404 ProblemDetail`.
-6. Frontend renders image gallery, core details, price, stock, brand, category, dimensions, and add-to-cart scaffold.
+- Product list returns card DTOs with id, name, brand, price, category label, primary image, stock state, rating summary when available, and pagination metadata.
+- Product detail returns full description, ordered image gallery, dimensions, stock state, category, brand, price, and review summary when available.
+- Suggestions return capped deterministic strings or typed suggestions for product, brand, and category.
+- Errors use structured `ProblemDetail` for invalid filters, invalid sort, missing product, and missing category.
 
-Search suggestion flow:
+Security rules:
 
-1. User types at least 2 characters.
-2. Frontend debounces input.
-3. API client calls `/api/products/suggestions?q=...`.
-4. Backend returns capped product/category/brand suggestions.
-5. Frontend displays suggestions and links to filtered `/products` routes.
+- Public product listing, detail, categories, and suggestions must be explicitly permitted in `SecurityConfig`.
+- Public product reads must not require cookies, bearer tokens, or frontend auth state.
+- Product read DTOs must never expose internal storage keys if the image access model requires public URLs or signed URLs.
 
-### Testing Work For SC-5
+OpenAPI work:
 
-Backend tests:
+- Update product ID schema to the chosen backend ID type.
+- Mark endpoints as planned until controllers exist, then mark implemented only when route behavior is verified.
+- Add examples for list success, detail success, category list, suggestions, invalid filter, invalid sort, and product not found.
 
-- Flyway migration applies against PostgreSQL-compatible test database.
-- Product can be persisted with category, inventory, dimensions, and images.
-- Product list query filters by category, brand, and price.
-- Product list query sorts by price and rating.
-- Product search query returns expected matches.
-- Product detail loads required related data.
-- Missing product returns `404 ProblemDetail`.
-- Admin product creation persists product plus images in one transaction.
+Completion criteria:
 
-Frontend checks:
+- Public product endpoints exist, validate inputs, return DTOs, and match OpenAPI.
+- Backend tests cover success, invalid filters, not-found detail, category list, suggestions cap, and anonymous access.
+- Public product reads are accessible without login while private user routes remain protected.
 
-- `npm run build`
-- `npm run lint`
-- Product list manually loads real backend data.
-- Filtering updates URL and backend query.
-- Sorting updates URL and backend query.
-- Product detail route loads real backend data.
-- Empty state and error state render correctly.
+### PR-6 Product Admin Handling And Catalog Change Rules
 
-### SC-5 Completion Criteria
+- Status: Not started
+- Planned branch: `feature/product-admin-handling/PR-6`
+- Purpose: add product mutation behavior after public reads and security roles are stable.
 
-- Database model satisfies required product fields or documents a deliberate computed-field decision.
-- Seed/demo catalog data exists.
-- Product listing and detail pages render backend data.
-- Search, filter, sort, and category browsing are demonstrable.
-- Product persistence tests pass.
-- OpenAPI product schemas match the backend DTOs and ID types.
-- Frontend build passes and lint failures are either fixed or documented as unrelated carry-forward issues.
+Backend endpoint work:
+
+- `POST /api/admin/products` for product creation.
+- `PUT /api/admin/products/{productId}` or `PATCH /api/admin/products/{productId}` for product changes. Prefer `PATCH` if partial update semantics are intended.
+- `DELETE /api/admin/products/{productId}` for archive/soft delete.
+- Optional `POST /api/admin/products/{productId}/images` only when image upload is implemented directly through the backend.
+
+Service rules:
+
+- Product create/update runs in a transaction because product, category, inventory, dimensions, and images must stay consistent.
+- Product archive sets `deletedAt` instead of hard-deleting rows that may be referenced by cart, order item, or review history.
+- Product write requests cannot set server-controlled fields.
+- Inventory changes should use a dedicated service boundary so stock changes can later support audit, checkout locking, and concurrency control.
+- Image metadata updates should preserve one primary image and deterministic ordering.
+
+Security rules:
+
+- Require authenticated admin role for every admin product mutation.
+- Fix `SecurityUser.getAuthorities()` to emit one real role-derived authority before using `hasRole` or `hasAuthority` on admin routes.
+- Return `401` for unauthenticated mutation attempts and `403` for authenticated non-admin users.
+- Never trust frontend authority fields for admin decisions.
+
+Testing work:
+
+- Admin create persists product, category relation, dimensions, inventory link, and images in one transaction.
+- Admin update rejects invalid price, stock, category, and image metadata.
+- Archive hides product from public reads while preserving historical references.
+- Unauthorized and non-admin mutation requests return correct status codes.
+
+Completion criteria:
+
+- Admin product writes are transactional, role-protected, validated, and tested.
+- Public read endpoints reflect created/updated/archived products correctly.
+- OpenAPI admin routes match implementation and security scheme.
+
+### PR-7 Product Frontend Data Layer And Guest Catalog Views
+
+- Status: Not started
+- Planned branch: `feature/product-guest-frontend/PR-7`
+- Purpose: replace static product scaffolds with real public catalog browsing for anonymous visitors.
+
+Frontend data work:
+
+- Add `frontend/src/product/types.ts` for `ProductSummary`, `ProductDetail`, `ProductImage`, `ProductDimensions`, `Category`, `ProductListResponse`, `ProductSearchParams`, and product error unions.
+- Add `frontend/src/product/api.ts` for `listProducts`, `getProduct`, `listCategories`, and `getSearchSuggestions`.
+- Add route `/products` for listing and `/products/:productId` for detail.
+- Keep filter, search, sort, page, and category state in URL search params so catalog links are shareable.
+- Add loading, error, empty, and success states for list and detail pages.
+- Use backend `ProblemDetail.detail` when request failures occur.
+
+Guest views:
+
+- Product list page renders product cards with primary image, name, brand, price, category, rating summary if available, and stock state.
+- Product detail page renders image gallery, details, price, dimensions, brand, category, stock state, and add-to-cart scaffold.
+- Search box debounces input and calls suggestions only after minimum length.
+- Category navigation links to filtered product URLs.
+- Product images use explicit dimensions, meaningful alt text, lazy loading for list cards, and eager loading only for the primary detail image.
+
+Completion criteria:
+
+- Anonymous users can browse products, filter, sort, search suggestions, and open product detail pages.
+- Frontend build passes.
+- Route behavior is manually verified against backend product endpoints.
+
+### PR-8 Product Frontend For Registered Users
+
+- Status: Not started
+- Planned branch: `feature/product-user-frontend/PR-8`
+- Purpose: add registered-user behavior on top of the same public catalog without duplicating the catalog data layer.
+
+Frontend work:
+
+- Reuse public product API calls for product reads.
+- Show authenticated UI affordances only when auth context has a session.
+- Connect add-to-cart behavior only after cart endpoint contracts are stable.
+- Preserve guest browsing behavior when the user is not logged in.
+- Avoid storing product data in auth state. Product state belongs to product route/data modules.
+
+Security and UX rules:
+
+- Public product reads stay anonymous even for logged-in users.
+- User-only actions such as cart mutation or review creation must call protected endpoints with bearer access token only where required.
+- Do not block product detail rendering while waiting for private user/cart state.
+
+Completion criteria:
+
+- Registered users see the same catalog plus authenticated-only actions where implemented.
+- Guest users are not forced through login for product reads.
+- Product route state remains separate from auth state.
+
+### PR-9 Product Admin Frontend
+
+- Status: Not started
+- Planned branch: `feature/product-admin-frontend/PR-9`
+- Purpose: provide admin product management screens after admin backend routes are complete.
+
+Frontend work:
+
+- Add admin product list with filters for active/archived products.
+- Add product create/edit form with server-side validation error display.
+- Add image metadata management and upload UI only if backend image upload exists; otherwise manage image URLs/storage keys through controlled admin fields.
+- Add archive action instead of hard delete language in the UI.
+- Protect admin routes using auth state and backend authorization. Frontend checks improve UX but are not security boundaries.
+
+Security and UX rules:
+
+- Admin screens should fail closed when user authority is absent or not admin.
+- Backend `403` must be handled as an authorization failure, not as a generic network error.
+- Do not expose admin forms to anonymous users through navigation.
+
+Completion criteria:
+
+- Admin can create, update, archive, and manage product image metadata through tested backend routes.
+- Non-admin users cannot use admin product screens or backend admin product routes.
+- Frontend build and lint pass or document unrelated carry-forward lint issues.
+
+### PR-10 Product Search, Rating, And Performance Hardening
+
+- Status: Not started
+- Planned branch: `feature/product-performance/PR-10`
+- Purpose: harden product browsing after the basic product flow works.
+
+Backend work:
+
+- Add full-text search support if simple matching is no longer enough.
+- Add rating summary query or materialized rating fields for rating sort.
+- Add repository tests for filter combinations and sort ordering.
+- Review query plans for product listing and category filtering.
+- Confirm public list queries avoid N+1 behavior for category, primary image, and rating summary.
+- Add caching only after correctness and invalidation rules are clear.
+
+Frontend work:
+
+- Add pagination controls or load-more behavior.
+- Keep image loading optimized with lazy list images and reserved layout dimensions.
+- Avoid fetching product detail data for every card.
+- Add empty states for no search/filter results.
+
+Completion criteria:
+
+- Product list remains stable under combined filters and larger seed data.
+- Search and rating sort behavior are tested and documented.
+- Performance-sensitive queries are reviewed before the project is considered complete.
+
+### Product Workstream Completion Criteria
+
+- Product database model supports categories, images, dimensions, inventory linkage, soft delete, and searchable fields.
+- Product ID type is consistent across database, backend entities, repositories, DTOs, OpenAPI, and frontend types.
+- Public product endpoints are anonymous, validated, documented, and tested.
+- Admin product writes are role-protected, transactional, validated, documented, and tested.
+- Guest users can browse list/detail pages without login.
+- Registered users reuse the public catalog while gaining protected user actions only where endpoints exist.
+- Admins can manage products without relying on frontend-only security.
+- Image storage uses metadata in the database and bytes in external/static storage, with safe public URL exposure.
+- Product list loading uses primary image summaries; product detail loading uses the full gallery.
+- Frontend routes, API clients, types, and state flow match backend DTO contracts.
+- OpenAPI statuses match real implementation state.
+- Backend tests and frontend build checks pass or document unrelated carry-forward failures.

@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -26,12 +27,8 @@ public class Authority {
     @Column(nullable = false)
     private boolean googleAuthorized;
 
-    private Role role; // ADMIN, USER
+    private Role role; // ADMIN, USER, GUEST_USER
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
+    @OneToOne(mappedBy = "authority") // defaults to EAGER fetching , hibernate will load that authority when the user is loaded, either with a join or with an extra select
     private User user;
-
-
-
 }

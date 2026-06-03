@@ -1,6 +1,7 @@
 package backend.security;
 
 import backend.entity.User;
+import backend.enums.Role;
 import lombok.AllArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
@@ -8,6 +9,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 @AllArgsConstructor
 public class SecurityUser implements UserDetails {
@@ -20,6 +22,13 @@ public class SecurityUser implements UserDetails {
         return user.getHashedPassword();
     }
 
+    public UUID getId() {
+        return user.getId();
+    }
+    public Role getRole() {
+        return user.getAuthority().getRole();
+    }
+
     @Override
     public String getUsername() {
         if (user.getUsername() != null && !user.getUsername().isBlank()) {
@@ -28,9 +37,13 @@ public class SecurityUser implements UserDetails {
         return user.getEmail();
     }
 
+    /**
+     * Tells Spring Security what is this authenticated user allowed to be considered as ?
+     * @return
+     */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(() -> "read");
+        return List.of(() -> "ROLE_ADMIN, ROLE_USER, ROLE_GUEST_USER");
     }
 
     @Override

@@ -10,8 +10,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -52,6 +50,10 @@ public class User {
     @OneToOne
     @JoinColumn(name = "profile_id")
     private Profile profile;
+
+    @OneToOne
+    @JoinColumn(name = "authority_id")
+    private Authority authority;
 
     @OneToOne
     @JoinColumn(name = "address_id")

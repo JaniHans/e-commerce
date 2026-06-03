@@ -26,6 +26,7 @@ export type RegisterResponse= | {
     message : string;
     success : boolean;
     kind : "register"
+    authority: string;
 }
 
 export type AuthResponse = {

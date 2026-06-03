@@ -18,4 +18,5 @@ public class LoginResponse {
     private long expiresIn;
     private String message;
     private boolean status;
+    private String authority;
 }

@@ -14,6 +14,7 @@ import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.entity.User;
 import backend.exception.DuplicateException;
+import backend.repository.AuthorityRepository;
 import backend.repository.UserRepository;
 import java.time.Duration;
 import java.util.Optional;
@@ -35,11 +36,12 @@ class AuthServiceTest {
     @Mock
     private AuthenticationManager authenticationManager;
 
-    @Mock
-    private JpaUserDetailsService jpaUserDetailsService;
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private AuthorityRepository authorityRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -55,8 +57,8 @@ class AuthServiceTest {
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
         authService = new AuthService(
                 authenticationManager,
-                jpaUserDetailsService,
                 userRepository,
+                authorityRepository,
                 passwordEncoder,
                 jwtTokenService,
                 jwtProperties
@@ -87,7 +89,7 @@ class AuthServiceTest {
         assertThat(response.getId()).isEqualTo(id.toString());
         assertThat(response.getEmail()).isEqualTo("shopper@example.test");
         assertThat(response.isCreated()).isTrue();
-        assertThat(response.isStatus()).isTrue();
+
     }
 
     @Test

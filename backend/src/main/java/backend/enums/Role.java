@@ -1,6 +1,5 @@
 package backend.enums;
 
 public enum Role {
-
-    ADMIN, USER
+    ADMIN, USER, GUEST_USER
 }

@@ -70,38 +70,114 @@ This workstream covers the core backend data model for the e-commerce platform. 
 
 ### Notes
 
-## [SC-2] Full-Stack Login Flow - 
-### Modules 
-- Spring Security configuration for authentication with JWT
-- Signing and Validating JWTs with nimbusJwtEncoder and NimbusJwtDecoder
-- JwtTokenService and JwtEncoder, JwtDecoder beans utility methods for generating, signing and validating jwt tokens using Authentication object on login and User on refresh
-- Refresh Token(session id) full flow
-- Full Frontend Foundational Architecture
-- LoginPage and Registration Page
-- Authenticated Pipeline with CreateContext and ProtectedRoutes foundation
+## [SC-2] Full-Stack Login Flow
 
 - Status: Done
+- Branch reviewed: `feature/full-stack-login-flow/SC-2`
 - Estimated effort: 4 days
 - Started: 2026-04-22
-- Last updated: 2026-05-28
-- 
-#### Completed
+- Last updated: 2026-06-03
 
-- [x] Frontend endpoints ready, types and functions defined
-- [x] Backend entities fully formed and adjusted
-- [x] UserDetails and UserDetailsService methods overode
-- [x] Endpoints created on the controller level
-- [x] Configuration properties configure secrets in JwtProperties
-- [x] Rewrote the entire Flyway migrations table for base entities
-- [] Old refresh tokens should be revoked after a new login
-- [] JWT token needs to be stored in memory in the pipeline first
-- [x] UI - need a redirect after a successful login to dashboard
-- [x] Check for bugs such as await missing etc
+### Summary
 
-#### Remaining
-- [x] login with email/username and password
-- [x] implement methods on service level
+This workstream built the first complete email/password authentication path across backend and frontend. The finished PR-2 flow covers registration, login, JWT access token issuing and validation, refresh-token cookie rotation, frontend API contracts, auth state, protected routing, and the first supporting tests/docs.
 
+### Modules Completed
+
+#### Backend Security Foundation
+
+- Removed default `formLogin` direction and moved toward a custom frontend login flow.
+- Added `SecurityConfig` with Spring Security filter chain, CORS, CSRF disabled for API flow, JWT resource server validation, and protected default routes.
+- Added `AuthenticationManager` using `DaoAuthenticationProvider`, `UserDetailsService`, and BCrypt password hashing.
+- Added `JwtProperties` for externalized access-token secret, access expiry, and refresh expiry configuration.
+- Added `JwtEncoder` and `JwtDecoder` beans using Nimbus JWT infrastructure.
+
+#### User Authentication Pipeline
+
+- Added `LoginRequest`, `LoginResponse`, `SignUpRequest`, `SignUpResponse`, `AuthResponse`, and refresh-token DTOs.
+- Added `JpaUserDetailsService` lookup by email or username.
+- Added `SecurityUser` as the adapter between the persisted `User` entity and Spring Security `UserDetails`.
+- Added `AuthService.register()` with duplicate-email handling, password hashing, user creation, and signup response.
+- Added `AuthService.login()` using `AuthenticationManager.authenticate(...)` and returning a bearer access token.
+- Added `AuthController` endpoints for register, login, refresh, logout, and authenticated demo verification.
+- Added `GlobalExceptionHandler` handling duplicate registration failures with structured API errors.
+
+#### JWT Access Token Flow
+
+- Added `JwtTokenService` for access-token generation on login and refresh.
+- Access tokens include core claims: subject, issued-at, expiry, and token id.
+- Backend validates bearer access tokens through the configured JWT resource server.
+- Frontend sends bearer access tokens when fetching authenticated user data.
+
+#### Refresh Token Flow
+
+- Added `RefreshToken` entity, repository, service, generator, and Flyway migration support.
+- Refresh tokens are generated from 32 secure random bytes.
+- Raw refresh tokens are URL-safe Base64 encoded for transport.
+- Stored refresh tokens are SHA-256 hashed instead of storing the raw browser token.
+- Login issues an initial refresh token in an HTTP-only cookie.
+- Refresh endpoint reads the cookie, validates the stored token hash, rotates the refresh token, and returns a new access token.
+- Refresh-token family id was added so replay/reuse handling can revoke a whole token family.
+- Expired refresh tokens are marked expired and revoked before replacement credentials are issued.
+- Logout revokes the presented refresh token on the backend.
+
+#### Database And Migration Support
+
+- Reworked Flyway setup for the base authentication-related entities and relationships.
+- Added refresh-token persistence fields including token hash, expiry/revocation timestamps, user relationship, and family id.
+- Adjusted user, guest user, order, and review fields needed by the authentication and identity model.
+
+#### Frontend Foundation
+
+- Added Vite, React, TypeScript, Tailwind setup, routing, and auth-related frontend structure.
+- Added login, registration, home, dashboard, cart, market, and product route foundations.
+- Added `frontend/src/auth/types.ts` request/response contracts for login, register, refresh, problem details, and auth result unions.
+- Added `frontend/src/auth/api.ts` API client functions for login, register, refresh, and authenticated user data fetches.
+- Added discriminated `kind` fields to simplify frontend success/error narrowing after HTTP responses.
+- Added frontend handling for failed HTTP responses, network errors, loading states, success messages, and error messages.
+- Added login and register page validation for basic input length and password confirmation behavior.
+- Added successful login redirect to `/dashboard` and registration redirect back to `/login`.
+
+#### Frontend Auth State And Routing
+
+- Added `AuthProvider` as the in-memory authenticated session owner.
+- Added auth context methods for login and logout state transitions.
+- Added `PrivateRoute` to guard dashboard access based on the authenticated session.
+- Kept the access-token session in React state instead of browser local storage for this stage.
+
+#### Documentation And Verification
+
+- Added and reorganized security, API, testing, and frontend workflow documentation.
+- Added OpenAPI and testing planning documents for later agentic workflows.
+- Added basic backend tests around auth, JWT, refresh token, and request validation behavior.
+- Updated ADR documentation at the end of PR-2 to prepare the SC-3 security hardening branch.
+
+### Completed Checklist
+
+- [x] Backend login endpoint authenticates email/username plus password.
+- [x] Backend registration endpoint creates accounts and hashes passwords.
+- [x] Spring Security authenticates through `UserDetailsService` and `AuthenticationManager`.
+- [x] JWT signing and validation infrastructure is wired.
+- [x] Access token is returned on login.
+- [x] Refresh token is issued as an HTTP-only cookie on login.
+- [x] Refresh endpoint rotates refresh token and returns a new access token.
+- [x] Refresh-token family id exists for replay/reuse revocation behavior.
+- [x] Frontend auth API client, types, and result unions are defined.
+- [x] Login and registration pages call backend endpoints.
+- [x] Auth provider stores authenticated session in memory.
+- [x] Private dashboard route redirects unauthenticated users to login.
+- [x] Login redirects authenticated users to dashboard.
+- [x] Basic validation, loading, success, and error states exist in login/register UI.
+- [x] Foundational tests and security/API docs were added.
+
+### Carried Forward To SC-3
+
+- [ ] Revoke or expire old refresh-token families when a new login creates a new session family.
+- [ ] Verify refresh-token rotation from the dashboard/frontend runtime path.
+- [ ] Harden logout so the browser refresh cookie is cleared as well as backend token state.
+- [ ] Add role/authority correctness and backend route enforcement.
+- [ ] Decide final JWT subject and role-claim strategy.
+- [ ] Review production cookie settings such as `Secure`, `SameSite`, and environment-specific behavior.
 ## [SC-3] Security
 
 - Status: In progress

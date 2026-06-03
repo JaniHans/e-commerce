@@ -8,10 +8,13 @@
 - You can write test code. The only exception for Java file modifications is testing work: first refer to [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md), then [agents/testing/TESTING-PLAN.md](agentic-workflows/testing/TESTING-PLAN.md), and only after reviewing both documents execute the task.
 - You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agentic-workflows/openapi/API.md), then [agents/openapi/API-PLAN.md](agentic-workflows/openapi/API-PLAN.md), and only after reviewing both documents execute the task.
 - For OpenAPI tasks, `.yaml` specification files are the only non-documentation exception.
-- Command `commit` 4 things
-  - does git add . to stage
-  - commits to git (commit message should be structured with brief description of of the specifics of the change at that file and in the end branch last initials after the last backslash for example message `agents.md changed added git commit workflow description SC-3`)
-  - pushes to origin at the current branch, never for the main branch
+- Command `commit` workflow
+  - run `git status` first and understand which files will be included
+  - use `git add .` to stage the current work
+  - commit with a small context-based message that names the changed file or module and ends with the current branch initials, for example `agents.md updated commit and push workflow SC-3`
+  - push to `origin` on the current branch
+  - never push directly to `main`
+  - if the first push fails from a transient authentication or remote issue, check status and retry the same push once before reporting the failure
 
 
 

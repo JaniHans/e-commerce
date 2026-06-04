@@ -1,10 +1,10 @@
 # Testing Run
 
-Date: 2026-06-03
+Date: 2026-06-04
 
 Branch: `feature/security-oauth-roles/SC-3`
 
-Baseline commit before this pass: `a6531ce`
+Baseline commit before this pass: `be19637`
 
 ## Backend Command
 
@@ -13,51 +13,31 @@ cd backend
 .\mvnw.cmd test
 ```
 
-Result: failed after compiling and executing the test suite.
+Result: passed.
 
 Summary:
 
 - Tests run: 26
-- Failures: 1
+- Failures: 0
 - Errors: 0
 - Skipped: 0
 
-Compilation status: passed. Maven reached Surefire and executed the test suite.
-
-Failing test:
-
-- `backend.repository.ProductRepositoryContractTest.productRepositoryUsesProductIdType`
-
-Observed result:
-
-- Expected repository ID type: `java.math.BigInteger`
-- Actual repository ID type: `jakarta.persistence.Id`
-
-Root cause category: production code issue.
-
-Next action:
-
-- Change `ProductRepository` from `JpaRepository<Product, Id>` to the product entity ID type when production Java changes are allowed.
+Compilation status: passed. Maven compiled main sources, compiled test sources, reached Surefire, and executed the full backend test suite.
 
 ## Backend Test Work Completed
 
 Updated tests:
 
-- `AuthControllerTest`
 - `AuthServiceTest`
 - `JwtTokenServiceTest`
-- `RequestValidationTest`
 
-Coverage added or corrected:
+Coverage corrected:
 
-- Register response assertions now match current `SignUpResponse` fields.
-- Login response assertions now match current `LoginResponse.authority` field.
-- Login refresh cookie now asserts `HttpOnly(true)`.
-- Login authentication failure returns `401 Unauthorized` problem detail.
-- Expired refresh cookie returns `401 Unauthorized` problem detail.
-- Auth service login test uses the current `SecurityUser` principal path.
-- JWT refresh-token access token uses the user email as subject.
-- Login identifier max-length validation now matches the current 64-character annotation.
+- `AuthServiceTest` now matches the `PasswordCredential` split and verifies that registration saves encoded password hashes through `PasswordCredentialRepository`.
+- `AuthServiceTest` verifies duplicate registration does not save either `User` or `PasswordCredential`.
+- `JwtTokenServiceTest` now uses the current `SecurityUser` principal path for login access-token generation.
+- `JwtTokenServiceTest` now provides `Authority` on refresh users and asserts the current `Role` claim.
+- `JwtTokenServiceTest` now asserts internal user id as JWT subject for both login and refresh access tokens.
 
 ## Frontend Build Command
 
@@ -108,6 +88,6 @@ Not run in this pass.
 
 ## Commit Gate
 
-The backend tests compile. The remaining backend failure is a documented production-code contract failure, not a test compilation problem.
+The backend tests compile and pass. The frontend build passes. The frontend lint failures are documented production-code lint issues outside this testing-only pass.
 
 `TESTING.md` was not modified in this pass.

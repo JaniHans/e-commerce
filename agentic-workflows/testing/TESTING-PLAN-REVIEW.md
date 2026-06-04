@@ -1,6 +1,6 @@
 # Testing Plan Review
 
-Date: 2026-06-03
+Date: 2026-06-04
 
 Branch: `feature/security-oauth-roles/SC-3`
 
@@ -9,19 +9,21 @@ Reviewed source documents:
 - `AGENTS.md`
 - `agentic-workflows/testing/TESTING.md`
 - `agentic-workflows/testing/TESTING-PLAN.md`
+- `FUNCTIONAL-REQUIREMENTS.md`
 - Backend implementation under `backend/src/main/java`
 - Frontend implementation under `frontend/src`
 
 ## Review Outcome
 
-The testing plan is aligned with the current pipeline and the agentic-mode constraints.
+The testing plan is aligned with the current backend-to-frontend auth pipeline and the agentic-mode constraints.
 
-The previous plan had stale details after the auth implementation changed. The rewritten plan now reflects that:
+The previous plan still described a backend product-repository contract failure that is no longer current. The refreshed plan now reflects that:
 
-- Login uses a `SecurityUser` principal returned by `AuthenticationManager`.
-- `LoginResponse` includes an `authority` field.
-- `SignUpResponse` includes an `authority` field and does not expose a `status` property.
-- Login and refresh cookies are currently `HttpOnly(true)`.
+- Registration stores password hashes in `PasswordCredential`, not `User`.
+- `AuthService` requires `PasswordCredentialRepository` and saves credentials during registration.
+- `JwtTokenService` uses internal user id as JWT subject for login and refresh access tokens.
+- Access tokens carry app authorization in the `Role` claim.
+- `ProductRepository` currently uses `BigInteger` as its entity ID type, so the repository contract test passes.
 - Frontend build currently passes.
 - Frontend lint still fails from existing production-code issues.
 
@@ -29,23 +31,23 @@ The previous plan had stale details after the auth implementation changed. The r
 
 Current test edits are appropriate because they only touch test code:
 
-- `AuthControllerTest` now asserts current register response fields and `HttpOnly(true)` refresh cookies.
-- `AuthControllerTest` adds API failure-path coverage for login authentication failure and expired refresh cookies.
-- `AuthServiceTest` now mocks the current `SecurityUser` principal path instead of the removed repository lookup path.
-- `JwtTokenServiceTest` adds refresh-token access JWT claim coverage.
-- `RequestValidationTest` now matches the current 64-character login identifier limit.
+- `AuthServiceTest` now injects `PasswordCredentialRepository` and asserts that registration saves the encoded password through `PasswordCredential` linked to the saved `User`.
+- `AuthServiceTest` no longer asserts removed `User.getHashedPassword()` behavior.
+- `JwtTokenServiceTest` now supplies a `SecurityUser` principal for login-token generation.
+- `JwtTokenServiceTest` now builds users with `Authority` for refresh-token access JWT generation.
+- `JwtTokenServiceTest` now asserts current JWT `sub` and `Role` claim behavior.
 
 ## Remaining Risk
 
-The backend test suite compiles and runs, but it intentionally fails on `ProductRepositoryContractTest` because production code declares the repository ID type as `jakarta.persistence.Id` instead of `java.math.BigInteger`.
+Backend tests compile and pass, but the suite is still mostly unit and slice style. It does not yet validate the full PostgreSQL/Flyway runtime path with Testcontainers.
 
-This failure should remain visible until production Java changes are allowed for that bug.
+Frontend lint remains failing because production frontend files have lint violations. Those files were not modified in this testing pass.
 
 ## Recommendation
 
-Commit this testing pass because test sources compile and the remaining failure is a documented production-code contract issue.
+Commit this testing pass because backend test sources compile and the backend suite passes.
 
 Next production-code task should be either:
 
-1. Fix `ProductRepository` ID type to make backend tests pass.
-2. Fix frontend lint failures in `auth/api.ts` and `context/AuthProvider.tsx`.
+1. Fix frontend lint failures in `frontend/src/auth/api.ts` and `frontend/src/context/AuthProvider.tsx`.
+2. Add `JpaUserDetailsService` unit coverage for password-credential lookup behavior.

@@ -10,13 +10,14 @@ The first testing priority is backend auth and security behavior because it owns
 
 Backend request flow:
 
-- `SecurityConfig` permits `/api/auth/login`, `/api/auth/register`, and `/api/auth/refresh` and protects all other API routes.
+- `SecurityConfig` permits `/api/auth/login`, `/api/auth/register`, `/api/auth/refresh`, product/cart/checkout public routes, protects admin/profile/order/payment/address routes by app role, and validates bearer JWTs with the `Role` claim mapped directly to authorities.
 - `AuthController` exposes register, login, refresh, logout, and demo endpoints.
-- `AuthService` registers users with an encoded password and default `USER` authority, then logs users in through `AuthenticationManager` and a `SecurityUser` principal.
-- `JwtTokenService` creates access-token claims for login and refresh flows.
+- `AuthService` registers users by creating `Authority`, `User`, and `PasswordCredential` records; local password login authenticates through `AuthenticationManager` and expects a `SecurityUser` principal.
+- `JpaUserDetailsService` resolves email or username, loads the linked `PasswordCredential`, and builds `SecurityUser` with the stored password hash.
+- `JwtTokenService` creates access-token claims from `SecurityUser` on login and from `User` on refresh, using internal user id as `sub` and app role in the `Role` claim.
 - `RefreshTokenService` hashes transport refresh tokens, persists hashed tokens, rotates refresh tokens, rejects expired tokens, and revokes replayed token families.
 - `GlobalExceptionHandler` maps duplicate registration and auth failures to API problem detail responses.
-- Repositories model `User`, `Authority`, `RefreshToken`, and `Product` persistence contracts.
+- Repositories model `User`, `Authority`, `PasswordCredential`, `RefreshToken`, and `Product` persistence contracts.
 
 Frontend state flow:
 
@@ -39,9 +40,10 @@ Backend tests currently cover:
 
 - Application class smoke check without requiring a full PostgreSQL/Flyway context.
 - Auth service registration success and duplicate-email failure.
+- Auth service registration saving password hashes through `PasswordCredential`, not `User`.
 - Auth service login success and authentication failure using the current `SecurityUser` principal path.
-- JWT login access-token claims.
-- JWT refresh access-token subject and metadata.
+- JWT login access-token subject, role claim, issued-at, expiration, and token id.
+- JWT refresh access-token subject, role claim, issued-at, expiration, and token id.
 - Refresh-token initial issue hashing and expiry.
 - Refresh-token rotation, replay rejection, and expired-token rejection.
 - Auth controller register success, duplicate registration, invalid registration payload, login success, login failure, missing refresh cookie, invalid refresh cookie, expired refresh cookie, and valid refresh rotation.
@@ -52,9 +54,24 @@ Backend tests currently cover:
 
 ### Backend
 
-`ProductRepositoryContractTest.productRepositoryUsesProductIdType` fails because `ProductRepository` currently extends `JpaRepository<Product, jakarta.persistence.Id>` instead of the product entity ID type `java.math.BigInteger`.
+No backend test failures in the current run.
 
-This is a production-code issue. The test is intentionally kept as a contract test because changing production Java is outside this testing task.
+Latest command:
+
+```text
+cd backend
+.\mvnw.cmd test
+```
+
+Result: passed.
+
+Summary:
+
+- Tests run: 26
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Compilation status: passed
 
 ### Frontend
 
@@ -90,16 +107,15 @@ Use `cd backend; .\mvnw.cmd -DskipTests test` only when the explicit question is
 
 Allowed next testing-only work:
 
-- Add `JpaUserDetailsService` unit tests for email-vs-username lookup and not-found behavior.
-- Add logout controller tests for missing cookie and invalid cookie behavior.
+- Add `JpaUserDetailsService` unit tests for email-vs-username lookup, missing user, and missing `PasswordCredential` behavior.
+- Add logout controller tests for missing cookie, invalid cookie, and cookie clearing behavior.
 - Add `RefreshTokenGenerator` tests for transport round trip and hashed-token non-equality.
 - Add validation tests for password max length and email max length.
 - Add repository contract checks for `RefreshTokenRepository` method signatures.
 
 Blocked until production-code changes are allowed:
 
-- Make the full backend suite pass by correcting `ProductRepository` to use `BigInteger` as its ID type.
-- Fix frontend lint issues in `api.ts` and `AuthProvider.tsx`.
+- Fix frontend lint issues in `auth/api.ts` and `context/AuthProvider.tsx`.
 - Add true PostgreSQL/Flyway integration tests with Testcontainers or another PostgreSQL-compatible strategy.
 
 ## Requirement Gap Log
@@ -108,7 +124,6 @@ Current gaps that should not receive speculative tests yet:
 
 - OAuth login completion.
 - CAPTCHA.
-- Access-token revocation.
 - Password recovery and reset by email.
 - Optional 2FA.
 - Product category browsing endpoint.

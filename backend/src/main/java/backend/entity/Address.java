@@ -26,8 +26,12 @@ public class Address {
     private String state;
     private String zipCode;
     private String country;
+    private String phoneNumber;
 
     @OneToOne(mappedBy = "address")
     private User user;
+
+    @OneToOne(mappedBy = "address")
+    private GuestUser guestUser;
 
 }

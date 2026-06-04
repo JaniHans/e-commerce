@@ -15,7 +15,17 @@
   - push to `origin` on the current branch
   - never push directly to `main`
   - if the first push fails from a transient authentication or remote issue, check status and retry the same push once before reporting the failure
-
+- Command `add daily` to `/daily-conspects` directory
+  -create a new md with the name of only todays date if it does not exist for the current date today
+  - if it exists add, then
+    - fill up the content with similar formatting that the [06_03_2026.md]() has
+    - questions , answers, and a examples
+- Command `migrate`
+  - create new migrations file `backend/src/main/resources/db/migration`
+  - update and add new migrations based on the entities and compare with the existing migrations files
+  - run migration file to see we have no compilation errors, always compare the entities but never change them
+  - only change the flyway migration file
+  
 
 
 

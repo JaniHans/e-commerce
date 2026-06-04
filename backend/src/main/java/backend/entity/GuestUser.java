@@ -6,7 +6,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import lombok.Getter;
@@ -40,8 +42,8 @@ public class GuestUser  {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "guestUser") // user must match the field name of the Review class User object
-    private List<Review> reviews = new ArrayList<>();
-
-
+    @OneToOne
+    @JoinColumn(name = "authority_id")
+// defaults to EAGER fetching , hibernate will load that authority when the user is loaded, either with a join or with an extra select
+    private Authority authority;
 }

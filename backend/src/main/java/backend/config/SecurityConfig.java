@@ -42,7 +42,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/products", "/api/cart", "api/checkout").permitAll();
+                    auth.requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/products", "/api/cart", "/api/checkout").permitAll();
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
                     auth.requestMatchers("/api/profile/**", "/api/order-history/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();

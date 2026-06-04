@@ -46,4 +46,8 @@ public class GuestUser  {
     @JoinColumn(name = "authority_id")
 // defaults to EAGER fetching , hibernate will load that authority when the user is loaded, either with a join or with an extra select
     private Authority authority;
+
+    @OneToOne
+    @JoinColumn(name = "address_id")
+    private Address address;
 }

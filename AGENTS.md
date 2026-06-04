@@ -10,8 +10,8 @@
 - For OpenAPI tasks, `.yaml` specification files are the only non-documentation exception.
 - Command `commit` workflow
   - run `git status` first and understand which files will be included
-  - use `git add .` to stage the current work
-  - commit with a small context-based message that names the changed file or module and ends with the current branch initials, for example `agents.md updated commit and push workflow SC-3`
+  - use `git add .` to stage the current work, its allowed to stage files you havent changed yourself
+  - commit with a medium sized context-based message that names the changed file or module and ends with the current branch initials, for example `agents.md updated commit and push workflow SC-3`
   - push to `origin` on the current branch
   - never push directly to `main`
   - if the first push fails from a transient authentication or remote issue, check status and retry the same push once before reporting the failure

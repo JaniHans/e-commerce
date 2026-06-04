@@ -179,8 +179,8 @@ This workstream built the first complete email/password authentication path acro
 - [ ] Revoke or expire old refresh-token families when a new login creates a new session family.
 - [ ] Verify refresh-token rotation from the dashboard/frontend runtime path.
 - [ ] Harden logout so the browser refresh cookie is cleared as well as backend token state.
-- [ ] Add role/authority correctness and backend route enforcement.
-- [ ] Decide final JWT subject and role-claim strategy.
+- [x] Add role/authority correctness and backend route enforcement.
+- [x] Decide final JWT subject and role-claim strategy.
 - [ ] Review production cookie settings such as `Secure`, `SameSite`, and environment-specific behavior.
 ## [SC-3] Security
 

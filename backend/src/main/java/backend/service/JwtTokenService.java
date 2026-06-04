@@ -2,6 +2,7 @@ package backend.service;
 
 import backend.config.JwtProperties;
 import backend.entity.User;
+import backend.security.SecurityUser;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -34,7 +35,9 @@ public class JwtTokenService {
 
         Instant now = Instant.now();
 
-        String subject = authentication.getName(); // subject
+        SecurityUser securityUser = (SecurityUser) authentication.getPrincipal();
+        String sub = securityUser.getId().toString();
+        String role = securityUser.getRole().toString();
         Instant iat = now; // iat
         Instant exp = now.plus(jwtProperties.getAccessExpiry()); // exp
         String jti = UUID.randomUUID().toString(); // unique ID
@@ -46,10 +49,11 @@ public class JwtTokenService {
 
        return jwtEncoder.encode(JwtEncoderParameters.from(
                JwtClaimsSet.builder()
-                       .subject(subject)
+                       .subject(sub)
                        .issuedAt(iat)
                        .expiresAt(exp)
                        .id(jti)
+                       .claim("Role", role)
                        .build())).getTokenValue();
 
     }
@@ -63,7 +67,8 @@ public class JwtTokenService {
 
         Instant now = Instant.now();
 
-        String subject = user.getEmail(); // subject
+        String subject = user.getId().toString(); // subject
+        String role = user.getAuthority().getRole().toString();
         Instant iat = now; // iat
         Instant exp = now.plus(jwtProperties.getAccessExpiry()); // exp
         String jti = UUID.randomUUID().toString(); // unique ID
@@ -73,6 +78,7 @@ public class JwtTokenService {
                         .subject(subject)
                         .issuedAt(iat)
                         .expiresAt(exp)
+                        .claim("Role", role)
                         .id(jti)
                         .build())).getTokenValue();
 

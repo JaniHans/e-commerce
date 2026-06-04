@@ -10,14 +10,19 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 
-@AllArgsConstructor
+
 public class SecurityUser implements UserDetails {
 
 
     private final User user;
+    private final String passwordHash;
+
+    public SecurityUser(User user, String passwordHash) {
+        this.user = user;
+        this.passwordHash = passwordHash;
+    }
 
     @Override
     public @Nullable String getPassword() {
@@ -26,6 +31,9 @@ public class SecurityUser implements UserDetails {
 
     public UUID getId() {
         return user.getId();
+    }
+    public String getPasswordHash() {
+        return passwordHash;
     }
     public Role getRole() {
         return user.getAuthority().getRole();

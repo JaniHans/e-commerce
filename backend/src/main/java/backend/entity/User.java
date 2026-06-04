@@ -51,6 +51,9 @@ public class User {
     @JoinColumn(name = "profile_id")
     private Profile profile;
 
+    @OneToOne(mappedBy = "user")
+    private PasswordCredential passwordCredential;
+
     @OneToOne
     @JoinColumn(name = "authority_id")
     private Authority authority;

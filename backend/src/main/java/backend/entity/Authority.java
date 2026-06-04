@@ -22,7 +22,7 @@ public class Authority {
     private UUID id;
 
     @Column(nullable = false)
-    private boolean googleAuthorized;
+    private boolean googleAuthorized = false;
 
     private Role role; // ADMIN, USER, GUEST_USER
 

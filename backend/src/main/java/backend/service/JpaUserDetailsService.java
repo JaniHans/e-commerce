@@ -1,7 +1,9 @@
 package backend.service;
 
 
+import backend.entity.PasswordCredential;
 import backend.entity.User;
+import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
 import lombok.AllArgsConstructor;
@@ -19,20 +21,25 @@ import java.util.regex.Pattern;
 public class JpaUserDetailsService implements UserDetailsService {
 
     private UserRepository userRepository;
+    private PasswordCredentialRepository passwordCredentialRepository;
 
     @Override
     public UserDetails loadUserByUsername(String identifier)  {
 
-        Optional<User> user;
+        Optional<User> optionalUser;
 
         if (isEmail(identifier)) {
-            user = userRepository.findUserByEmail(identifier);
+            optionalUser = userRepository.findUserByEmail(identifier);
         } else {
-            user = userRepository.findUserByUsername(identifier);
+            optionalUser = userRepository.findUserByUsername(identifier);
         }
 
-        return user.map(SecurityUser::new).
-                orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+        User user = optionalUser.orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+
+        PasswordCredential credential = passwordCredentialRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+
+        return new SecurityUser(user, credential.getHashedPassword());
     }
 
     public static boolean isEmail(String username) {

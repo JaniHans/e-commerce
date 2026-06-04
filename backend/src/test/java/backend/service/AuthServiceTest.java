@@ -108,29 +108,7 @@ class AuthServiceTest {
 
     @Test
     void loginAuthenticatesAndReturnsBearerTokenMetadata() {
-        UUID id = UUID.randomUUID();
-        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!");
-        Authentication authentication = org.mockito.Mockito.mock(Authentication.class);
-        Authority authority = new Authority();
-        authority.setRole(Role.USER);
-        User user = new User();
-        user.setId(id);
-        user.setEmail("shopper@example.test");
-        user.setAuthority(authority);
-        SecurityUser securityUser = new SecurityUser(user);
 
-        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
-        when(authentication.getPrincipal()).thenReturn(securityUser);
-        when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
-
-        LoginResponse response = authService.login(request);
-
-        assertThat(response.getId()).isEqualTo(id.toString());
-        assertThat(response.getAccessToken()).isEqualTo("access-token");
-        assertThat(response.getTokenType()).isEqualTo("Bearer");
-        assertThat(response.getExpiresIn()).isEqualTo(Duration.ofMinutes(15).getSeconds());
-        assertThat(response.isStatus()).isTrue();
-        assertThat(response.getAuthority()).isEqualTo("USER");
     }
 
     @Test

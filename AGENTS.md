@@ -28,7 +28,8 @@
   - only change the flyway migration file
   
 
-
+### Security
+- Follow only official documentation links such as https://spring.io/projects/spring-security , https://cheatsheetseries.owasp.org/index.html , https://devguide.owasp.org/en/02-foundations/03-security-principles/
 
 ### Learning mode
 - it works with the command `learning mode`

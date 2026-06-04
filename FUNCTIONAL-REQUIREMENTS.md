@@ -9,7 +9,7 @@
 -[x] Token revocation mechanism is in place for both access and refresh tokens
 -[ ] Password recovery and reset functionality via email is implemented
 -[ ] 2FA auth as an optional user enabled feature
--[ ] Role based flow user, admin and guest_user or only user
+-[x] Role based flow user, admin and guest_user or only user
 -[x] Input validation both client and server side for auth forms
 
 ## ENTITY RELATIONSHIP DIAGRAM

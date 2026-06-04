@@ -3,7 +3,6 @@ package backend.entity;
 import backend.enums.Size;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
-
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,10 +15,8 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +57,6 @@ public class Product {
     private Instant createdAt;
     private Instant updatedAt;
     private Instant deletedAt;
-
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "product") // user must match the field name of the Review class User object
     private List<Review> reviews = new ArrayList<>();

@@ -8,7 +8,7 @@ This file tracks important project decisions, the current status of larger tasks
 - Estimated effort: 7 days
 - Actual effort: 14 days
 - Started: 2026-04-13
-- Last updated: 2026-06-03
+- Last updated: 2026-06-04
 
 ### Summary
 
@@ -22,14 +22,18 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - `GuestUser` maps to `guest_user` and is modeled separately from registered `User`.
 - `User` to `Profile` is `OneToOne`, with `User` as the owning side through `profile_id`.
 - `User` to `Address` is `OneToOne`, with `User` as the owning side through `address_id`.
+- `Address` deliberately stays `OneToOne` for this project stage. A larger marketplace could need a multi-address book, but the candle-shop scope keeps one address per account/checkout identity to avoid extra address-management complexity.
 - `User` to `Authority` is `OneToOne`, with `User` as the owning side through `authority_id`.
-- `Authority` is the inverse side of the user-authority relationship through `mappedBy = "authority"`.
+- `GuestUser` to `Authority` is `OneToOne`, with `GuestUser` as the owning side through `authority_id`.
+- `Authority` is the inverse side of both registered-user and guest-user authority relationships through `mappedBy = "authority"`.
 - `User` to `RefreshToken` is `OneToMany` / `ManyToOne`, with `RefreshToken` as the owning side through `user_id`.
+- `Profile` remains a separate registered-user profile concept instead of moving first name and last name into `User` or `Address`. This keeps the account table smaller and preserves a clean place for profile fields while guest checkout can still collect checkout identity fields separately.
 
 #### Orders, Cart, And Payment
 
 - `User` to `Order` is `OneToMany` / `ManyToOne`, with `Order` as the owning side through `user_id`.
 - `GuestUser` to `Order` is `OneToMany` / `ManyToOne`, with `Order` as the owning side through `guest_user_id`.
+- `GuestUser` keeps a one-to-many order relationship so later business logic can fetch more than one order for the same guest identity instead of forcing a new guest row for every checkout.
 - `Order` to `OrderItem` is `OneToMany` / `ManyToOne`, with `OrderItem` as the owning side through `order_id`.
 - `Order` to `Payment` is `OneToOne`, with `Order` as the owning side through `payment_id`.
 - `Cart` to `CartItem` is `OneToMany` / `ManyToOne`, with `CartItem` as the owning side through `cart_id`.
@@ -42,7 +46,7 @@ This workstream covers the core backend data model for the e-commerce platform. 
 - `Product` to `Review` is `OneToMany` / `ManyToOne`, with `Review` as the owning side through `product_id`.
 - `Product` to `Category` is modeled from `Category` as `ManyToOne` through `product_id`.
 - `Product` embeds `Dimension`; `Dimension` is value data, not a separate entity relationship.
-- `Review` can belong to either a registered `User` through `user_id` or a `GuestUser` through `guest_user_id`.
+- Guest checkout is not allowed to submit product reviews. This keeps review legitimacy higher, reduces bot/random-review risk, and avoids mixing guest checkout flow with protected review routes. Review creation should be treated as registered-user behavior.
 
 #### Cleanup Decisions
 
@@ -194,10 +198,14 @@ This workstream is currently building the authority and role foundation that Goo
 - Registration creates an `Authority` row with `Role.USER`.
 - `User` owns the `Authority` relationship through `app_user.authority_id`.
 - Flyway migration adds `app_user.authority_id`, the foreign key to `authority.id`, and a uniqueness constraint.
+- Flyway migration adds `guest_user.authority_id`, the foreign key to `authority.id`, and a uniqueness constraint.
+- Flyway migration adds `address.phone_number` and removes the obsolete `authority.user_id` column from the older inverse authority mapping.
 - Login authenticates through `AuthenticationManager` and reads the authenticated `SecurityUser` principal.
 - Login response includes an `authority` string from the authenticated user's role.
 - Frontend registration response type includes `authority`.
-- Spring Security currently permits login, register, and refresh routes; all other routes require authentication.
+- `SecurityUser.getAuthorities()` emits exactly one enum-name authority, for example `ADMIN` or `USER`, using `SimpleGrantedAuthority`.
+- `SecurityConfig` uses `hasAuthority(...)`, so route checks compare exact enum-name authority strings instead of the `ROLE_` prefix convention.
+- Spring Security permits auth entry points and public shop/checkout route groups, reserves admin route groups for `ADMIN`, reserves profile/order/payment/address route groups for `USER`, and requires authentication for anything not matched earlier.
 - Refresh token rotation exists on the backend and still needs frontend/dashboard verification.
 
 #### Immediate Formatting / Alignment Decisions
@@ -206,9 +214,13 @@ This workstream is currently building the authority and role foundation that Goo
 - [x] Create `Role.USER` authority during registration.
 - [x] Return role/authority information in backend login DTO for frontend UX.
 - [x] Add frontend authority type for registration response.
+- [x] Replace the comma-separated `getAuthorities()` value with one role-derived Spring authority.
+- [x] Use `hasAuthority(...)` with enum-name strings for the current route enforcement model.
+- [x] Keep `Address` as a one-to-one relationship for small-shop scope.
+- [x] Keep guest checkout orders as one-to-many from `GuestUser`.
+- [x] Keep guest review submission out of the business flow.
+- [x] Add `GuestUser -> Authority` as a one-to-one owned relationship.
 - [ ] Add `authority` to the frontend login response type so it matches the backend response.
-- [ ] Replace the current comma-separated `getAuthorities()` value with one role-derived Spring authority.
-- [ ] Decide whether `SecurityConfig` should enforce role-specific routes now or only require authentication until admin/user screens exist.
 - [ ] Decide whether JWT `sub` should stay as username/email or move to immutable user id.
 - [ ] Add coarse role claim to JWT only after the stale-role tradeoff is accepted.
 - [ ] Decide the exact frontend guest-user model before treating unauthenticated visitors as `GUEST_USER`.
@@ -245,8 +257,8 @@ Backend and persistence state:
 - `Inventory` exists but has no repository behavior or stock-change service boundary yet.
 - Product DTO files exist but are empty.
 - No product controller or product service exists yet.
-- `SecurityConfig` currently permits auth routes and protects every other route, so public product reads must be deliberately opened when product read endpoints are added.
-- `SecurityUser.getAuthorities()` currently returns one comma-separated authority string, so admin route enforcement must wait until roles are emitted as real Spring authorities.
+- `SecurityConfig` now has initial public, admin, and registered-user route groups. Product read endpoints should stay public when they are implemented.
+- `SecurityUser.getAuthorities()` now emits one enum-name authority, and admin route enforcement uses `hasAuthority("ADMIN")`.
 
 Frontend state:
 

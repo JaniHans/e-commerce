@@ -110,22 +110,22 @@ public class AuthController {
      * @param request
      * @return
      */
-    @PutMapping("/auth/logout")
+    @PostMapping("/auth/logout")
     public ResponseEntity<?> logout(HttpServletRequest request) {
 
 
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
+            return new ResponseEntity<>(HttpStatus.BAD_REQUEST); //TODO check if this is the correct http response on failure
         }
         Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
         if (optionalCookie.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
+            return new ResponseEntity<>(HttpStatus.BAD_REQUEST); //TODO check if this is the correct http response on failure
         }
         Cookie cookie = optionalCookie.get();
         //TODO 1. kui refresh token on leitud andmebaasist ja on muudetud kehtetuks
         //TODO 2. siis tühjendame cookied
-        String response = refreshTokenService.logut(cookie.getValue()); //
+        String response = refreshTokenService.logout(cookie.getValue()); //
 
         return ResponseEntity.ok(response);
     }

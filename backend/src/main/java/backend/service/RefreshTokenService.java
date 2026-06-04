@@ -103,7 +103,7 @@ public class RefreshTokenService {
      * revoces the cookies
      * @return - success and when
      */
-    public String logut(String rawRefreshToken) {
+    public String logout(String rawRefreshToken) {
         RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawRefreshToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
         refreshToken.setRevoked(true);
         refreshToken.setRevokedAt(Instant.now());

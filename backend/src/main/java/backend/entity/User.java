@@ -32,9 +32,6 @@ public class User {
     @Size(min = 3, max = 20, message = "Username must be between 3 and 20 characters")
     private String username;
 
-    @NotEmpty
-    private String hashedPassword;
-
     @Email
     private String email;
 

@@ -6,10 +6,12 @@ import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.entity.Authority;
+import backend.entity.PasswordCredential;
 import backend.entity.User;
 import backend.enums.Role;
 import backend.exception.DuplicateException;
 import backend.repository.AuthorityRepository;
+import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -28,14 +30,16 @@ public class AuthService {
 
 
     private final AuthenticationManager authenticationManager;
+    private final PasswordCredentialRepository passwordCredentialRepository;
     private final UserRepository userRepository;
     private final AuthorityRepository authorityRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties) {
+    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.authorityRepository = authorityRepository;
+        this.passwordCredentialRepository = passwordCredentialRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.jwtProperties = jwtProperties;
@@ -77,10 +81,17 @@ public class AuthService {
         //User
         User user = new User();
         user.setEmail(signUpRequest.getEmail());
-        user.setHashedPassword(passwordEncoder.encode(signUpRequest.getPassword()));
         user.setCreatedAt(Instant.now());
         user.setAuthority(authority);
         userRepository.save(user);
+
+        //Password Credential
+        PasswordCredential credential = new PasswordCredential();
+        credential.setHashedPassword(passwordEncoder.encode(signUpRequest.getPassword()));
+        credential.setUser(user);
+        credential.setCreatedAt(Instant.now());
+        passwordCredentialRepository.save(credential);
+
 
         return new SignUpResponse(user.getId().toString(), signUpRequest.getEmail(),user.getCreatedAt(),true, "Account registered", "guest");
     }

@@ -26,14 +26,11 @@ public class SecurityUser implements UserDetails {
 
     @Override
     public @Nullable String getPassword() {
-        return user.getHashedPassword();
+        return this.passwordHash;
     }
 
     public UUID getId() {
         return user.getId();
-    }
-    public String getPasswordHash() {
-        return passwordHash;
     }
     public Role getRole() {
         return user.getAuthority().getRole();

@@ -2,6 +2,7 @@ package backend.controller;
 
 import backend.config.JwtProperties;
 import backend.dto.login.user.AuthResponse;
+import backend.dto.login.user.LogOutResponse;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
@@ -68,6 +69,7 @@ public class AuthController {
         cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
         cookie.setHttpOnly(true);
         cookie.setSecure(false);
+        cookie.setPath("/");
         httpResponse.addCookie(cookie);
 
         return ResponseEntity.ok(response);
@@ -98,6 +100,7 @@ public class AuthController {
         newCookie.setMaxAge((int) refreshTokenRotationDto.getExp().toSeconds());
         newCookie.setHttpOnly(true);
         newCookie.setSecure(false);
+        newCookie.setPath("/");
 
         httpResponse.addCookie(newCookie);
 
@@ -111,7 +114,7 @@ public class AuthController {
      * @return
      */
     @PostMapping("/auth/logout")
-    public ResponseEntity<?> logout(HttpServletRequest request) {
+    public ResponseEntity logout(HttpServletRequest request, HttpServletResponse httpResponse) {
 
 
         Cookie[] cookies = request.getCookies();
@@ -123,11 +126,17 @@ public class AuthController {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST); //TODO check if this is the correct http response on failure
         }
         Cookie cookie = optionalCookie.get();
-        //TODO 1. kui refresh token on leitud andmebaasist ja on muudetud kehtetuks
-        //TODO 2. siis tühjendame cookied
-        String response = refreshTokenService.logout(cookie.getValue()); //
+        refreshTokenService.logout(cookie.getValue()); //
 
-        return ResponseEntity.ok(response);
+        Cookie newCookie = new Cookie("refresh", "");
+        newCookie.setHttpOnly(true);
+        newCookie.setSecure(false);
+        newCookie.setPath("/");
+        newCookie.setMaxAge(0);
+        httpResponse.addCookie(newCookie);
+
+
+        return ResponseEntity.noContent().build();
     }
 }
 

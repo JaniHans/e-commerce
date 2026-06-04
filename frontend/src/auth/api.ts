@@ -69,6 +69,28 @@ export async function refresh() : Promise<AuthResponse> {
     }
 }
 
+export async function logout() : Promise<any>  {
+
+    try {
+        const response = await fetch(`${baseUrl}/auth/logout`, {
+            method : "POST",
+            headers : {
+                "Content-Type" : "application/json",
+            },
+            credentials : "include",
+        })
+        console.log(response)
+        let data = await response.json();
+        console.log(data)
+        if (!response.ok) {
+            return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
+        }
+
+    } catch (e) {
+        throw new Error("Invalid response");
+    }
+}
+
 export async function getUserData(authenticatedSession : LoginResponse) : Promise<any> {
     try {
         const response: Response = await fetch(`${baseUrl}/user/${authenticatedSession.id}`, {

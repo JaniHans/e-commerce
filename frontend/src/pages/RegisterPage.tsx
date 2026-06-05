@@ -226,7 +226,7 @@ function RegisterPage() {
                 <p className="mt-6 text-center text-sm text-stone-600">
                     Have an account?{' '}
                     <a href="/login" className="font-semibold text-amber-700 hover:text-amber-800">
-                        Sign up
+                        Log in
                     </a>
                 </p>
 

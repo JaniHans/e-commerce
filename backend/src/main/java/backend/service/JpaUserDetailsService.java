@@ -7,6 +7,7 @@ import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class JpaUserDetailsService implements UserDetailsService {
@@ -26,6 +28,7 @@ public class JpaUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String identifier)  {
 
+        log.info("Checking the actual identifier coming through the adapter {}", identifier);
         Optional<User> optionalUser;
 
         if (isEmail(identifier)) {

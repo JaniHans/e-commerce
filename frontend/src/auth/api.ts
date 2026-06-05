@@ -13,39 +13,66 @@ export async function login(request : LoginRequest) : Promise<AuthResult>  {
             body: JSON.stringify(request),
             credentials : "include",
         })
-        let data = await response.json();
-        console.log(data)
-         if (!response.ok) {
-             return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
-         }
-        data["kind"] = "login";
-        data["message"] = "logging in..."
-        return data;
+        const body = await response.json();
+        if (!response.ok) {
+                return {
+                    success : false,
+                    code : response.status,
+                    title : body?.title ?? "Login failed",
+                    message : body?.detail?? "The server could not process the request",
+                    kind : "error"
+                }
+
+        }
+        console.log(body)
+        body["kind"] = "login";
+        body["message"] = "logging in..."
+        return body;
     } catch (e) {
-        throw new Error("Invalid response");
+        return {
+            success : false,
+            title : "Bad Gateway",
+            code : 502,
+            message: "The server returned an incomplete request",
+            kind : "error"
+        }
     }
 }
 
 export async function register(request : RegisterRequest) : Promise<AuthResult> {
     try {
         const response: Response = await fetch(`${baseUrl}/auth/register`, {
-            method : "POST",
-            headers : {
-                "Content-Type" : "application/json",
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
             },
             body: JSON.stringify(request),
+
         })
-        let data = await response.json();
+        const data = await response.json();
 
         if (!response.ok) {
             console.log(data)
-                return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
+            return {
+                success: false,
+                code: response.status,
+                title: data.title,
+                message: data.detail,
+                kind: "error"
+            }
         }
         data["kind"] = "register";
         data["message"] = "account created, redirecting..."
         return data;
+
     } catch (e) {
-        throw new Error("Invalid response");
+        return {
+            success: false,
+            title: "Bad Gateway",
+            code: 502,
+            message: "The server returned an incomplete request",
+            kind: "error"
+        };
     }
 }
 

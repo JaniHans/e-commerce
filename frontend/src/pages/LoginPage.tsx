@@ -77,27 +77,25 @@ function LoginPage() {
             userNameOrEmail : username,
             password : password,
         };
+
         const data : AuthResult  = await login(requestObject)
 
-        console.log(data)
-
-        if (data.kind === "error") {
-            setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
-            setIsLoading(false);
-            setTimeout(() => {
-                setErrorMessage("");
-            }, 4000)
-            return;
-        }
-        if (data.kind === "login") {
-            context?.login(data);
-            setIsLoading(false);
-            setMessage(data.message);
-            setTimeout(() => {
-                navigate("/dashboard")
-            }, 2000)
-        }
-
+            if (data.kind === "error") {
+                setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
+                setIsLoading(false);
+                setTimeout(() => {
+                    setErrorMessage("");
+                }, 4000)
+                return;
+            }
+            if (data.kind === "login") {
+                context?.login(data);
+                setIsLoading(false);
+                setMessage(data.message);
+                setTimeout(() => {
+                    navigate("/dashboard")
+                }, 2000)
+            }
     }
 
     return (

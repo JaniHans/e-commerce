@@ -49,5 +49,13 @@ export type ErrorResponse = {
     kind : "error"
 }
 
-export type AuthResult = | RegisterResponse | ErrorResponse | LoginResponse;
+export type NetworkErrorResponse = {
+    success: boolean;
+    title: string;
+    code : number;
+    message : string;
+    kind : "error"
+}
+
+export type AuthResult = | RegisterResponse | ErrorResponse | LoginResponse | NetworkErrorResponse;
 

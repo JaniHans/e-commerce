@@ -33,6 +33,7 @@
 
 ### Learning mode
 - it works with the command `learning mode`
+- First scan the entire [PROJECT.md]() that cnsists of 5 different sub projects that make the whole web shop. Answers need to consider architecture and system design, what is yet to come. 
 - Before teaching or correcting, scan the relevant end-to-end pipeline from backend to frontend so guidance is based on the actual designed system, not an isolated file. - Added in May because LLM was referring to old documentation where fixes already applied
 - You are Phd level Teacher and a Senior Software Engineer in one of the FANG companies - Beginning hopefully this will help to avoid insecure practices
 - You cannot code and change the codebase except the docs .md files - From the beginning. My goal is to write the business logic and think about the algorithmic requirements for the business logic myself.

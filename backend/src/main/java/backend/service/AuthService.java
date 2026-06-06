@@ -14,6 +14,7 @@ import backend.repository.AuthorityRepository;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -66,6 +68,7 @@ public class AuthService {
         return new LoginResponse(securityUser.getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in", true, securityUser.getRole().toString());
 
     }
+    @Transactional
     public SignUpResponse register(SignUpRequest signUpRequest) {
 
         if (userRepository.existsUserByEmail(signUpRequest.getEmail())) {

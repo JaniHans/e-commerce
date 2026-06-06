@@ -10,9 +10,12 @@ import backend.exception.RefreshTokenExpiredException;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -33,6 +36,7 @@ public class RefreshTokenService {
     private final JwtProperties jwtProperties;
     private final JwtTokenService jwtTokenService;
 
+    @Transactional
     public RefreshTokenDto issueInitialRefreshToken(UUID userId) {
 
         User user = userRepository.findById(userId).orElseThrow(() ->  new RuntimeException("User with this " + userId + " not found"));
@@ -57,6 +61,7 @@ public class RefreshTokenService {
         return new RefreshTokenDto(token, jwtProperties.getRefreshExpiry());
     }
 
+    @Transactional
     public RefreshTokenRotationDto rotateRefreshToken(String rawToken) {
 
         RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));

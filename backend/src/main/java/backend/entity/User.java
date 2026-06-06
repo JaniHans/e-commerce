@@ -41,6 +41,9 @@ public class User {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user")
+    private List<OAuthIdentity> identities = new ArrayList<>();
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Review class User object
     private List<Review> reviews = new ArrayList<>();
 

@@ -4,7 +4,7 @@ import {useState} from "react";
 import * as React from "react";
 import {useAuth} from "../context/AuthProvider.tsx";
 import {useNavigate} from "react-router";
-
+import { googleRedirect } from "../auth/oAuth.ts";
 
 function LoginPage() {
 
@@ -98,6 +98,8 @@ function LoginPage() {
             }
     }
 
+    const redirect = googleRedirect;
+
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
             <div className="mb-8 text-center">
@@ -142,7 +144,9 @@ function LoginPage() {
                             <input
                                 id="email"
                                 value={username}
-                                onChange={(e) => { setUserName(e.target.value)}}
+                                onChange={(e) => {
+                                    setUserName(e.target.value)
+                                }}
                                 name="email"
                                 type="email"
                                 required
@@ -166,7 +170,9 @@ function LoginPage() {
                             <input
                                 id="password"
                                 value={password}
-                                onChange={(e) => { setPassword(e.target.value)}}
+                                onChange={(e) => {
+                                    setPassword(e.target.value)
+                                }}
                                 name="password"
                                 type="password"
                                 required
@@ -175,8 +181,8 @@ function LoginPage() {
                             />
                         </div>
                     </div>
-                        {isLoading ?
-                                <div role="status" className="flex w-full justify-center">
+                    {isLoading ?
+                        <div role="status" className="flex w-full justify-center">
                             <svg aria-hidden="true" className="h-12 w-12 animate-spin fill-red-600 text-red-200"
                                  viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path
@@ -188,20 +194,36 @@ function LoginPage() {
                                     fill="currentFill"/>
                             </svg>
                             <span className="sr-only">Loading...</span>
-                                </div>
+                        </div>
 
-                            : <button
+                        : <button
                             id="login"
                             type="submit"
                             className="flex w-full justify-center rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-white"
                         >
                             Log in
-                        </button>}
+                        </button>
+
+                    }
 
                     <div className="mt-4 text-center text-sm font-medium text-green-500">{message}</div>
                     <div className="mt-4 text-center text-sm font-medium text-red-500">{errorMessage}</div>
                 </form>
-
+                <div className="px-6 sm:px-0 max-w-sm">
+                    <div className="px-6 sm:px-0 max-w-sm">
+                        <button
+                            onClick={redirect}
+                            type="button"
+                                className="py-2 px-4 max-w-md flex justify-center items-center bg-gray-600 hover:bg-gray-700 focus:ring-gray-500 focus:ring-offset-gray-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg">
+                            <svg className="mr-2 -ml-1 w-4 h-4" aria-hidden="true" focusable="false" data-prefix="fab"
+                                 data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512">
+                                <path fill="currentColor"
+                                      d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"></path>
+                            </svg>
+                            Log in with Google
+                        </button>
+                    </div>
+                </div>
                 <p className="mt-6 text-center text-sm text-stone-600">
                     Not a member?{' '}
                     <a href="/register" className="font-semibold text-amber-700 hover:text-amber-800">

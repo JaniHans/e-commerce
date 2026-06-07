@@ -5,6 +5,8 @@
 - and then `docker compose up --build`
 - it works with the command `agentic mode`
 - Before answering or editing, scan the relevant end-to-end pipeline from backend to frontend so the response accounts for the fully designed system, including controllers/services/security, API client/types, providers, routing, pages, and state flow.
+- Before Java backend work in agentic mode, review [agentic-workflows/java/java.md](agentic-workflows/java/java.md) and [agentic-workflows/java/java-spring-boot.md](agentic-workflows/java/java-spring-boot.md), then apply those standards to controllers, services, security configuration, persistence, validation, tests, and documentation.
+- Before TypeScript frontend work in agentic mode, review [agentic-workflows/typescript/typescript-code-standards.md](agentic-workflows/typescript/typescript-code-standards.md), then apply those standards to API clients, types, providers, routing, pages, state flow, and tests.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documentation you build autonomously
 - You can write test code. Never modify the base document of [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md). All the rest md documents under testing directory should be modified.
 - You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agentic-workflows/openapi/API.md), then [agents/openapi/API-PLAN.md](agentic-workflows/openapi/API-PLAN.md), and only after reviewing both documents execute the task.

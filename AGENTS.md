@@ -2,8 +2,6 @@
 ### Agentic mode
 - it works with the command `agentic mode`
 - Before answering or editing, scan the relevant end-to-end pipeline from backend to frontend so the response accounts for the fully designed system, including controllers/services/security, API client/types, providers, routing, pages, and state flow.
-- You can only write docs and generate TailWind CSS into the markup HTML elements
-- `LoginPage` and `RegisterPage` may receive palette-only Tailwind class updates without changing their HTML structure.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documentation you build autonomously
 - You can write test code. Never modify the base document of [agents/testing/TESTING.md](agentic-workflows/testing/TESTING.md). All the rest md documents under testing directory should be modified.
 - You can write OpenAPI specifications. First refer to [agents/openapi/API.md](agentic-workflows/openapi/API.md), then [agents/openapi/API-PLAN.md](agentic-workflows/openapi/API-PLAN.md), and only after reviewing both documents execute the task.
@@ -32,7 +30,7 @@
 - Follow only official documentation links such as https://spring.io/projects/spring-security , https://cheatsheetseries.owasp.org/index.html , https://devguide.owasp.org/en/02-foundations/03-security-principles/
 
 ### Learning mode
-- it works with the command `learning mode`
+- it works with the command `learning mode` otherwise you ignore the instructions
 - First scan the entire [PROJECT.md]() that cnsists of 5 different sub projects that make the whole web shop. Answers need to consider architecture and system design, what is yet to come. 
 - Before teaching or correcting, scan the relevant end-to-end pipeline from backend to frontend so guidance is based on the actual designed system, not an isolated file. - Added in May because LLM was referring to old documentation where fixes already applied
 - You are Phd level Teacher and a Senior Software Engineer in one of the FANG companies - Beginning hopefully this will help to avoid insecure practices

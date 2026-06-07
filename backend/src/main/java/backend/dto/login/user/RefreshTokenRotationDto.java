@@ -1,5 +1,6 @@
 package backend.dto.login.user;
 
+import backend.interfaces.RefreshCookieToken;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,7 +13,7 @@ import java.time.Duration;
 @AllArgsConstructor
 @Getter
 @Setter
-public class RefreshTokenRotationDto {
+public class RefreshTokenRotationDto implements RefreshCookieToken {
 
     private String refreshToken;
     private Duration exp;

@@ -2,13 +2,13 @@ package backend.controller;
 
 import backend.config.JwtProperties;
 import backend.dto.login.user.AuthResponse;
-import backend.dto.login.user.LogOutResponse;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
+import backend.interfaces.RefreshCookieToken;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
@@ -23,7 +23,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,7 +47,6 @@ public class AuthController {
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
     }
-
     @GetMapping("/demo")
     public String demo() {
 
@@ -57,21 +55,15 @@ public class AuthController {
 
         return "You are authenticated";
     }
-
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest, HttpServletResponse httpResponse) {
 
         LoginResponse response = authService.login(loginRequest);
-
         // call refreshTokenService
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
-        Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
-        cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(false);
-        cookie.setPath("/");
-        httpResponse.addCookie(cookie);
-
+        //add new cookie
+        addCookieForTheBrowser(tokenDto, httpResponse);
+        //add new cookie
         return ResponseEntity.ok(response);
     }
 
@@ -85,25 +77,12 @@ public class AuthController {
     @PostMapping("/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
+        String cookie = getCookieValue(request);
+        if (cookie.isEmpty()) {
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
-        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
-        if (optionalCookie.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
-        Cookie cookie = optionalCookie.get();
-
-        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie.getValue());
-        Cookie newCookie = new Cookie("refresh", refreshTokenRotationDto.getRefreshToken());
-        newCookie.setMaxAge((int) refreshTokenRotationDto.getExp().toSeconds());
-        newCookie.setHttpOnly(true);
-        newCookie.setSecure(false);
-        newCookie.setPath("/");
-
-        httpResponse.addCookie(newCookie);
-
+        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie);
+        addCookieForTheBrowser(refreshTokenRotationDto, httpResponse);
         return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
     }
 
@@ -115,28 +94,42 @@ public class AuthController {
      */
     @PostMapping("/auth/logout")
     public ResponseEntity logout(HttpServletRequest request, HttpServletResponse httpResponse) {
-
-
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST); //TODO check if this is the correct http response on failure
+        String cookie = getCookieValue(request);
+        if (cookie.isEmpty()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
-        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
-        if (optionalCookie.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST); //TODO check if this is the correct http response on failure
-        }
-        Cookie cookie = optionalCookie.get();
-        refreshTokenService.logout(cookie.getValue()); //
-
+        refreshTokenService.logout(cookie); //
+        //remove cookie
+        removeCookieForTheBrowser(httpResponse);
+        return ResponseEntity.noContent().build();
+    }
+    private void removeCookieForTheBrowser(HttpServletResponse httpResponse) {
         Cookie newCookie = new Cookie("refresh", "");
         newCookie.setHttpOnly(true);
         newCookie.setSecure(false);
         newCookie.setPath("/");
         newCookie.setMaxAge(0);
         httpResponse.addCookie(newCookie);
-
-
-        return ResponseEntity.noContent().build();
+    }
+    private void addCookieForTheBrowser(RefreshCookieToken tokenDto, HttpServletResponse httpResponse) {
+        Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
+        cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
+        cookie.setHttpOnly(true);
+        cookie.setSecure(false);
+        cookie.setPath("/");
+        httpResponse.addCookie(cookie);
+    }
+    private String getCookieValue(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return "";
+        }
+        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
+        if (optionalCookie.isEmpty()) {
+            return "";
+        }
+        Cookie cookie = optionalCookie.get();
+        return cookie.getValue();
     }
 }
 

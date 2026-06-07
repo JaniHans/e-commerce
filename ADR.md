@@ -220,7 +220,7 @@ This workstream is currently building the authority and role foundation that Goo
 - [x] Keep guest checkout orders as one-to-many from `GuestUser`.
 - [x] Keep guest review submission out of the business flow.
 - [x] Add `GuestUser -> Authority` as a one-to-one owned relationship.
-- [ ] Add `authority` to the frontend login response type so it matches the backend response.
+- [x] Add `authority` to the frontend login response type so it matches the backend response.
 - [x] Decide whether JWT `sub` should stay as username/email or move to immutable user id.
 - [x] Add coarse role claim to JWT only after the stale-role tradeoff is accepted.
 - [x] Decide the exact frontend guest-user model before treating unauthenticated visitors as `GUEST_USER`.

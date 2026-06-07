@@ -190,7 +190,7 @@ This workstream built the first complete email/password authentication path acro
 - Last updated: 2026-06-07
 - Why this is next: Google OAuth, JWT role claims, refresh token behavior, password reset, CAPTCHA, and optional 2FA all depend on a stable account identity and authorization model.
 
-### SC-3.1 Google OAuth, Roles, And Authority
+### SC-3 Google OAuth, Roles, And Authority
 
 This workstream is currently building the authority and role foundation that Google OAuth will depend on. The branch is not a finished Google OAuth implementation yet.
 
@@ -283,12 +283,11 @@ Next steps:
 
 #### Suggested Build Order
 
-1. `SC-3.1` Google OAuth, roles, and authority hardening - ongoing
-2. `SC-3.2` token revocation dashboard verification - not started
-3. `SC-3.3` password recovery and reset via email - not started
-4. `SC-3.4` CAPTCHA - not started
-5. `SC-3.5` optional user-enabled 2FA - not started
-
+1. `SC-3.1` Google OAuth, roles, and authority hardening - DONE
+2. `SC-3.2` password recovery and reset via email - not started. Reference [PASSWORD_RECOVERY.md()]
+3. `SC-3.3` CAPTCHA - Reference [CAPTCHA.md()]
+4. `SC-3.4` optional user-enabled 2FA - [2FA.md()]
+5. `SC-3.5` serve frontend interfaces for all the above - reference [typescript-code-standards.md()] - [PASSWORD_RECOVERY.md()]
 ### Branch Naming For Security Work
 
 ## [SC-4] Product

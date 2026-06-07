@@ -284,10 +284,10 @@ Next steps:
 #### Suggested Build Order
 
 1. `SC-3.1` Google OAuth, roles, and authority hardening - DONE
-2. `SC-3.2` password recovery and reset via email - not started. Reference [PASSWORD_RECOVERY.md()]
-3. `SC-3.3` CAPTCHA - Reference [CAPTCHA.md()]
-4. `SC-3.4` optional user-enabled 2FA - [2FA.md()]
-5. `SC-3.5` serve frontend interfaces for all the above - reference [typescript-code-standards.md()] - [PASSWORD_RECOVERY.md()]
+2. `SC-3.2` password recovery and reset via email - not started. Reference [PASSWORD_RECOVERY.md](PASSWORD_RECOVERY.md)
+3. `SC-3.3` CAPTCHA - Reference [CAPTCHA.md](CAPTCHA.md)
+4. `SC-3.4` optional user-enabled 2FA - Reference [2FA.md](2FA.md)
+5. `SC-3.5` serve frontend interfaces for all the above - reference [SECURITY_FRONTEND_INTERFACES.md](SECURITY_FRONTEND_INTERFACES.md) and [typescript-code-standards.md](agentic-workflows/typescript/typescript-code-standards.md)
 ### Branch Naming For Security Work
 
 ## [SC-4] Product

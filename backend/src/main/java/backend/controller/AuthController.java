@@ -9,6 +9,7 @@ import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.interfaces.RefreshCookieToken;
+import backend.service.AuthCookieService;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
@@ -41,11 +42,13 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
     private final JwtProperties jwtProperties;
+    private final AuthCookieService authCookieService;
 
-    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties) {
+    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties, AuthCookieService authCookieService) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
+        this.authCookieService = authCookieService;
     }
     @GetMapping("/demo")
     public String demo() {
@@ -62,7 +65,7 @@ public class AuthController {
         // call refreshTokenService
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
         //add new cookie
-        addCookieForTheBrowser(tokenDto, httpResponse);
+        authCookieService.addCookieForTheBrowser(tokenDto, httpResponse);
         //add new cookie
         return ResponseEntity.ok(response);
     }
@@ -77,12 +80,12 @@ public class AuthController {
     @PostMapping("/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 
-        String cookie = getCookieValue(request);
+        String cookie = authCookieService.getCookieValue(request);
         if (cookie.isEmpty()) {
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
         RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie);
-        addCookieForTheBrowser(refreshTokenRotationDto, httpResponse);
+        authCookieService.addCookieForTheBrowser(refreshTokenRotationDto, httpResponse);
         return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
     }
 
@@ -94,42 +97,15 @@ public class AuthController {
      */
     @PostMapping("/auth/logout")
     public ResponseEntity logout(HttpServletRequest request, HttpServletResponse httpResponse) {
-        String cookie = getCookieValue(request);
+        String cookie = authCookieService.getCookieValue(request);
         if (cookie.isEmpty()) {
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
         refreshTokenService.logout(cookie); //
         //remove cookie
-        removeCookieForTheBrowser(httpResponse);
+        authCookieService.removeCookieForTheBrowser(httpResponse);
         return ResponseEntity.noContent().build();
     }
-    private void removeCookieForTheBrowser(HttpServletResponse httpResponse) {
-        Cookie newCookie = new Cookie("refresh", "");
-        newCookie.setHttpOnly(true);
-        newCookie.setSecure(false);
-        newCookie.setPath("/");
-        newCookie.setMaxAge(0);
-        httpResponse.addCookie(newCookie);
-    }
-    private void addCookieForTheBrowser(RefreshCookieToken tokenDto, HttpServletResponse httpResponse) {
-        Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
-        cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(false);
-        cookie.setPath("/");
-        httpResponse.addCookie(cookie);
-    }
-    private String getCookieValue(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return "";
-        }
-        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
-        if (optionalCookie.isEmpty()) {
-            return "";
-        }
-        Cookie cookie = optionalCookie.get();
-        return cookie.getValue();
-    }
+
 }
 

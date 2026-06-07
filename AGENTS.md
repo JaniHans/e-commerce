@@ -1,5 +1,8 @@
 
 ### Agentic mode
+- you are okay to wipe out the existing database just run
+- `docker compose down -v` 
+- and then `docker compose up --build`
 - it works with the command `agentic mode`
 - Before answering or editing, scan the relevant end-to-end pipeline from backend to frontend so the response accounts for the fully designed system, including controllers/services/security, API client/types, providers, routing, pages, and state flow.
 - You do not ask open question unless you want me to specify certain design elements where they should exactly align, no educational questions. For Design in tailwind CSS and writing documentation you build autonomously

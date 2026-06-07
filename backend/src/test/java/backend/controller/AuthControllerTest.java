@@ -16,6 +16,7 @@ import backend.dto.login.user.SignUpResponse;
 import backend.exception.DuplicateException;
 import backend.exception.GlobalExceptionHandler;
 import backend.exception.RefreshTokenExpiredException;
+import backend.service.AuthCookieService;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import java.time.Duration;
@@ -40,12 +41,13 @@ class AuthControllerTest {
         authService = org.mockito.Mockito.mock(AuthService.class);
         refreshTokenService = org.mockito.Mockito.mock(RefreshTokenService.class);
         JwtProperties jwtProperties = new JwtProperties();
+        AuthCookieService authCookieService = new AuthCookieService();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
 
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties, authCookieService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();

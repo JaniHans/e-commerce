@@ -1,0 +1,61 @@
+import {useEffect, useRef, useState} from "react";
+import {useNavigate} from "react-router";
+import {refresh} from "../auth/api.ts";
+import type {LoginResponse} from "../auth/types.ts";
+import {useAuth} from "../context/AuthProvider.tsx";
+
+function OAuthCallbackPage() {
+    const [message, setMessage] = useState("Completing Google sign-in...");
+    const started = useRef(false);
+    const auth = useAuth();
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        async function completeOAuthLogin() {
+            // React development rendering can re-run effects; refresh-token rotation must happen only once.
+            if (started.current) {
+                return;
+            }
+            started.current = true;
+
+            try {
+                // Backend OAuth success already set the HttpOnly refresh cookie, so refresh restores app session.
+                const response = await refresh();
+
+                if (!response.accessToken) {
+                    throw new Error("Refresh response did not include an access token");
+                }
+
+                // Keep the same in-memory session shape PrivateRoute expects after password login.
+                const session: LoginResponse = {
+                    id: "oauth",
+                    accessToken: response.accessToken,
+                    tokenType: response.tokenType,
+                    expiresIn: response.expiresIn,
+                    success: true,
+                    message: response.message,
+                    kind: "login",
+                };
+
+                auth.login(session);
+                navigate("/dashboard");
+            } catch {
+                setMessage("Google sign-in failed. Redirecting to login...");
+                setTimeout(() => navigate("/login?oauth=failed"), 1200);
+            }
+        }
+
+        completeOAuthLogin()
+    }, [auth, navigate]);
+
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-6 text-stone-900">
+            <div className="rounded-md border border-amber-100 bg-white px-8 py-6 text-center shadow-sm">
+                <p className="text-sm font-semibold tracking-[0.18em] text-amber-700">GOOGLE LOGIN</p>
+                <h1 className="mt-3 text-2xl font-semibold">{message}</h1>
+            </div>
+        </div>
+    );
+}
+
+export default OAuthCallbackPage;

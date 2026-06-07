@@ -187,6 +187,7 @@ This workstream built the first complete email/password authentication path acro
 - Status: In progress
 - Current branch: `feature/security-oauth-roles/SC-3`
 - Current module task: `SC-3.1` Google OAuth, roles, and authority hardening
+- Last updated: 2026-06-07
 - Why this is next: Google OAuth, JWT role claims, refresh token behavior, password reset, CAPTCHA, and optional 2FA all depend on a stable account identity and authorization model.
 
 ### SC-3.1 Google OAuth, Roles, And Authority
@@ -207,6 +208,12 @@ This workstream is currently building the authority and role foundation that Goo
 - `SecurityConfig` uses `hasAuthority(...)`, so route checks compare exact enum-name authority strings instead of the `ROLE_` prefix convention.
 - Spring Security permits auth entry points and public shop/checkout route groups, reserves admin route groups for `ADMIN`, reserves profile/order/payment/address route groups for `USER`, and requires authentication for anything not matched earlier.
 - Refresh token rotation exists on the backend and still needs frontend/dashboard verification.
+- Google OAuth backend wiring was added for the Spring Security OAuth2 login flow: OAuth properties, OAuth identity repository, account-resolution service, success handler, failure handler, and security filter-chain OAuth handler registration.
+- Google OAuth frontend handoff was added through an `/oauth/callback` route that calls the existing refresh endpoint with credentials included and then stores the normal app session shape.
+- Refresh cookie creation/clearing was centralized into `AuthCookieService` so password login, refresh, logout, and OAuth success can share one cookie boundary.
+- `OAuthAccountService` uses `provider + subject` as the external identity key, treats email as metadata, rejects unverified email, and rejects email-only auto-linking when a local account already exists.
+- A circular-reference report was added in `CIRCLAR-REFERENCE.md` after diagnosing the Spring bean cycle between `SecurityConfig`, OAuth success handling, refresh-token service, JWT token service, and JWT infrastructure beans.
+- The initial `JwtConfig` extraction was started to separate JWT infrastructure from web security configuration, but this must be completed before the backend compile/startup path is considered clean.
 
 #### Immediate Formatting / Alignment Decisions
 
@@ -224,7 +231,55 @@ This workstream is currently building the authority and role foundation that Goo
 - [x] Decide whether JWT `sub` should stay as username/email or move to immutable user id.
 - [x] Add coarse role claim to JWT only after the stale-role tradeoff is accepted.
 - [x] Decide the exact frontend guest-user model before treating unauthenticated visitors as `GUEST_USER`.
-- [ ] Add real Google OAuth entry points only after the local role model is consistent.
+- [x] Add real Google OAuth entry points after the local role model became consistent enough for SC-3 integration.
+- [x] Use the backend callback as the Google Cloud redirect URI: `http://localhost:8080/login/oauth2/code/google`.
+- [x] Keep the frontend callback as backend-to-React handoff only: `http://localhost:5173/oauth/callback`.
+- [ ] Finish moving `JwtEncoder` and `JwtDecoder` out of `SecurityConfig` into a real `JwtConfig` with the needed Spring configuration annotations.
+- [ ] Remove the duplicate JWT bean methods and unused JWT imports from `SecurityConfig`.
+- [ ] Re-run `./mvnw spring-boot:run` from `backend` after fixing local datasource environment precedence and the JWT configuration split.
+- [ ] Replace OAuth account-linking email checks that load a full `User` entity with existence-oriented repository queries.
+- [ ] Review bidirectional `@OneToOne` mappings around `User`, `Authority`, `Address`, `Profile`, `PasswordCredential`, and `GuestUser` before SC-3 is treated as production-ready.
+
+#### 2026-06-07 Work Log
+
+What was completed today:
+
+- Added the backend-owned Google OAuth flow shape: browser starts at `/oauth2/authorization/google`, Google returns to `/login/oauth2/code/google`, and Spring Security calls custom success/failure handlers.
+- Added OAuth account resolution through `OAuthAccountService`, with stable identity lookup by provider plus OIDC subject.
+- Added OAuth identity repository support for provider-subject lookup.
+- Added OAuth success handling that creates the app refresh token, sets the HttpOnly refresh cookie, and redirects the browser to the React callback page.
+- Added OAuth failure handling that clears partial security context and redirects to a generic frontend failure route.
+- Added frontend OAuth callback recovery so React calls `/api/auth/refresh` and converges on the same app session model as password login.
+- Documented the circular-reference failure and root cause in `CIRCLAR-REFERENCE.md`.
+- Confirmed that Google Cloud Console should use `http://localhost:8080/login/oauth2/code/google` as the redirect URI, not the frontend origin.
+- Identified that the massive Hibernate SQL during OAuth came from full `User` entity loading plus default-eager and bidirectional one-to-one mappings.
+- Captured the Authority/User relationship nuance: `app_user.authority_id` is not inherently wrong, but unnecessary reverse Java mappings and eager one-to-one loading are risky.
+
+Current technical blockers:
+
+- Backend startup from the local `backend` directory can be blocked first by datasource environment precedence when `SPRING_DATASOURCE_URL` points to Docker host `postgres`.
+- After bypassing the datasource/Flyway startup blocker for diagnostics, Spring exposes the circular bean dependency:
+
+```text
+securityConfig
+-> OAuth2LoginSuccessHandler
+-> refreshTokenService
+-> jwtTokenService
+-> securityConfig
+```
+
+- `JwtConfig` must be completed as a real Spring configuration class and the old JWT bean methods must be removed from `SecurityConfig`.
+- The OAuth account-linking check should avoid loading a full `User` graph when only an email-existence decision is needed.
+
+Next steps:
+
+1. Complete the `JwtConfig` split: annotate it as configuration, register `JwtProperties`, move `JwtEncoder`/`JwtDecoder` there, and remove those beans from `SecurityConfig`.
+2. Re-run backend compile and startup from `backend`; document whether the remaining blocker is only datasource configuration or an application-context issue.
+3. Change the OAuth email collision check to an existence query so Hibernate does not load the full account graph.
+4. Audit one-to-one mappings and remove reverse mappings that do not have a real service-layer navigation use case.
+5. Decide whether `Authority` should remain a separate one-to-one table for learning/extension or whether a simpler `app_user.role` model would be more appropriate later.
+6. Add focused tests for OAuth account resolution: existing identity, new verified Google account, unverified email rejection, missing subject rejection, and local-email linking-required rejection.
+7. Verify the full browser OAuth flow manually with the Google Cloud redirect URI set to the backend callback.
 
 #### Suggested Build Order
 

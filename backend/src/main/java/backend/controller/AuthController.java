@@ -8,6 +8,8 @@ import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
+import backend.interfaces.RefreshCookieToken;
+import backend.service.AuthCookieService;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
@@ -22,7 +24,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,13 +42,14 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
     private final JwtProperties jwtProperties;
+    private final AuthCookieService authCookieService;
 
-    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties) {
+    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties, AuthCookieService authCookieService) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
+        this.authCookieService = authCookieService;
     }
-
     @GetMapping("/demo")
     public String demo() {
 
@@ -56,20 +58,15 @@ public class AuthController {
 
         return "You are authenticated";
     }
-
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest, HttpServletResponse httpResponse) {
 
         LoginResponse response = authService.login(loginRequest);
-
         // call refreshTokenService
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
-        Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
-        cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(false);
-        httpResponse.addCookie(cookie);
-
+        //add new cookie
+        authCookieService.addCookieForTheBrowser(tokenDto, httpResponse);
+        //add new cookie
         return ResponseEntity.ok(response);
     }
 
@@ -83,24 +80,12 @@ public class AuthController {
     @PostMapping("/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
+        String cookie = authCookieService.getCookieValue(request);
+        if (cookie.isEmpty()) {
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
-        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
-        if (optionalCookie.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
-        Cookie cookie = optionalCookie.get();
-
-        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie.getValue());
-        Cookie newCookie = new Cookie("refresh", refreshTokenRotationDto.getRefreshToken());
-        newCookie.setMaxAge((int) refreshTokenRotationDto.getExp().toSeconds());
-        newCookie.setHttpOnly(true);
-        newCookie.setSecure(false);
-
-        httpResponse.addCookie(newCookie);
-
+        RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie);
+        authCookieService.addCookieForTheBrowser(refreshTokenRotationDto, httpResponse);
         return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
     }
 
@@ -110,24 +95,17 @@ public class AuthController {
      * @param request
      * @return
      */
-    @PutMapping("/auth/logout")
-    public ResponseEntity<?> logout(HttpServletRequest request) {
-
-
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
+    @PostMapping("/auth/logout")
+    public ResponseEntity logout(HttpServletRequest request, HttpServletResponse httpResponse) {
+        String cookie = authCookieService.getCookieValue(request);
+        if (cookie.isEmpty()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
-        Optional<Cookie> optionalCookie = Arrays.stream(cookies).filter(c -> c.getName().equals("refresh")).findFirst();
-        if (optionalCookie.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED); //TODO check if this is the correct http response on failure
-        }
-        Cookie cookie = optionalCookie.get();
-        //TODO 1. kui refresh token on leitud andmebaasist ja on muudetud kehtetuks
-        //TODO 2. siis tühjendame cookied
-        String response = refreshTokenService.logut(cookie.getValue()); //
-
-        return ResponseEntity.ok(response);
+        refreshTokenService.logout(cookie); //
+        //remove cookie
+        authCookieService.removeCookieForTheBrowser(httpResponse);
+        return ResponseEntity.noContent().build();
     }
+
 }
 

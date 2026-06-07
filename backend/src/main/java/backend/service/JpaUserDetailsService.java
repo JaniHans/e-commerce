@@ -1,10 +1,13 @@
 package backend.service;
 
 
+import backend.entity.PasswordCredential;
 import backend.entity.User;
+import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -14,25 +17,32 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class JpaUserDetailsService implements UserDetailsService {
 
     private UserRepository userRepository;
+    private PasswordCredentialRepository passwordCredentialRepository;
 
     @Override
     public UserDetails loadUserByUsername(String identifier)  {
 
-        Optional<User> user;
+        log.info("Checking the actual identifier coming through the adapter {}", identifier);
+        Optional<User> optionalUser;
 
         if (isEmail(identifier)) {
-            user = userRepository.findUserByEmail(identifier);
+            optionalUser = userRepository.findUserByEmail(identifier);
         } else {
-            user = userRepository.findUserByUsername(identifier);
+            optionalUser = userRepository.findUserByUsername(identifier);
         }
 
-        return user.map(SecurityUser::new).
-                orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+        User user = optionalUser.orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+
+        PasswordCredential credential = passwordCredentialRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found" + identifier));
+
+        return new SecurityUser(user, credential.getHashedPassword());
     }
 
     public static boolean isEmail(String username) {

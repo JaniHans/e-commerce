@@ -3,7 +3,7 @@ import {useState} from "react";
 import type {AuthResult, RegisterRequest,} from "../auth/types.ts";
 import * as React from "react";
 import {useNavigate} from "react-router";
-
+import { googleRedirect } from "../auth/oAuth.ts";
 
 function RegisterPage() {
 
@@ -125,6 +125,7 @@ function RegisterPage() {
             navigate("/login");
             }, 2000)
     }
+    const redirect = googleRedirect;
 
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
@@ -223,10 +224,21 @@ function RegisterPage() {
 
 
                 </form>
+                <button
+                    onClick={redirect}
+                    type="button"
+                        className="py-2 px-4 max-w-md flex justify-center items-center bg-gray-600 hover:bg-gray-700 focus:ring-gray-500 focus:ring-offset-gray-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg">
+                    <svg className="mr-2 -ml-1 w-4 h-4" aria-hidden="true" focusable="false" data-prefix="fab"
+                         data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512">
+                        <path fill="currentColor"
+                              d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"></path>
+                    </svg>
+                    Sign up with Google
+                </button>
                 <p className="mt-6 text-center text-sm text-stone-600">
                     Have an account?{' '}
                     <a href="/login" className="font-semibold text-amber-700 hover:text-amber-800">
-                        Sign up
+                        Log in
                     </a>
                 </p>
 

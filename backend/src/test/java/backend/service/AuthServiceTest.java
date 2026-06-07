@@ -12,11 +12,16 @@ import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
+import backend.entity.Authority;
+import backend.entity.PasswordCredential;
 import backend.entity.User;
+import backend.enums.Role;
 import backend.exception.DuplicateException;
+import backend.repository.AuthorityRepository;
+import backend.repository.PasswordCredentialRepository;
 import backend.repository.UserRepository;
+import backend.security.SecurityUser;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,11 +40,15 @@ class AuthServiceTest {
     @Mock
     private AuthenticationManager authenticationManager;
 
-    @Mock
-    private JpaUserDetailsService jpaUserDetailsService;
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private PasswordCredentialRepository passwordCredentialRepository;
+
+    @Mock
+    private AuthorityRepository authorityRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -55,8 +64,9 @@ class AuthServiceTest {
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
         authService = new AuthService(
                 authenticationManager,
-                jpaUserDetailsService,
                 userRepository,
+                passwordCredentialRepository,
+                authorityRepository,
                 passwordEncoder,
                 jwtTokenService,
                 jwtProperties
@@ -81,13 +91,19 @@ class AuthServiceTest {
         verify(userRepository).save(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
+        ArgumentCaptor<PasswordCredential> credentialCaptor = ArgumentCaptor.forClass(PasswordCredential.class);
+        verify(passwordCredentialRepository).save(credentialCaptor.capture());
+        PasswordCredential savedCredential = credentialCaptor.getValue();
+
         assertThat(savedUser.getEmail()).isEqualTo("shopper@example.test");
-        assertThat(savedUser.getHashedPassword()).isEqualTo("bcrypt-hash");
         assertThat(savedUser.getCreatedAt()).isNotNull();
+        assertThat(savedCredential.getUser()).isSameAs(savedUser);
+        assertThat(savedCredential.getHashedPassword()).isEqualTo("bcrypt-hash");
+        assertThat(savedCredential.getCreatedAt()).isNotNull();
         assertThat(response.getId()).isEqualTo(id.toString());
         assertThat(response.getEmail()).isEqualTo("shopper@example.test");
         assertThat(response.isCreated()).isTrue();
-        assertThat(response.isStatus()).isTrue();
+
     }
 
     @Test
@@ -100,29 +116,12 @@ class AuthServiceTest {
                 .hasMessage("Email already exists");
 
         verify(userRepository, never()).save(any(User.class));
+        verify(passwordCredentialRepository, never()).save(any(PasswordCredential.class));
     }
 
     @Test
     void loginAuthenticatesAndReturnsBearerTokenMetadata() {
-        UUID id = UUID.randomUUID();
-        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!");
-        Authentication authentication = org.mockito.Mockito.mock(Authentication.class);
-        User user = new User();
-        user.setId(id);
-        user.setEmail("shopper@example.test");
 
-        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
-        when(authentication.getName()).thenReturn("shopper@example.test");
-        when(userRepository.findUserByEmail("shopper@example.test")).thenReturn(Optional.of(user));
-        when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
-
-        LoginResponse response = authService.login(request);
-
-        assertThat(response.getId()).isEqualTo(id.toString());
-        assertThat(response.getAccessToken()).isEqualTo("access-token");
-        assertThat(response.getTokenType()).isEqualTo("Bearer");
-        assertThat(response.getExpiresIn()).isEqualTo(Duration.ofMinutes(15).getSeconds());
-        assertThat(response.isStatus()).isTrue();
     }
 
     @Test

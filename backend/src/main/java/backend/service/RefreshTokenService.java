@@ -1,6 +1,7 @@
 package backend.service;
 
 import backend.config.JwtProperties;
+import backend.dto.login.user.LogOutResponse;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.entity.RefreshToken;
@@ -9,9 +10,12 @@ import backend.exception.RefreshTokenExpiredException;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.UserRepository;
 import backend.security.RefreshTokenGenerator;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,6 +36,7 @@ public class RefreshTokenService {
     private final JwtProperties jwtProperties;
     private final JwtTokenService jwtTokenService;
 
+    @Transactional
     public RefreshTokenDto issueInitialRefreshToken(UUID userId) {
 
         User user = userRepository.findById(userId).orElseThrow(() ->  new RuntimeException("User with this " + userId + " not found"));
@@ -56,6 +61,7 @@ public class RefreshTokenService {
         return new RefreshTokenDto(token, jwtProperties.getRefreshExpiry());
     }
 
+    @Transactional
     public RefreshTokenRotationDto rotateRefreshToken(String rawToken) {
 
         RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
@@ -71,6 +77,7 @@ public class RefreshTokenService {
         // 2. check if is revoked for example it could be not expired but logged out
         if (refreshToken.isRevoked()) {
          int count = refreshTokenRepository.revokeAllTokensInThatFamily(refreshToken.getFamilyId());
+            log.info("Someone attempted access with old revokedToken with family id: {}", refreshToken.getFamilyId());
             log.info("Logged out all tokens from this family current count: {}", count);
             throw new BadCredentialsException("Authentication failed, bad request");
         }
@@ -103,15 +110,13 @@ public class RefreshTokenService {
      * revoces the cookies
      * @return - success and when
      */
-    public String logut(String rawRefreshToken) {
-        RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawRefreshToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
-        refreshToken.setRevoked(true);
-        refreshToken.setRevokedAt(Instant.now());
-        //TODO kas on vaja removida useri poolt
-        refreshTokenRepository.save(refreshToken);
+    public void logout(String rawRefreshToken) {
 
-        //TODO decide on the object
-        return "";
+    RefreshToken refreshToken = refreshTokenRepository.findRefreshTokenByHashedToken(RefreshTokenGenerator.hashToken(RefreshTokenGenerator.transportedTokenToBytes(rawRefreshToken))).orElseThrow(() -> new BadCredentialsException("Authentication failed, bad request"));
+    setRevoked(refreshToken);
+    refreshTokenRepository.save(refreshToken);
+    log.info("Revoked token on logout: {} successfully", rawRefreshToken);
+
     }
 
 

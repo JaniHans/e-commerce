@@ -8,6 +8,7 @@ import MarketSchedule from "../pages/market/MarketSchedule.tsx";
 import ProductPage from "../pages/product/ProductPage.tsx";
 import DashBoard from "../pages/dashboard/DashBoard.tsx";
 import PrivateRoute from "../components/PrivateRoute.tsx";
+import OAuthCallbackPage from "../pages/OAuthCallbackPage.tsx";
 
 
 function App() {
@@ -18,6 +19,8 @@ function App() {
             <Route path="/" element={<HomePage/>}></Route>
             <Route path="/login" element={<LoginPage/>}></Route>
             <Route path="/register" element={<RegisterPage/>}></Route>
+            {/* Backend OAuth success redirects here after setting the refresh cookie. */}
+            <Route path="/oauth/callback" element={<OAuthCallbackPage/>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/market" element={<MarketSchedule/>}></Route>
             <Route path="/product" element={<ProductPage/>}></Route>

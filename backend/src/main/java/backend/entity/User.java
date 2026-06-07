@@ -10,8 +10,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -34,9 +32,6 @@ public class User {
     @Size(min = 3, max = 20, message = "Username must be between 3 and 20 characters")
     private String username;
 
-    @NotEmpty
-    private String hashedPassword;
-
     @Email
     private String email;
 
@@ -46,12 +41,22 @@ public class User {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Order class User object
     private List<Order> orders = new ArrayList<>();
 
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "user")
+    private List<OAuthIdentity> identities = new ArrayList<>();
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user") // user must match the field name of the Review class User object
     private List<Review> reviews = new ArrayList<>();
 
     @OneToOne
     @JoinColumn(name = "profile_id")
     private Profile profile;
+
+    @OneToOne(mappedBy = "user")
+    private PasswordCredential passwordCredential;
+
+    @OneToOne
+    @JoinColumn(name = "authority_id")
+    private Authority authority;
 
     @OneToOne
     @JoinColumn(name = "address_id")

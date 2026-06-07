@@ -9,7 +9,7 @@
 -[x] Token revocation mechanism is in place for both access and refresh tokens
 -[ ] Password recovery and reset functionality via email is implemented
 -[ ] 2FA auth as an optional user enabled feature
--[ ] - Role based flow user, admin and guest_user or only user
+-[x] Role based flow user, admin and guest_user or only user
 -[x] Input validation both client and server side for auth forms
 
 ## ENTITY RELATIONSHIP DIAGRAM
@@ -23,12 +23,12 @@
 ## Product Functionalty and Design
 -[ ] Products are organized into categories with an intuitive browsing structure
 -[ ] Faceted search is implemented, allowing users to refine result by product attributes )price range, brand, category=
--[ ] Product listing includes sorting options for relevance, price and rating
+-[ ] Product listing includes sorting options for relevance, price, and rating
 -[ ] Product images are stored with proper file handling and basic serving functionality
 
 ## Testing
--[x] Automated test exist for Unit, API integration and Security tests convering auth and product catalog functionality
--[x] Student can explain their approach to testing, integration of automated and usage of manual tests throughout the development process.
+-[x] Automated test exist for Unit, API integration and Security tests converging auth and product catalog functionality
+-[x] Student can explain their approach to testing, integration of automated, and usage of manual tests throughout the development process.
 
 
 ## SETUP INSTRUCTIONS 

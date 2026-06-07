@@ -15,6 +15,8 @@ import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpResponse;
 import backend.exception.DuplicateException;
 import backend.exception.GlobalExceptionHandler;
+import backend.exception.RefreshTokenExpiredException;
+import backend.service.AuthCookieService;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
 import java.time.Duration;
@@ -39,12 +41,13 @@ class AuthControllerTest {
         authService = org.mockito.Mockito.mock(AuthService.class);
         refreshTokenService = org.mockito.Mockito.mock(RefreshTokenService.class);
         JwtProperties jwtProperties = new JwtProperties();
+        AuthCookieService authCookieService = new AuthCookieService();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
 
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties, authCookieService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -59,7 +62,7 @@ class AuthControllerTest {
                 Instant.parse("2026-05-25T10:00:00Z"),
                 true,
                 "Account registered",
-                true
+                "guest"
         ));
 
         mockMvc.perform(post("/api/auth/register")
@@ -75,7 +78,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.id").value(userId.toString()))
                 .andExpect(jsonPath("$.email").value("shopper@example.test"))
                 .andExpect(jsonPath("$.created").value(true))
-                .andExpect(jsonPath("$.status").value(true));
+                .andExpect(jsonPath("$.message").value("Account registered"))
+                .andExpect(jsonPath("$.authority").value("guest"));
     }
 
     @Test
@@ -116,7 +120,8 @@ class AuthControllerTest {
                 "Bearer",
                 Duration.ofMinutes(15).getSeconds(),
                 "You are logged in",
-                true
+                true,
+                "USER"
         ));
         when(refreshTokenService.issueInitialRefreshToken(userId))
                 .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
@@ -133,8 +138,25 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.id").value(userId.toString()))
                 .andExpect(jsonPath("$.accessToken").value("access-token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.authority").value("USER"))
                 .andExpect(cookie().value("refresh", "refresh-token"))
-                .andExpect(cookie().httpOnly("refresh", false));
+                .andExpect(cookie().httpOnly("refresh", true));
+    }
+
+    @Test
+    void loginAuthenticationFailureReturnsUnauthorizedProblemDetail() throws Exception {
+        when(authService.login(any())).thenThrow(new BadCredentialsException("bad credentials"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userNameOrEmail": "shopper@example.test",
+                                  "password": "wrong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid credentials"));
     }
 
     @Test
@@ -152,6 +174,17 @@ class AuthControllerTest {
                         .cookie(new jakarta.servlet.http.Cookie("refresh", "invalid-refresh")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Invalid credentials"));
+    }
+
+    @Test
+    void refreshWithExpiredCookieReturnsUnauthorizedProblemDetail() throws Exception {
+        when(refreshTokenService.rotateRefreshToken("expired-refresh"))
+                .thenThrow(new RefreshTokenExpiredException("Token expired"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new jakarta.servlet.http.Cookie("refresh", "expired-refresh")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Token expired"));
     }
 
     @Test

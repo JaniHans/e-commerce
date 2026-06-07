@@ -37,7 +37,7 @@ class RequestValidationTest {
                 .contains("userNameOrEmail");
         assertThat(violatedProperties(new LoginRequest("ab", "ValidPassword123!")))
                 .contains("userNameOrEmail");
-        assertThat(violatedProperties(new LoginRequest("a".repeat(36), "ValidPassword123!")))
+        assertThat(violatedProperties(new LoginRequest("a".repeat(65), "ValidPassword123!")))
                 .contains("userNameOrEmail");
     }
 

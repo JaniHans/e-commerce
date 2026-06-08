@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router";
 import {refresh} from "../auth/api.ts";
 import type {LoginResponse} from "../auth/types.ts";
-import {useAuth} from "../context/AuthProvider.tsx";
+import {useAuth} from "../context/useAuth.ts";
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");

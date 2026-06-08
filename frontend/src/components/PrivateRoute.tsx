@@ -1,4 +1,4 @@
-import { useAuth} from "../context/AuthProvider.tsx";
+import { useAuth} from "../context/useAuth.ts";
 import {useNavigate} from "react-router";
 import type {ReactNode} from "react";
 

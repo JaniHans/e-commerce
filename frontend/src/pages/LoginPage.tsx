@@ -2,8 +2,8 @@ import {login} from "../auth/api.ts";
 import type {AuthResult, LoginRequest} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
-import {useAuth} from "../context/AuthProvider.tsx";
-import {useNavigate} from "react-router";
+import {useAuth} from "../context/useAuth.ts";
+import {Link, useNavigate} from "react-router";
 import { googleRedirect } from "../auth/oAuth.ts";
 
 function LoginPage() {
@@ -161,9 +161,9 @@ function LoginPage() {
                                 Password
                             </label>
                             <div>
-                                <a href="#" className="text-sm font-semibold text-amber-700 hover:text-amber-800">
+                                <Link to="/forgot-password" className="text-sm font-semibold text-amber-700 hover:text-amber-800">
                                     Forgot password?
-                                </a>
+                                </Link>
                             </div>
                         </div>
                         <div className="mt-2">

@@ -1,135 +1,203 @@
-import type {AuthResponse, AuthResult, LoginRequest, LoginResponse, RegisterRequest,} from "./types.ts";
+import type {
+    AuthResponse,
+    AuthResult,
+    ErrorResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    LoginRequest,
+    LoginResponse,
+    LogoutResponse,
+    PasswordRecoveryResult,
+    ProblemDetail,
+    RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
+} from "./types.ts";
 
-const baseUrl =  import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL : "http://localhost:8080/api"
+const baseUrl = import.meta.env.VITE_API_URL ? String(import.meta.env.VITE_API_URL) : "http://localhost:8080/api";
 
-export async function login(request : LoginRequest) : Promise<AuthResult>  {
-
+export async function login(request: LoginRequest): Promise<AuthResult> {
     try {
         const response = await fetch(`${baseUrl}/auth/login`, {
-            method : "POST",
-            headers : {
-                "Content-Type" : "application/json",
-            },
-            body: JSON.stringify(request),
-            credentials : "include",
-        })
-        const body = await response.json();
-        if (!response.ok) {
-                return {
-                    success : false,
-                    code : response.status,
-                    title : body?.title ?? "Login failed",
-                    message : body?.detail?? "The server could not process the request",
-                    kind : "error"
-                }
-
-        }
-        console.log(body)
-        body["kind"] = "login";
-        body["message"] = "logging in..."
-        return body;
-    } catch (e) {
-        return {
-            success : false,
-            title : "Bad Gateway",
-            code : 502,
-            message: "The server returned an incomplete request",
-            kind : "error"
-        }
-    }
-}
-
-export async function register(request : RegisterRequest) : Promise<AuthResult> {
-    try {
-        const response: Response = await fetch(`${baseUrl}/auth/register`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify(request),
-
-        })
-        const data = await response.json();
-
+            credentials: "include",
+        });
+        const body = await readJsonBody(response);
         if (!response.ok) {
-            console.log(data)
-            return {
-                success: false,
-                code: response.status,
-                title: data.title,
-                message: data.detail,
-                kind: "error"
-            }
+            return problemResponse(response, body, "Login failed");
         }
-        data["kind"] = "register";
-        data["message"] = "account created, redirecting..."
-        return data;
-
-    } catch (e) {
         return {
-            success: false,
-            title: "Bad Gateway",
-            code: 502,
-            message: "The server returned an incomplete request",
-            kind: "error"
+            ...(body as Omit<LoginResponse, "kind" | "message">),
+            kind: "login",
+            message: "logging in...",
         };
+    } catch (error) {
+        return networkErrorResponse(error);
     }
 }
 
-export async function refresh() : Promise<AuthResponse> {
+export async function register(request: RegisterRequest): Promise<AuthResult> {
+    try {
+        const response = await fetch(`${baseUrl}/auth/register`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(request),
+        });
+        const body = await readJsonBody(response);
+
+        if (!response.ok) {
+            return problemResponse(response, body, "Registration failed");
+        }
+        return {
+            ...(body as Omit<RegisterResponseShape, "kind" | "message">),
+            kind: "register",
+            message: "account created, redirecting...",
+        };
+    } catch (error) {
+        return networkErrorResponse(error);
+    }
+}
+
+export async function requestPasswordReset(request: ForgotPasswordRequest): Promise<PasswordRecoveryResult> {
+    try {
+        const response = await fetch(`${baseUrl}/auth/password/forgot`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(request),
+        });
+        const body = await readJsonBody(response);
+        if (!response.ok) {
+            return problemResponse(response, body, "Password reset request failed");
+        }
+        return {
+            ...(body as Omit<ForgotPasswordResponse, "kind">),
+            kind: "forgotPassword",
+        };
+    } catch (error) {
+        return networkErrorResponse(error);
+    }
+}
+
+export async function resetPassword(request: ResetPasswordRequest): Promise<PasswordRecoveryResult> {
+    try {
+        const response = await fetch(`${baseUrl}/auth/password/reset`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(request),
+        });
+        const body = await readJsonBody(response);
+        if (!response.ok) {
+            return problemResponse(response, body, "Password reset failed");
+        }
+        return {
+            ...(body as Omit<ResetPasswordResponse, "kind">),
+            kind: "resetPassword",
+        };
+    } catch (error) {
+        return networkErrorResponse(error);
+    }
+}
+
+export async function refresh(): Promise<AuthResponse> {
     try {
         const response = await fetch(`${baseUrl}/auth/refresh`, {
-            method : "POST",
-            headers : {
-                "Content-Type" : "application/json",
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
             },
-            credentials : "include", // it's about storing and sending
-        })
+            credentials: "include",
+        });
         if (!response.ok) {
-            console.log(response.status)
-            console.log(response.statusText)
+            throw new Error(`Refresh failed with HTTP ${response.status}`);
         }
-        return await response.json();
-
-    } catch (e) {
-        throw new Error("Invalid response");
+        return await response.json() as AuthResponse;
+    } catch (error) {
+        throw new Error("Invalid response", { cause: error });
     }
 }
 
-export async function logout() : Promise<any>  {
-
+export async function logout(): Promise<LogoutResponse | ErrorResponse> {
     try {
         const response = await fetch(`${baseUrl}/auth/logout`, {
-            method : "POST",
-            headers : {
-                "Content-Type" : "application/json",
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
             },
-            credentials : "include",
-        })
-        console.log(response)
-        let data = await response.json();
-        console.log(data)
+            credentials: "include",
+        });
         if (!response.ok) {
-            return { success : false, code : response.status, title : data.title, message : data.detail, kind : "error"}
+            const body = await readJsonBody(response);
+            return problemResponse(response, body, "Logout failed");
         }
-
-    } catch (e) {
-        throw new Error("Invalid response");
+        return { success: true, kind: "logout" };
+    } catch (error) {
+        return networkErrorResponse(error);
     }
 }
 
-export async function getUserData(authenticatedSession : LoginResponse) : Promise<any> {
+export async function getUserData(authenticatedSession: LoginResponse): Promise<unknown> {
     try {
-        const response: Response = await fetch(`${baseUrl}/user/${authenticatedSession.id}`, {
+        const response = await fetch(`${baseUrl}/user/${authenticatedSession.id}`, {
             method: "GET",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": `${authenticatedSession.tokenType} ${authenticatedSession.accessToken}`
+                "Authorization": `${authenticatedSession.tokenType} ${authenticatedSession.accessToken}`,
             },
-
-        })
-        return await response.json();
-    } catch (e) {
-        throw new Error("Could not fetch user data")
+        });
+        return await response.json() as unknown;
+    } catch (error) {
+        throw new Error("Could not fetch user data", { cause: error });
     }
+}
+
+type RegisterResponseShape = {
+    id: string;
+    email: string;
+    createdAt?: string;
+    success: boolean;
+    authority: string;
+};
+
+async function readJsonBody(response: Response): Promise<unknown> {
+    const text = await response.text();
+    if (text.length === 0) {
+        return {};
+    }
+    return JSON.parse(text) as unknown;
+}
+
+function problemResponse(response: Response, body: unknown, fallbackTitle: string): ErrorResponse {
+    const problem = isProblemDetail(body) ? body : undefined;
+    return {
+        success: false,
+        code: response.status,
+        title: problem?.title ?? fallbackTitle,
+        message: problem?.detail ?? "The server could not process the request",
+        kind: "error",
+    };
+}
+
+function networkErrorResponse(error: unknown): ErrorResponse {
+    const detail = error instanceof Error ? error.message : "The server returned an incomplete request";
+    return {
+        success: false,
+        title: "Bad Gateway",
+        code: 502,
+        message: detail,
+        kind: "error",
+    };
+}
+
+function isProblemDetail(value: unknown): value is ProblemDetail {
+    return typeof value === "object" && value !== null;
 }

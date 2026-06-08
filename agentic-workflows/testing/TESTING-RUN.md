@@ -1,10 +1,16 @@
 # Testing Run
 
-Date: 2026-06-04
+Date: 2026-06-08
 
-Branch: `feature/security-oauth-roles/SC-3`
+Branch: `feature/security-password-recovery/SC-3.1`
 
-Baseline commit before this pass: `be19637`
+Baseline commit before this pass: `d783d7d`
+
+## Purpose
+
+Document the compile gate after adding password recovery testing points to the non-base testing docs.
+
+`TESTING.md` was not modified.
 
 ## Backend Command
 
@@ -13,7 +19,7 @@ cd backend
 .\mvnw.cmd test
 ```
 
-Result: passed.[PASSWORD_RECOVERY.md](../../PASSWORD_RECOVERY.md)
+Result: passed.
 
 Summary:
 
@@ -23,21 +29,6 @@ Summary:
 - Skipped: 0
 
 Compilation status: passed. Maven compiled main sources, compiled test sources, reached Surefire, and executed the full backend test suite.
-
-## Backend Test Work Completed
-
-Updated tests:
-
-- `AuthServiceTest`
-- `JwtTokenServiceTest`
-
-Coverage corrected:
-
-- `AuthServiceTest` now matches the `PasswordCredential` split and verifies that registration saves encoded password hashes through `PasswordCredentialRepository`.
-- `AuthServiceTest` verifies duplicate registration does not save either `User` or `PasswordCredential`.
-- `JwtTokenServiceTest` now uses the current `SecurityUser` principal path for login access-token generation.
-- `JwtTokenServiceTest` now provides `Authority` on refresh users and asserts the current `Role` claim.
-- `JwtTokenServiceTest` now asserts internal user id as JWT subject for both login and refresh access tokens.
 
 ## Frontend Build Command
 
@@ -63,31 +54,45 @@ npm run lint
 
 Result: failed.
 
-Failing files:
+Expected risk from previous run:
+
+- `frontend/src/auth/api.ts` has existing lint failures.
+- `frontend/src/context/AuthProvider.tsx` has an existing React-refresh lint failure.
+
+Current failing files:
 
 - `frontend/src/auth/api.ts`
 - `frontend/src/context/AuthProvider.tsx`
 
-Observed lint categories:
+Current observed lint categories:
 
-- `prefer-const` in `auth/api.ts`.
-- Unused caught error variables in `auth/api.ts`.
+- Unused caught errors in `auth/api.ts`.
 - Missing preserved error `cause` in thrown replacement errors in `auth/api.ts`.
 - `no-explicit-any` in `auth/api.ts`.
+- `prefer-const` in `auth/api.ts`.
 - `react-refresh/only-export-components` in `AuthProvider.tsx`.
 
-Root cause category: production frontend code issue.
+## Testing Plan Work Completed
 
-Next action:
+Updated docs:
 
-- Fix lint issues when frontend logic/module-structure changes are allowed.
+- `agentic-workflows/testing/TESTING-PLAN.md`
+- `agentic-workflows/testing/TESTING-PLAN-REVIEW.md`
+- `agentic-workflows/testing/TESTING-RUN.md`
+
+Coverage planned for password recovery:
+
+- Generic forgot-password responses.
+- Hashed, single-use, expiring reset-token lifecycle.
+- Local-account-only reset behavior.
+- Refresh-session revocation after reset.
+- Narrow public security permits.
+- Frontend missing-token, password-confirmation, redirect, and AuthProvider isolation checks.
 
 ## Manual Browser Checks
 
-Not run in this pass.
+Not run in this testing-plan pass.
 
 ## Commit Gate
 
-The backend tests compile and pass. The frontend build passes. The frontend lint failures are documented production-code lint issues outside this testing-only pass.
-
-`TESTING.md` was not modified in this pass.
+The backend tests compile and pass. The frontend build passes. The frontend lint failures are documented existing production-code issues that should be fixed during touched frontend password-recovery work where practical.

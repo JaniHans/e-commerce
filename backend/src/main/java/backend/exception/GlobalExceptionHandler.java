@@ -25,6 +25,12 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getLocalizedMessage());
     }
 
+    @ExceptionHandler(PasswordResetException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ProblemDetail passwordResetFailed(PasswordResetException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ProblemDetail invalidAuthorization(AuthenticationException ex) {

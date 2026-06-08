@@ -42,7 +42,18 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> {
                     // OAuth start and callback endpoints are handled by Spring Security filters, not controllers.
-                    auth.requestMatchers("/api/auth/login/**", "/api/auth/register", "/api/auth/refresh", "/api/products", "/api/cart", "/api/checkout", "/oauth2/**", "/login/oauth2/**").permitAll();
+                    auth.requestMatchers(
+                            "/api/auth/login",
+                            "/api/auth/register",
+                            "/api/auth/refresh",
+                            "/api/auth/password/forgot",
+                            "/api/auth/password/reset",
+                            "/api/products",
+                            "/api/cart",
+                            "/api/checkout",
+                            "/oauth2/**",
+                            "/login/oauth2/**"
+                    ).permitAll();
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
                     auth.requestMatchers("/api/profile/**", "/api/order-history/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();

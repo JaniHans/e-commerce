@@ -2,15 +2,21 @@ package backend.controller;
 
 import backend.config.JwtProperties;
 import backend.dto.login.user.AuthResponse;
+import backend.dto.login.user.ForgotPasswordRequest;
+import backend.dto.login.user.ForgotPasswordResponse;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
+import backend.dto.login.user.ResetPasswordRequest;
+import backend.dto.login.user.ResetPasswordResponse;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.interfaces.RefreshCookieToken;
 import backend.service.AuthCookieService;
 import backend.service.AuthService;
+import backend.service.PasswordRecoveryService;
+import backend.service.PasswordResetRequestMetadata;
 import backend.service.RefreshTokenService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,12 +49,19 @@ public class AuthController {
     private final RefreshTokenService refreshTokenService;
     private final JwtProperties jwtProperties;
     private final AuthCookieService authCookieService;
+    private final PasswordRecoveryService passwordRecoveryService;
 
-    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties, AuthCookieService authCookieService) {
+    public AuthController(
+            AuthService authService,
+            RefreshTokenService refreshTokenService,
+            JwtProperties jwtProperties,
+            AuthCookieService authCookieService,
+            PasswordRecoveryService passwordRecoveryService) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
         this.authCookieService = authCookieService;
+        this.passwordRecoveryService = passwordRecoveryService;
     }
     @GetMapping("/demo")
     public String demo() {
@@ -77,6 +90,29 @@ public class AuthController {
 
         return ResponseEntity.created(location).body(response);
     }
+
+    @PostMapping("/auth/password/forgot")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+            @RequestBody @Valid ForgotPasswordRequest forgotPasswordRequest,
+            HttpServletRequest request) {
+        PasswordResetRequestMetadata metadata = new PasswordResetRequestMetadata(
+                request.getRemoteAddr(),
+                request.getHeader("User-Agent")
+        );
+        String message = passwordRecoveryService.requestReset(forgotPasswordRequest.getEmail(), metadata);
+        return ResponseEntity.ok(new ForgotPasswordResponse(message, true));
+    }
+
+    @PostMapping("/auth/password/reset")
+    public ResponseEntity<ResetPasswordResponse> resetPassword(
+            @RequestBody @Valid ResetPasswordRequest resetPasswordRequest) {
+        String message = passwordRecoveryService.resetPassword(
+                resetPasswordRequest.getToken(),
+                resetPasswordRequest.getNewPassword()
+        );
+        return ResponseEntity.ok(new ResetPasswordResponse(message, true));
+    }
+
     @PostMapping("/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 

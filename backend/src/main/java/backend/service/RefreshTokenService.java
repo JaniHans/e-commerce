@@ -119,6 +119,11 @@ public class RefreshTokenService {
 
     }
 
+    @Transactional
+    public int revokeAllForUser(UUID userId) {
+        return refreshTokenRepository.revokeAllActiveTokensForUser(userId, Instant.now());
+    }
+
 
     private void setRevoked(RefreshToken refreshToken) {
         refreshToken.setRevoked(true);

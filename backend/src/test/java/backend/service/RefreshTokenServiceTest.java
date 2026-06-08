@@ -3,6 +3,7 @@ package backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -149,6 +150,18 @@ class RefreshTokenServiceTest {
         assertThat(expiredToken.getRevokedAt()).isNotNull();
         verify(jwtTokenService, never()).generateAccessTokenOnRefresh(any(User.class));
         verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void revokeAllForUserMarksActiveTokensRevokedThroughRepository() {
+        UUID userId = UUID.randomUUID();
+        when(refreshTokenRepository.revokeAllActiveTokensForUser(eq(userId), any(Instant.class)))
+                .thenReturn(2);
+
+        int revokedCount = refreshTokenService.revokeAllForUser(userId);
+
+        assertThat(revokedCount).isEqualTo(2);
+        verify(refreshTokenRepository).revokeAllActiveTokensForUser(eq(userId), any(Instant.class));
     }
 
     private static RefreshToken refreshToken(User user, UUID familyId, String hashedToken) {

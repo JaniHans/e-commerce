@@ -3,6 +3,8 @@ package backend.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import backend.dto.login.user.LoginRequest;
+import backend.dto.login.user.ForgotPasswordRequest;
+import backend.dto.login.user.ResetPasswordRequest;
 import backend.dto.login.user.SignUpRequest;
 import backend.entity.Product;
 import jakarta.validation.ConstraintViolation;
@@ -55,6 +57,24 @@ class RequestValidationTest {
                 .contains("email");
         assertThat(violatedProperties(new SignUpRequest("shopper@example.test", "")))
                 .contains("password");
+    }
+
+    @Test
+    void forgotPasswordRejectsInvalidEmail() {
+        assertThat(violatedProperties(new ForgotPasswordRequest("")))
+                .contains("email");
+        assertThat(violatedProperties(new ForgotPasswordRequest("not-an-email")))
+                .contains("email");
+    }
+
+    @Test
+    void resetPasswordRejectsBlankTokenAndInvalidPasswordLength() {
+        assertThat(violatedProperties(new ResetPasswordRequest("", "ValidPassword123!")))
+                .contains("token");
+        assertThat(violatedProperties(new ResetPasswordRequest("token", "1234")))
+                .contains("newPassword");
+        assertThat(violatedProperties(new ResetPasswordRequest("token", "a".repeat(65))))
+                .contains("newPassword");
     }
 
     @Test

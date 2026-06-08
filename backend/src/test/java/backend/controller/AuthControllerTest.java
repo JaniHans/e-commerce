@@ -15,6 +15,7 @@ import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpResponse;
 import backend.exception.DuplicateException;
 import backend.exception.GlobalExceptionHandler;
+import backend.exception.PasswordResetException;
 import backend.exception.RefreshTokenExpiredException;
 import backend.service.AuthCookieService;
 import backend.service.AuthService;
@@ -118,6 +119,58 @@ class AuthControllerTest {
                                 }
                                 """))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void forgotPasswordReturnsGenericSuccessResponse() throws Exception {
+        when(passwordRecoveryService.requestReset(any(), any()))
+                .thenReturn(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
+
+        mockMvc.perform(post("/api/auth/password/forgot")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "shopper@example.test"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE));
+    }
+
+    @Test
+    void resetPasswordReturnsSuccessResponse() throws Exception {
+        when(passwordRecoveryService.resetPassword(any(), any()))
+                .thenReturn(PasswordRecoveryService.RESET_PASSWORD_MESSAGE);
+
+        mockMvc.perform(post("/api/auth/password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "token": "transport-token",
+                                  "newPassword": "NewPassword123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value(PasswordRecoveryService.RESET_PASSWORD_MESSAGE));
+    }
+
+    @Test
+    void resetPasswordInvalidTokenReturnsGenericProblemDetail() throws Exception {
+        when(passwordRecoveryService.resetPassword(any(), any()))
+                .thenThrow(PasswordResetException.invalidOrExpired());
+
+        mockMvc.perform(post("/api/auth/password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "token": "invalid-token",
+                                  "newPassword": "NewPassword123!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Password reset link is invalid or expired"));
     }
 
     @Test

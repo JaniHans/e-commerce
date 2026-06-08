@@ -1,8 +1,8 @@
 # SC-3.2 Password Recovery And Reset Plan
 
-Status: planning
-Branch context: feature/security-oauth-roles/SC-3
-Last updated: 2026-06-07
+Status: implementation-ready
+Branch context: feature/security-password-recovery/SC-3.1
+Last updated: 2026-06-08
 
 ## Goal
 
@@ -15,6 +15,9 @@ refresh-token rotation
 JWT resource-server authorization
 frontend AuthProvider session model
 ```
+
+## Must Do in Agentic mode - DO NOT CHANGE THIS LINE
+1. `commit` after each sub chunk is done, front end can be one commit, backend entit model, controller, service, token hashing, redirecting all separate commits
 
 Target invariant:
 
@@ -81,6 +84,17 @@ SecurityConfig
   protects private routes with app JWT
 ```
 
+Pipeline scan result for this branch:
+
+```text
+AuthController is the correct place to add the two public recovery endpoints.
+AuthService owns local PasswordCredential creation and must not be overloaded with reset-token lifecycle.
+JpaUserDetailsService rejects Google-only accounts because they have no PasswordCredential.
+RefreshTokenService needs a user-wide revoke method for reset completion.
+SecurityConfig currently permits broad /api/auth/login/** but should permit reset endpoints explicitly.
+OAuth2LoginSuccessHandler issues refresh cookies independently and must remain unchanged for this slice.
+```
+
 Frontend currently has:
 
 ```text
@@ -94,7 +108,38 @@ OAuthCallbackPage
 PrivateRoute
 ```
 
+Pipeline scan result for this branch:
+
+```text
+auth/api.ts should add password recovery functions without storing reset tokens.
+auth/types.ts should model request/response DTOs explicitly.
+App.tsx should add public /forgot-password and /reset-password routes.
+LoginPage should link to /forgot-password instead of a placeholder anchor.
+ForgotPasswordPage and ResetPasswordPage should keep local form state only.
+AuthProvider should not change for SC-3.2.
+```
+
 Password recovery must integrate into this pipeline, not replace it.
+
+## Feasibility Updates For Current Codebase
+
+Implement this slice with existing project dependencies:
+
+```text
+No mail provider dependency is currently configured.
+PasswordResetEmailService should be an interface with a local logging implementation for development.
+The logging implementation may log the reset link only in local development, but must not log raw tokens from persistence or service internals.
+The reset link base URL must come from configuration, not Host headers.
+```
+
+Add configuration:
+
+```text
+app.password-recovery.reset-token-expiry=PT30M
+app.password-recovery.frontend-reset-url=http://localhost:5173/reset-password
+```
+
+Do not add CAPTCHA in SC-3.2. Keep `captchaToken` out of the first backend DTO unless SC-3.3 is executed in the same branch.
 
 ## Backend Design
 
@@ -176,6 +221,12 @@ SecureRandom bytes -> URL-safe transport token -> SHA-256 stored hash
 
 Do not reuse refresh-token table for password reset tokens. Reset tokens and refresh tokens have different semantics, lifecycle, and risk.
 
+Current migration sequence ends at `V9__migration_oauth_identity.sql`, so the password reset table should be added as:
+
+```text
+V10__migration_password_reset_token.sql
+```
+
 ### Service Layer
 
 Add a dedicated service:
@@ -198,6 +249,15 @@ hash new password with existing PasswordEncoder
 mark reset token used
 revoke active refresh sessions for the user
 never log raw reset token
+```
+
+Current service split:
+
+```text
+PasswordRecoveryService should own request/reset orchestration.
+PasswordResetTokenGenerator should own SecureRandom bytes, transport token encoding, and SHA-256 hashing.
+PasswordResetEmailService should own reset-link delivery.
+PasswordCredentialRepository should be reused to update the existing local credential hash.
 ```
 
 Add a mail boundary now even if implementation is local/stubbed:
@@ -223,6 +283,12 @@ Current `RefreshTokenService` can revoke one presented token and revoke a family
 
 ```text
 revokeAllForUser(UUID userId)
+```
+
+Repository support should be one modifying query:
+
+```text
+update RefreshToken set isRevoked=true, revokedAt=:revokedAt where user.id=:userId and isRevoked=false
 ```
 
 This is separate from access-token JWT revocation. Existing access tokens remain valid until their short expiry, unless a token denylist/version claim is added later.
@@ -321,6 +387,10 @@ expired token is rejected
 password reset revokes all refresh tokens for the user
 unknown or invalid token returns generic failure
 Google-only account does not receive local password reset token
+controller exposes generic forgot response
+controller exposes generic reset failure for invalid token
+refresh-token user-wide revoke marks active tokens revoked
+reset endpoint is permitted by SecurityConfig while unrelated password routes are not broadly exposed
 ```
 
 Frontend tests or manual checks:
@@ -329,23 +399,26 @@ Frontend tests or manual checks:
 forgot password page does not reveal account existence
 reset page handles missing token
 reset page handles invalid token
+reset page requires matching confirmation password before API call
 successful reset redirects to login
 AuthProvider remains unchanged during recovery
 ```
 
 ## Implementation Order
 
-1. Add entity and migration for password reset tokens.
-2. Add repository for reset-token lookup by token hash.
-3. Add DTOs and controller endpoints.
-4. Add `PasswordRecoveryService` with token generation, hashing, and single-use validation.
-5. Add email sending boundary with a local development implementation.
-6. Add refresh-token user-wide revocation.
-7. Wire `SecurityConfig` permits narrowly.
-8. Add frontend API types and functions.
-9. Add forgot/reset pages and routes.
-10. Add tests for backend token lifecycle and frontend form behavior.
-11. Add CAPTCHA integration only after the basic flow is correct or as part of SC-3.3.
+1. Add entity, repository, migration, and configuration for password reset tokens.
+2. Commit backend persistence chunk.
+3. Add reset-token generator, email boundary, `PasswordRecoveryService`, and refresh-token user-wide revocation.
+4. Commit backend service/token chunk.
+5. Add DTOs, controller endpoints, exception behavior, and narrow `SecurityConfig` permits.
+6. Commit backend controller/security chunk.
+7. Add backend unit/controller tests for token lifecycle and generic response behavior.
+8. Commit backend testing chunk.
+9. Add frontend API types/functions, forgot/reset pages, route wiring, and login link.
+10. Commit frontend chunk.
+11. Run backend tests, frontend build, and application startup checks.
+12. Commit any final documentation/testing-run updates.
+13. Add CAPTCHA integration only after the basic flow is correct or as part of SC-3.3.
 
 ## Completion Criteria
 

@@ -13,7 +13,7 @@ cd backend
 .\mvnw.cmd test
 ```
 
-Result: passed.
+Result: passed.[PASSWORD_RECOVERY.md](../../PASSWORD_RECOVERY.md)
 
 Summary:
 

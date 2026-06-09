@@ -6,11 +6,15 @@ import {useAuth} from "../context/useAuth.ts";
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");
+    // useRef persists across renders without causing re-renders; it guards the one-time refresh call.
     const started = useRef(false);
+    // Auth context stores the same LoginResponse session shape used by normal password login.
     const auth = useAuth();
+    // Imperative redirect after OAuth is converted into the app's normal session model.
     const navigate = useNavigate();
 
     useEffect(() => {
+        // Runs after Google redirects back to React; backend cookies are already set at this point.
         async function completeOAuthLogin() {
             // React development rendering can re-run effects; refresh-token rotation must happen only once.
             if (started.current) {
@@ -28,6 +32,7 @@ function OAuthCallbackPage() {
 
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
                 const session: LoginResponse = {
+                    // OAuth refresh currently returns tokens only, so this placeholder satisfies LoginResponse.
                     id: "oauth",
                     accessToken: response.accessToken,
                     tokenType: response.tokenType,

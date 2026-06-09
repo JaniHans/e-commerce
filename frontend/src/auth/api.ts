@@ -31,6 +31,7 @@ export async function login(request: LoginRequest): Promise<AuthResult> {
             return problemResponse(response, body, "Login failed");
         }
         return {
+            // The backend sends the session fields; the frontend adds kind/message for AuthResult branching.
             ...(body as Omit<LoginResponse, "kind" | "message">),
             kind: "login",
             message: "logging in...",
@@ -55,6 +56,7 @@ export async function register(request: RegisterRequest): Promise<AuthResult> {
             return problemResponse(response, body, "Registration failed");
         }
         return {
+            // Treat the backend body as the register payload, then add frontend-only status fields below.
             ...(body as Omit<RegisterResponseShape, "kind" | "message">),
             kind: "register",
             message: "account created, redirecting...",
@@ -78,6 +80,7 @@ export async function requestPasswordReset(request: ForgotPasswordRequest): Prom
             return problemResponse(response, body, "Password reset request failed");
         }
         return {
+            // The API body already has message/success; kind is added here so callers can switch on result.kind.
             ...(body as Omit<ForgotPasswordResponse, "kind">),
             kind: "forgotPassword",
         };
@@ -100,6 +103,7 @@ export async function resetPassword(request: ResetPasswordRequest): Promise<Pass
             return problemResponse(response, body, "Password reset failed");
         }
         return {
+            // The API body already has message/success; kind identifies this success branch in the union type.
             ...(body as Omit<ResetPasswordResponse, "kind">),
             kind: "resetPassword",
         };
@@ -122,6 +126,7 @@ export async function refresh(): Promise<AuthResponse> {
         }
         return await response.json() as AuthResponse;
     } catch (error) {
+        // The second argument preserves the original thrown value as error.cause for debugging/logging.
         throw new Error("Invalid response", { cause: error });
     }
 }
@@ -156,6 +161,7 @@ export async function getUserData(authenticatedSession: LoginResponse): Promise<
         });
         return await response.json() as unknown;
     } catch (error) {
+        // Error(message, { cause }) wraps this failure while keeping the original error attached.
         throw new Error("Could not fetch user data", { cause: error });
     }
 }

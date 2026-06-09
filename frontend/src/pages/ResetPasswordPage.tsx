@@ -4,8 +4,11 @@ import { resetPassword } from "../auth/api.ts";
 import type { PasswordRecoveryResult, ResetPasswordRequest } from "../auth/types.ts";
 
 function ResetPasswordPage() {
+    // Reads the one-time reset token from /reset-password?token=... without storing it in component state.
     const [searchParams] = useSearchParams();
+    // React Router imperative redirect used after a successful password reset.
     const navigate = useNavigate();
+    // Missing tokens disable submit and show an immediate page-level error.
     const token = searchParams.get("token") ?? "";
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -23,10 +26,12 @@ function ResetPasswordPage() {
         }
 
         setIsLoading(true);
+        // API contract for resetPassword: token proves ownership, newPassword is the replacement credential.
         const request: ResetPasswordRequest = {
             token,
             newPassword: password,
         };
+        // PasswordRecoveryResult is a union; result.kind decides whether this is success or API/network error.
         const result: PasswordRecoveryResult = await resetPassword(request);
         setIsLoading(false);
 
@@ -36,6 +41,7 @@ function ResetPasswordPage() {
         }
 
         setMessage(result.message);
+        // Give the user time to read the success message before moving them back to login.
         window.setTimeout(() => {
             navigate("/login");
         }, 1500);

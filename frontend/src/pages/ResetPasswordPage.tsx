@@ -34,7 +34,7 @@ function ResetPasswordPage() {
         // PasswordRecoveryResult is a union; result.kind decides whether this is success or API/network error.
         const result: PasswordRecoveryResult = await resetPassword(request);
         setIsLoading(false);
-
+        console.log(result)
         if (result.kind === "error") {
             setErrorMessage(`${result.code} ${result.title}: ${result.message}`);
             return;

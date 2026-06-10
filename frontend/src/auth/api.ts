@@ -76,6 +76,8 @@ export async function requestPasswordReset(request: ForgotPasswordRequest): Prom
             body: JSON.stringify(request),
         });
         const body = await readJsonBody(response);
+        console.log(response)
+        console.log(body)
         if (!response.ok) {
             return problemResponse(response, body, "Password reset request failed");
         }

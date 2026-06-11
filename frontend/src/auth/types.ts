@@ -8,14 +8,6 @@ export type RegisterRequest = {
     password: string;
 };
 
-export type ForgotPasswordRequest = {
-    email: string;
-};
-
-export type ResetPasswordRequest = {
-    token: string;
-    newPassword: string;
-};
 
 export type LoginResponse = {
     id: string;
@@ -37,29 +29,8 @@ export type RegisterResponse = {
     authority: string;
 };
 
-export type ForgotPasswordResponse = {
-    message: string;
-    success: boolean;
-    kind: "forgotPassword";
-};
 
-export type ResetPasswordResponse = {
-    message: string;
-    success: boolean;
-    kind: "resetPassword";
-};
 
-export type AuthResponse = {
-    accessToken: string;
-    tokenType: string;
-    expiresIn: bigint;
-    message: string;
-};
-
-export type ProblemDetail = {
-    title?: string;
-    detail?: string;
-};
 
 export type ErrorResponse = {
     success: false;
@@ -82,6 +53,5 @@ export type LogoutResponse = {
     kind: "logout";
 };
 
-export type AuthResult = RegisterResponse | ErrorResponse | LoginResponse | NetworkErrorResponse;
+export type AuthResult = RegisterResponse | LoginResponse ;
 
-export type PasswordRecoveryResult = ForgotPasswordResponse | ResetPasswordResponse | ErrorResponse | NetworkErrorResponse;

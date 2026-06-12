@@ -48,6 +48,7 @@ export type NetworkErrorResponse = {
     kind: "error";
 };
 
+
 export type LogoutResponse = {
     success: true;
     kind: "logout";

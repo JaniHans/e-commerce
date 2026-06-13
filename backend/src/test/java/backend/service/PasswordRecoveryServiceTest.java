@@ -61,6 +61,8 @@ class PasswordRecoveryServiceTest {
         PasswordRecoveryProperties properties = new PasswordRecoveryProperties();
         properties.setResetTokenExpiry(Duration.ofMinutes(30));
         properties.setFrontendResetUrl("http://localhost:5173/reset-password");
+        properties.setEmailFrom("no-reply@example.test");
+        properties.setEmailSubject("Reset your password");
 
         passwordRecoveryService = new PasswordRecoveryService(
                 userRepository,

@@ -20,4 +20,10 @@ public class PasswordRecoveryProperties {
 
     @NotBlank
     private String frontendResetUrl;
+
+    @NotBlank
+    private String emailFrom;
+
+    @NotBlank
+    private String emailSubject;
 }

@@ -13,10 +13,12 @@ export type LoginResponse = {
     id: string;
     accessToken: string;
     tokenType: string;
-    expiresIn: bigint;
-    success: boolean;
+    expiresIn: number;
+    status?: boolean;
+    success?: boolean;
     message: string;
     kind: "login";
+    authority?: string;
 };
 
 export type RegisterResponse = {
@@ -54,5 +56,34 @@ export type LogoutResponse = {
     kind: "logout";
 };
 
-export type AuthResult = RegisterResponse | LoginResponse ;
+export type AuthResponse = {
+    accessToken: string;
+    tokenType: string;
+    expiresIn: number;
+    message: string;
+};
 
+export type ForgotPasswordRequest = {
+    email: string;
+};
+
+export type ForgotPasswordResponse = {
+    message: string;
+    success: true;
+    kind: "forgot-password";
+};
+
+export type ResetPasswordRequest = {
+    token: string;
+    newPassword: string;
+};
+
+export type ResetPasswordResponse = {
+    message: string;
+    success: true;
+    kind: "reset-password";
+};
+
+export type PasswordRecoveryResult = ForgotPasswordResponse | ResetPasswordResponse | ErrorResponse;
+
+export type AuthResult = RegisterResponse | LoginResponse | ErrorResponse;

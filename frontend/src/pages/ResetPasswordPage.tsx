@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { resetPassword } from "../auth/api.ts";
+import { authApi } from "../auth/api.ts";
 import type { PasswordRecoveryResult, ResetPasswordRequest } from "../auth/types.ts";
 
 function ResetPasswordPage() {
@@ -32,7 +32,7 @@ function ResetPasswordPage() {
             newPassword: password,
         };
         // PasswordRecoveryResult is a union; result.kind decides whether this is success or API/network error.
-        const result: PasswordRecoveryResult = await resetPassword(request);
+        const result: PasswordRecoveryResult = await authApi.resetPassword(request);
         setIsLoading(false);
         console.log(result)
         if (result.kind === "error") {

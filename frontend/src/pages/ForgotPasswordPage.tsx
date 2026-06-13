@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { requestPasswordReset } from "../auth/api.ts";
+import { authApi } from "../auth/api.ts";
 import type { ForgotPasswordRequest, PasswordRecoveryResult } from "../auth/types.ts";
 
 function ForgotPasswordPage() {
@@ -20,7 +20,7 @@ function ForgotPasswordPage() {
 
         setIsLoading(true);
         const request: ForgotPasswordRequest = { email };
-        const result: PasswordRecoveryResult = await requestPasswordReset(request);
+        const result: PasswordRecoveryResult = await authApi.requestPasswordReset(request);
         setIsLoading(false);
 
         if (result.kind === "error") {

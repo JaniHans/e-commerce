@@ -1,4 +1,4 @@
-import {login} from "../auth/api.ts";
+import {authApi} from "../auth/api.ts";
 import type {AuthResult, LoginRequest} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
@@ -78,7 +78,7 @@ function LoginPage() {
             password : password,
         };
 
-        const data : AuthResult  = await login(requestObject)
+        const data : AuthResult  = await authApi.login(requestObject)
 
             if (data.kind === "error") {
                 setErrorMessage(`${data.code} ${data.title} : ${data.message}`);

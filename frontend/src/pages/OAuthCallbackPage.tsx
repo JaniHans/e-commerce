@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router";
-import {refresh} from "../auth/api.ts";
+import {authApi} from "../auth/api.ts";
 import type {LoginResponse} from "../auth/types.ts";
 import {useAuth} from "../context/useAuth.ts";
 
@@ -24,7 +24,7 @@ function OAuthCallbackPage() {
 
             try {
                 // Backend OAuth success already set the HttpOnly refresh cookie, so refresh restores app session.
-                const response = await refresh();
+                const response = await authApi.refresh();
 
                 if (!response.accessToken) {
                     throw new Error("Refresh response did not include an access token");

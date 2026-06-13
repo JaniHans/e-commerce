@@ -512,27 +512,6 @@ export class UserApiService {
   }
 }
 
-// Advanced utility type patterns
-// Extract properties from complex types
-type ExtractType<T, K extends keyof T> = T[K];
-type ExtractMethods<T> = Pick<T, {
-  [K in keyof T]: T[K] extends (...args: any[]) => any ? K : never;
-}[keyof T]>;
-
-// Nested key access pattern
-type DotPrefix<T extends string> = T extends '' ? '' : `.${T}`;
-type DotNestedKeys<T> = (
-  T extends object
-    ? {
-        [K in Exclude<keyof T, symbol>]: `${K}${DotPrefix<DotNestedKeys<T[K]>>}`
-      }[Exclude<keyof T, symbol>]
-    : ''
-) extends infer D
-  ? Extract<D, string>
-  : never;
-
-// Usage: DotNestedKeys<{ user: { profile: { name: string } } }> 
-// Result: "user" | "user.profile" | "user.profile.name"
 
 // InstanceType utility for class extraction
 class DatabaseConnection {
@@ -543,25 +522,10 @@ class DatabaseConnection {
 type ConnectionType = InstanceType<typeof DatabaseConnection>;
 type ConnectionMethods = ExtractMethods<ConnectionType>;
 
-// Domain-specific utility types
-type ApiEndpoints<T extends Record<string, any>> = {
-  [K in keyof T]: T[K] extends (...args: any[]) => Promise<infer R>
-    ? R extends ApiResponse<infer U>
-      ? U
-      : never
-    : never;
-};
-
 // Extract return types from API client
 type UserApiTypes = ApiEndpoints<GeneratedApiClient>;
 // Result: { getUsers: User[]; getUserById: User; createUser: User }
 
-// Recursive type for form validation
-type ValidationRules<T> = {
-  [K in keyof T]?: T[K] extends object
-    ? ValidationRules<T[K]>
-    : (value: T[K]) => boolean | string;
-};
 
 // Configuration type builder
 type ConfigBuilder<T> = {

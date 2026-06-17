@@ -485,8 +485,8 @@ DB            password_reset_token (V10 migration): hash-only, unique token_hash
               backend/src/main/resources/db/migration/V10__migration_password_reset_token.sql
 Entity/Repo   PasswordResetToken + PasswordResetTokenRepository.findByTokenHash
 Token/Hash    PasswordResetTokenGenerator: 32-byte SecureRandom -> URL-safe token -> SHA-256 hash
-Config/Env    app.password-recovery.* and spring.mail.* in application.properties
-              bound by PasswordRecoveryProperties (@ConfigurationProperties, @Validated)
+Config/Env    app.password-recovery.* bound by PasswordRecoveryProperties (@ConfigurationProperties)
+              spring.mail.* bound by Spring Boot MailProperties (JavaMailSender auto-configured)
 Service       PasswordRecoveryService.requestReset / resetPassword
 Controller    PasswordRecoveryController: POST /api/auth/password/{forgot,reset}
 Security      SecurityConfig permits only the two recovery endpoints explicitly
@@ -506,51 +506,90 @@ session invalidation     revokeAllForUser revokes refresh tokens after a success
 no silent credential     Google-only accounts (no PasswordCredential) receive no reset link
 ```
 
-### Required fixes (email delivery currently broken)
+### Email delivery (implemented, profile-based)
 
-The recovery logic is correct, but email sending is mis-wired and must be fixed
-for the link to actually send. Keep the fix minimal (property/profile-based, no
-extra frameworks):
+`JavaMailSender` is provided by Spring Boot mail auto-configuration from
+`spring.mail.*`; there is no hand-written mail bean. The implementation used by
+`PasswordRecoveryService` (which depends on the `PasswordResetEmailService`
+interface) is selected by Spring profile:
 
 ```text
-Problem 1  PasswordResetEmailConfiguration defines a hardcoded JavaMailSender bean
-           (smtp.gmail.com, my.gmail@gmail.com / password). It overrides Spring Boot
-           mail auto-configuration, so every spring.mail.* env value is ignored.
-Problem 2  Neither PasswordResetEmailService implementation is a registered bean,
-           yet PasswordRecoveryService injects the concrete SmtpPasswordResetEmailService.
-           The context cannot start (NoSuchBeanDefinitionException) and
-           LoggingPasswordResetEmailService is dead code.
+default / !prod   LoggingPasswordResetEmailService  logs the reset link, no SMTP needed
+prod              SmtpPasswordResetEmailService      sends via the auto-configured JavaMailSender
+```
 
-Fix (balanced)
-1. PasswordRecoveryService depends on the PasswordResetEmailService interface,
-   not the concrete SMTP class.
-2. Select the implementation by configuration, e.g. app.password-recovery.email-mode:
-     log  -> LoggingPasswordResetEmailService  (local/dev, logs the link)
-     smtp -> SmtpPasswordResetEmailService      (when SMTP env is set)
-   using @ConditionalOnProperty (or a Spring profile).
-3. Delete the hardcoded JavaMailSender bean; rely on Spring Boot spring.mail.*
-   auto-configuration. Keep spring.mail.password env-only (no default value).
+Both implementations are registered with `@Service` and guarded by `@Profile`,
+so exactly one bean of the interface exists in any profile. `spring.mail.username`
+and `spring.mail.password` use empty defaults (`${SPRING_MAIL_USERNAME:}`), so the
+application starts in dev without SMTP credentials; real delivery only requires the
+`prod` profile plus valid SMTP env values.
 
-Minor, optional cleanups
+```text
+Key files
+  service/passwordrecovery/PasswordResetEmailService.java          interface (boundary)
+  service/passwordrecovery/LoggingPasswordResetEmailService.java   @Service @Profile("!prod")
+  service/SmtpPasswordResetEmailService.java                       @Service @Profile("prod")
+  resources/application.properties                                 spring.mail.* (host/port/auth/starttls)
+```
+
+### Configure Gmail SMTP for real delivery
+
+To make the reset link actually arrive by email after a successful
+`POST /api/auth/password/forgot`, configure a Google App Password and run with the
+`prod` profile. Gmail rejects plain account passwords for SMTP; you must use an App
+Password, which in turn requires 2-Step Verification.
+
+```text
+1. Enable 2-Step Verification on the Google account.
+   https://support.google.com/accounts/answer/185839
+2. Create an App Password (Google Account -> Security -> 2-Step Verification ->
+   App passwords). Copy the 16-character value and remove the spaces.
+   https://support.google.com/accounts/answer/185833
+3. Set the SMTP env values (root .env for docker, backend/.env for local mvn):
+     SPRING_MAIL_USERNAME=your-full-address@gmail.com
+     SPRING_MAIL_PASSWORD=<16-char app password, no spaces>
+   Host/port already default to smtp.gmail.com:587 with STARTTLS + SMTP auth.
+   https://support.google.com/mail/answer/7126229
+4. Activate the SMTP implementation by selecting the prod profile:
+     SPRING_PROFILES_ACTIVE=prod
+5. PASSWORD_RESET_EMAIL_FROM is the displayed sender; Gmail rewrites the actual
+   From header to the authenticated account.
+6. Call POST /api/auth/password/forgot -> the link is emailed instead of logged.
+```
+
+Spring Boot mail reference (properties and `JavaMailSender`):
+https://docs.spring.io/spring-boot/reference/io/email.html
+
+### Environment variables and Docker
+
+Configuration comes from environment variables via `application.properties`
+placeholders. Two `.env` files back the two run modes; keep the same keys in both,
+differing only in the datasource host:
+
+```text
+local mvn   backend/.env   loaded by spring.config.import=optional:file:.env[.properties]
+                           SPRING_DATASOURCE_URL host = localhost
+docker      .env (root)    injected by docker-compose.yml (env_file: .env); Compose builds
+                           SPRING_DATASOURCE_URL from ${POSTGRES_USER}:${DB_PORT}/${POSTGRES_DB},
+                           so the host resolves to the `postgres` service
+```
+
+No secret is hardcoded; see `.env.example` for the full list.
+
+```text
+Required for startup:   JWT_ACCESS_SECRET, POSTGRES_USER, POSTGRES_PASSWORD, SPRING_DATASOURCE_URL
+Required only in prod:  SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD (Google App Password),
+                        SPRING_PROFILES_ACTIVE=prod
+Have defaults:          PASSWORD_RESET_*, SPRING_MAIL_HOST/PORT, OAUTH_*_REDIRECT_URL,
+                        SPRING_MAIL_USERNAME/PASSWORD (empty -> dev starts without SMTP)
+```
+
+### Remaining optional cleanups
+
+```text
 - Move PasswordResetRequestMetadata out of the unrelated Dimension embeddable.
 - Consider an index on (user_id) and (expires_at), plus a periodic purge of
   expired/used tokens.
 - request.getRemoteAddr() is the proxy IP behind a reverse proxy; revisit when a
   proxy is introduced.
-```
-
-### Environment variables and Docker
-
-The backend reads configuration from environment variables via
-`application.properties` placeholders, loaded locally from `backend/.env`
-(`spring.config.import=optional:file:.env[.properties]`). The same `backend/.env`
-is injected into the container by `docker-compose.yml` (`env_file: backend/.env`),
-and Compose only overrides `SPRING_DATASOURCE_URL` to use the `postgres` service
-host. No secret is hardcoded; see `.env.example` for the full list.
-
-```text
-Required (no safe default): JWT_ACCESS_SECRET, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD,
-                            POSTGRES_USER, POSTGRES_PASSWORD
-Have defaults:              PASSWORD_RESET_*, SPRING_MAIL_HOST/PORT, OAUTH_*_REDIRECT_URL
-Gmail note:                 SPRING_MAIL_PASSWORD must be a Google App Password (2FA), not the account password.
 ```

@@ -19,6 +19,7 @@ import backend.repository.PasswordResetTokenRepository;
 import backend.repository.UserRepository;
 import backend.dto.login.user.GeneratedPasswordResetToken;
 import backend.security.PasswordResetTokenGenerator;
+import backend.service.passwordrecovery.PasswordResetEmailService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -49,7 +50,7 @@ class PasswordRecoveryServiceTest {
     private PasswordResetTokenGenerator passwordResetTokenGenerator;
 
     @Mock
-    private SmtpPasswordResetEmailService passwordResetEmailService;
+    private PasswordResetEmailService passwordResetEmailService;
 
     @Mock
     private PasswordEncoder passwordEncoder;

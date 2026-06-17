@@ -1,4 +1,4 @@
-package backend.service;
+package backend.service.passwordrecovery;
 
 public interface PasswordResetEmailService {
 

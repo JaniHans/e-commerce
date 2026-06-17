@@ -1,4 +1,4 @@
-package backend.service;
+package backend.service.passwordrecovery;
 
 import lombok.extern.slf4j.Slf4j;
 

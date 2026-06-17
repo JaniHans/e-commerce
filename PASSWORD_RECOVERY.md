@@ -432,3 +432,125 @@ successful reset revokes refresh sessions
 frontend recovery pages do not touch AuthProvider session state
 backend tests cover success and abuse-sensitive failure cases
 ```
+
+---
+
+## Implemented End-To-End (As-Built, SC-3.1)
+
+This section documents what is actually wired in the codebase today, so the
+intent is balanced: cryptographically sound and enumeration-safe, but without
+unnecessary moving parts.
+
+### Flow overview
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as Frontend
+    participant API as PasswordRecoveryController
+    participant SVC as PasswordRecoveryService
+    participant DB as password_reset_token
+    participant MAIL as PasswordResetEmailService
+
+    User->>FE: Submit email on /forgot-password
+    FE->>API: POST /api/auth/password/forgot
+    API->>SVC: requestReset(email, metadata)
+    SVC->>DB: save token (SHA-256 hash only)
+    SVC->>MAIL: sendPasswordResetLink(email, frontendResetUrl?token=...)
+    API-->>FE: 200 generic message (no enumeration)
+    User->>FE: Open link, submit new password on /reset-password
+    FE->>API: POST /api/auth/password/reset
+    API->>SVC: resetPassword(token, newPassword)
+    SVC->>DB: validate hash, check used_at/expires_at, mark used
+    SVC->>SVC: update PasswordCredential, revokeAllForUser(userId)
+    API-->>FE: 200 generic success (no auto-login)
+```
+
+Seven-step summary:
+
+```text
+1. Forgot form submits email.
+2. POST /api/auth/password/forgot always returns the same generic message.
+3. A 256-bit random token is created; only its SHA-256 hash is persisted.
+4. Email contains frontendResetUrl + "?token=<raw transport token>".
+5. /reset-password reads the token from the query string.
+6. POST /api/auth/password/reset validates, updates the credential, marks token used.
+7. All refresh sessions for the user are revoked; no session is created.
+```
+
+### Layer-by-layer (as-built)
+
+```text
+DB            password_reset_token (V10 migration): hash-only, unique token_hash, FK app_user
+              backend/src/main/resources/db/migration/V10__migration_password_reset_token.sql
+Entity/Repo   PasswordResetToken + PasswordResetTokenRepository.findByTokenHash
+Token/Hash    PasswordResetTokenGenerator: 32-byte SecureRandom -> URL-safe token -> SHA-256 hash
+Config/Env    app.password-recovery.* and spring.mail.* in application.properties
+              bound by PasswordRecoveryProperties (@ConfigurationProperties, @Validated)
+Service       PasswordRecoveryService.requestReset / resetPassword
+Controller    PasswordRecoveryController: POST /api/auth/password/{forgot,reset}
+Security      SecurityConfig permits only the two recovery endpoints explicitly
+Errors        PasswordResetException -> 400 generic via GlobalExceptionHandler
+Frontend      authApi.requestPasswordReset / resetPassword (axios), Forgot/Reset pages,
+              route /reset-password in app/App.tsx
+```
+
+### Security properties satisfied (OWASP-mapped)
+
+```text
+no account enumeration   identical generic response for unknown/known/Google-only accounts
+secure tokens            cryptographically random, single-use, time-limited, hash-only at rest
+side-channel delivery    reset link sent by email, never returned in the API response
+config-based URL         reset link base comes from app.password-recovery.frontend-reset-url, not Host header
+session invalidation     revokeAllForUser revokes refresh tokens after a successful reset
+no silent credential     Google-only accounts (no PasswordCredential) receive no reset link
+```
+
+### Required fixes (email delivery currently broken)
+
+The recovery logic is correct, but email sending is mis-wired and must be fixed
+for the link to actually send. Keep the fix minimal (property/profile-based, no
+extra frameworks):
+
+```text
+Problem 1  PasswordResetEmailConfiguration defines a hardcoded JavaMailSender bean
+           (smtp.gmail.com, my.gmail@gmail.com / password). It overrides Spring Boot
+           mail auto-configuration, so every spring.mail.* env value is ignored.
+Problem 2  Neither PasswordResetEmailService implementation is a registered bean,
+           yet PasswordRecoveryService injects the concrete SmtpPasswordResetEmailService.
+           The context cannot start (NoSuchBeanDefinitionException) and
+           LoggingPasswordResetEmailService is dead code.
+
+Fix (balanced)
+1. PasswordRecoveryService depends on the PasswordResetEmailService interface,
+   not the concrete SMTP class.
+2. Select the implementation by configuration, e.g. app.password-recovery.email-mode:
+     log  -> LoggingPasswordResetEmailService  (local/dev, logs the link)
+     smtp -> SmtpPasswordResetEmailService      (when SMTP env is set)
+   using @ConditionalOnProperty (or a Spring profile).
+3. Delete the hardcoded JavaMailSender bean; rely on Spring Boot spring.mail.*
+   auto-configuration. Keep spring.mail.password env-only (no default value).
+
+Minor, optional cleanups
+- Move PasswordResetRequestMetadata out of the unrelated Dimension embeddable.
+- Consider an index on (user_id) and (expires_at), plus a periodic purge of
+  expired/used tokens.
+- request.getRemoteAddr() is the proxy IP behind a reverse proxy; revisit when a
+  proxy is introduced.
+```
+
+### Environment variables and Docker
+
+The backend reads configuration from environment variables via
+`application.properties` placeholders, loaded locally from `backend/.env`
+(`spring.config.import=optional:file:.env[.properties]`). The same `backend/.env`
+is injected into the container by `docker-compose.yml` (`env_file: backend/.env`),
+and Compose only overrides `SPRING_DATASOURCE_URL` to use the `postgres` service
+host. No secret is hardcoded; see `.env.example` for the full list.
+
+```text
+Required (no safe default): JWT_ACCESS_SECRET, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD,
+                            POSTGRES_USER, POSTGRES_PASSWORD
+Have defaults:              PASSWORD_RESET_*, SPRING_MAIL_HOST/PORT, OAUTH_*_REDIRECT_URL
+Gmail note:                 SPRING_MAIL_PASSWORD must be a Google App Password (2FA), not the account password.
+```

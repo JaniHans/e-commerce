@@ -1,6 +1,7 @@
 package backend.service;
 
 import backend.config.PasswordRecoveryProperties;
+import backend.entity.Dimension;
 import backend.entity.PasswordCredential;
 import backend.entity.PasswordResetToken;
 import backend.entity.User;
@@ -8,7 +9,7 @@ import backend.exception.PasswordResetException;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.PasswordResetTokenRepository;
 import backend.repository.UserRepository;
-import backend.security.GeneratedPasswordResetToken;
+import backend.dto.login.user.GeneratedPasswordResetToken;
 import backend.security.PasswordResetTokenGenerator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,32 +30,25 @@ public class PasswordRecoveryService {
     private final PasswordCredentialRepository passwordCredentialRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordResetTokenGenerator passwordResetTokenGenerator;
-    private final PasswordResetEmailService passwordResetEmailService;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
     private final PasswordRecoveryProperties passwordRecoveryProperties;
+    private final SmtpPasswordResetEmailService passwordResetEmailService;
 
-    public PasswordRecoveryService(
-            UserRepository userRepository,
-            PasswordCredentialRepository passwordCredentialRepository,
-            PasswordResetTokenRepository passwordResetTokenRepository,
-            PasswordResetTokenGenerator passwordResetTokenGenerator,
-            PasswordResetEmailService passwordResetEmailService,
-            PasswordEncoder passwordEncoder,
-            RefreshTokenService refreshTokenService,
-            PasswordRecoveryProperties passwordRecoveryProperties) {
+    public PasswordRecoveryService(UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, PasswordResetTokenRepository passwordResetTokenRepository, PasswordResetTokenGenerator passwordResetTokenGenerator, PasswordEncoder passwordEncoder, RefreshTokenService refreshTokenService, PasswordRecoveryProperties passwordRecoveryProperties, SmtpPasswordResetEmailService passwordResetEmailService) {
         this.userRepository = userRepository;
         this.passwordCredentialRepository = passwordCredentialRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordResetTokenGenerator = passwordResetTokenGenerator;
-        this.passwordResetEmailService = passwordResetEmailService;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
         this.passwordRecoveryProperties = passwordRecoveryProperties;
+        this.passwordResetEmailService = passwordResetEmailService;
     }
 
+
     @Transactional
-    public String requestReset(String email, PasswordResetRequestMetadata metadata) {
+    public String requestReset(String email, Dimension.PasswordResetRequestMetadata metadata) {
         String normalizedEmail = normalizeEmail(email);
         Optional<User> optionalUser = userRepository.findUserByEmail(normalizedEmail);
         if (optionalUser.isEmpty()) {

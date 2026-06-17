@@ -1,5 +1,6 @@
 package backend.security;
 
+import backend.dto.login.user.GeneratedPasswordResetToken;
 import org.springframework.stereotype.Component;
 
 import java.security.MessageDigest;

@@ -12,4 +12,7 @@ public class Dimension {
     protected Dimension() {
 
     }
+
+    public static record PasswordResetRequestMetadata(String ipAddress, String userAgent) {
+    }
 }

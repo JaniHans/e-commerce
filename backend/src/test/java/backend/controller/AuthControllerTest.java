@@ -38,6 +38,7 @@ class AuthControllerTest {
     private RefreshTokenService refreshTokenService;
     private PasswordRecoveryService passwordRecoveryService;
     private MockMvc mockMvc;
+    private MockMvc mockMvc1;
 
     @BeforeEach
     void setUp() {
@@ -51,12 +52,18 @@ class AuthControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
+        mockMvc1 = MockMvcBuilders.standaloneSetup(new PasswordRecoveryController(
+                        passwordRecoveryService
+                ))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setValidator(validator)
+                .build();
+
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(
                         authService,
                         refreshTokenService,
                         jwtProperties,
-                        authCookieService,
-                        passwordRecoveryService
+                        authCookieService
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)

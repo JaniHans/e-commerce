@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.PasswordRecoveryProperties;
+import backend.entity.Dimension;
 import backend.entity.PasswordCredential;
 import backend.entity.PasswordResetToken;
 import backend.entity.User;
@@ -16,12 +17,14 @@ import backend.exception.PasswordResetException;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.PasswordResetTokenRepository;
 import backend.repository.UserRepository;
-import backend.security.GeneratedPasswordResetToken;
+import backend.dto.login.user.GeneratedPasswordResetToken;
 import backend.security.PasswordResetTokenGenerator;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +49,7 @@ class PasswordRecoveryServiceTest {
     private PasswordResetTokenGenerator passwordResetTokenGenerator;
 
     @Mock
-    private PasswordResetEmailService passwordResetEmailService;
+    private SmtpPasswordResetEmailService passwordResetEmailService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -69,10 +72,10 @@ class PasswordRecoveryServiceTest {
                 passwordCredentialRepository,
                 passwordResetTokenRepository,
                 passwordResetTokenGenerator,
-                passwordResetEmailService,
                 passwordEncoder,
                 refreshTokenService,
-                properties
+                properties,
+                passwordResetEmailService
         );
     }
 
@@ -90,7 +93,7 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 " Shopper@Example.Test ",
-                new PasswordResetRequestMetadata("127.0.0.1", "JUnit")
+                new Dimension.PasswordResetRequestMetadata("127.0.0.1", "JUnit")
         );
 
         ArgumentCaptor<PasswordResetToken> tokenCaptor = ArgumentCaptor.forClass(PasswordResetToken.class);
@@ -114,7 +117,7 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 "missing@example.test",
-                new PasswordResetRequestMetadata(null, null)
+                new Dimension.PasswordResetRequestMetadata(null, null)
         );
 
         assertThat(message).isEqualTo(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
@@ -130,7 +133,7 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 "google-only@example.test",
-                new PasswordResetRequestMetadata(null, null)
+                new Dimension.PasswordResetRequestMetadata(null, null)
         );
 
         assertThat(message).isEqualTo(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);

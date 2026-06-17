@@ -1,6 +1,7 @@
 package backend.service;
 
 import backend.config.PasswordRecoveryProperties;
+import backend.service.passwordrecovery.PasswordResetEmailService;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 

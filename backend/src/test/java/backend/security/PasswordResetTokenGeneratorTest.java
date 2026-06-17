@@ -3,6 +3,7 @@ package backend.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import backend.dto.login.user.GeneratedPasswordResetToken;
 import backend.exception.PasswordResetException;
 import org.junit.jupiter.api.Test;
 

@@ -74,15 +74,12 @@ function DashBoard() {
                                 Products
                             </Link>
                             {isAdmin && (
-                                <button
-                                    type="button"
+                                <Link
+                                    to="/admin"
                                     className="flex items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
                                 >
                                     Admin page
-                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                                        Soon
-                                    </span>
-                                </button>
+                                </Link>
                             )}
                         </nav>
                     </aside>

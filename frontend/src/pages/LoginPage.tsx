@@ -6,6 +6,8 @@ import {useAuth} from "../context/useAuth.ts";
 import {Link, useNavigate} from "react-router";
 import { googleRedirect } from "../auth/oAuth.ts";
 
+const ADMIN_AUTHORITY = "ADMIN";
+
 function LoginPage() {
 
     const [username, setUserName] = useState('');
@@ -89,13 +91,26 @@ function LoginPage() {
                 return;
             }
             if (data.kind === "login") {
-                context?.login(data);
+                const session = { ...data, displayName: username };
+                context.login(session);
                 setIsLoading(false);
                 setMessage(data.message);
+                const destination = session.authority === ADMIN_AUTHORITY ? "/admin" : "/";
                 setTimeout(() => {
-                    navigate("/dashboard")
-                }, 2000)
+                    navigate(destination)
+                }, 1500)
             }
+    }
+
+    /**
+     * Enters guest browsing mode and lands on the home page.
+     *
+     * Guests can browse read-only storefront pages; account-creation and other
+     * write actions remain gated behind authentication.
+     */
+    function handleContinueAsGuest(): void {
+        context.continueAsGuest();
+        navigate("/");
     }
 
     const redirect = googleRedirect;
@@ -224,6 +239,13 @@ function LoginPage() {
                         </button>
                     </div>
                 </div>
+                <button
+                    onClick={handleContinueAsGuest}
+                    type="button"
+                    className="mt-4 flex w-full items-center justify-center rounded-md border border-amber-200 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-white"
+                >
+                    Continue as a guest
+                </button>
                 <p className="mt-6 text-center text-sm text-stone-600">
                     Not a member?{' '}
                     <a href="/register" className="font-semibold text-amber-700 hover:text-amber-800">

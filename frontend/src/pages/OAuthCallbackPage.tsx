@@ -43,7 +43,7 @@ function OAuthCallbackPage() {
                 };
 
                 auth.login(session);
-                navigate("/dashboard");
+                navigate("/");
             } catch {
                 setMessage("Google sign-in failed. Redirecting to login...");
                 setTimeout(() => navigate("/login?oauth=failed"), 1200);

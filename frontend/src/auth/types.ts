@@ -19,6 +19,8 @@ export type LoginResponse = {
     message: string;
     kind: "login";
     authority?: string;
+    /** Human-friendly identifier shown in the navbar greeting (e.g. "Welcome, ..."). */
+    displayName?: string;
 };
 
 export type RegisterResponse = {

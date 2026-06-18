@@ -97,6 +97,26 @@ function NavBar() {
                         </span>
                     )}
 
+                    <Link
+                        to="/cart"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
+                        aria-label="Cart"
+                    >
+                        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M6.5 6h14l-1.4 8.4a2 2 0 0 1-2 1.6H9a2 2 0 0 1-2-1.7L5.3 3H3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <path d="M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" fill="currentColor"/>
+                        </svg>
+                    </Link>
+
+                    {isAuthenticated && (
+                        <Link
+                            to="/my-account"
+                            className="rounded-md border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-100"
+                        >
+                            Orders
+                        </Link>
+                    )}
+
                     <div className="group relative">
                         <button
                             type="button"
@@ -122,26 +142,6 @@ function NavBar() {
                             )}
                         </div>
                     </div>
-
-                    <Link
-                        to="/cart"
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
-                        aria-label="Cart"
-                    >
-                        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M6.5 6h14l-1.4 8.4a2 2 0 0 1-2 1.6H9a2 2 0 0 1-2-1.7L5.3 3H3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" fill="currentColor"/>
-                        </svg>
-                    </Link>
-
-                    {isAuthenticated && (
-                        <Link
-                            to="/my-account"
-                            className="rounded-md border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-100"
-                        >
-                            Orders
-                        </Link>
-                    )}
                 </div>
             </nav>
             <form className="border-t border-amber-100 px-4 py-3 md:hidden" role="search">

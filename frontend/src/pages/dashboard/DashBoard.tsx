@@ -31,6 +31,7 @@ const ACCOUNT_PANELS: readonly AccountPanel[] = [
     { id: "payments", title: "Payments", description: "Saved payment methods and billing details." },
     { id: "orders", title: "Orders", description: "Your order history and current order status." },
     { id: "edit-account", title: "Edit account", description: "Update your profile, email, and password." },
+    { id: "security", title: "Security", description: "Two-factor authentication, active sessions, and password." },
 ] as const;
 
 const ADMIN_AUTHORITY = "ADMIN";

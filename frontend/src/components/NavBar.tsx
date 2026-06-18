@@ -131,7 +131,7 @@ function NavBar() {
                             <Link to="/my-account" className="block rounded px-3 py-2 text-sm font-medium text-stone-700 hover:bg-amber-50 hover:text-stone-950">
                                 Account Settings
                             </Link>
-                            {isAuthenticated && (
+                            {isAuthenticated ? (
                                 <button
                                     type="button"
                                     onClick={handleLogout}
@@ -139,6 +139,10 @@ function NavBar() {
                                 >
                                     Log out
                                 </button>
+                            ) : (
+                                <Link to="/login" className="block rounded px-3 py-2 text-sm font-medium text-stone-700 hover:bg-amber-50 hover:text-stone-950">
+                                    Log in
+                                </Link>
                             )}
                         </div>
                     </div>

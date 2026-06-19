@@ -133,7 +133,7 @@ class AuthControllerTest {
         when(passwordRecoveryService.requestReset(any(), any()))
                 .thenReturn(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
 
-        mockMvc.perform(post("/api/auth/password/forgot")
+        mockMvc1.perform(post("/api/auth/password/forgot")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -150,7 +150,7 @@ class AuthControllerTest {
         when(passwordRecoveryService.resetPassword(any(), any()))
                 .thenReturn(PasswordRecoveryService.RESET_PASSWORD_MESSAGE);
 
-        mockMvc.perform(post("/api/auth/password/reset")
+        mockMvc1.perform(post("/api/auth/password/reset")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -168,7 +168,7 @@ class AuthControllerTest {
         when(passwordRecoveryService.resetPassword(any(), any()))
                 .thenThrow(PasswordResetException.invalidOrExpired());
 
-        mockMvc.perform(post("/api/auth/password/reset")
+        mockMvc1.perform(post("/api/auth/password/reset")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

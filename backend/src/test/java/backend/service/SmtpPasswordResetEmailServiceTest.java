@@ -19,7 +19,8 @@ class SmtpPasswordResetEmailServiceTest {
         properties.setFrontendResetUrl("http://localhost:5173/reset-password");
         properties.setEmailFrom("no-reply@example.test");
         properties.setEmailSubject("Reset your password");
-        SmtpPasswordResetEmailService emailService = new SmtpPasswordResetEmailService(mailSender, properties);
+        SmtpPasswordResetEmailService emailService = new SmtpPasswordResetEmailService(
+                mailSender, properties, "smtp.gmail.com", 587, "sender@example.test");
 
         emailService.sendPasswordResetLink(
                 "shopper@example.test",

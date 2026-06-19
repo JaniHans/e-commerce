@@ -12,6 +12,7 @@ import backend.repository.UserRepository;
 import backend.dto.login.user.GeneratedPasswordResetToken;
 import backend.security.PasswordResetTokenGenerator;
 import backend.service.passwordrecovery.PasswordResetEmailService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class PasswordRecoveryService {
 
@@ -73,6 +75,8 @@ public class PasswordRecoveryService {
         resetToken.setUserAgentHash(hashNullable(metadata.userAgent()));
         passwordResetTokenRepository.save(resetToken);
 
+        log.info("Dispatching password reset link to email delivery boundary [impl={}] for userId={}",
+                passwordResetEmailService.getClass().getSimpleName(), user.getId());
         passwordResetEmailService.sendPasswordResetLink(user.getEmail(), buildResetLink(generatedToken.transportToken()));
         return FORGOT_PASSWORD_MESSAGE;
     }

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
-@Profile("localdev")
+@Profile("!prod")
 public class LoggingPasswordResetEmailService implements PasswordResetEmailService {
 
     @Override

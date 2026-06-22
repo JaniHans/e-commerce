@@ -1,16 +1,20 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router";
-import {refresh} from "../auth/api.ts";
+import {authApi} from "../auth/api.ts";
 import type {LoginResponse} from "../auth/types.ts";
-import {useAuth} from "../context/AuthProvider.tsx";
+import {useAuth} from "../context/useAuth.ts";
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");
+    // useRef persists across renders without causing re-renders; it guards the one-time refresh call.
     const started = useRef(false);
+    // Auth context stores the same LoginResponse session shape used by normal password login.
     const auth = useAuth();
+    // Imperative redirect after OAuth is converted into the app's normal session model.
     const navigate = useNavigate();
 
     useEffect(() => {
+        // Runs after Google redirects back to React; backend cookies are already set at this point.
         async function completeOAuthLogin() {
             // React development rendering can re-run effects; refresh-token rotation must happen only once.
             if (started.current) {
@@ -20,7 +24,7 @@ function OAuthCallbackPage() {
 
             try {
                 // Backend OAuth success already set the HttpOnly refresh cookie, so refresh restores app session.
-                const response = await refresh();
+                const response = await authApi.refresh();
 
                 if (!response.accessToken) {
                     throw new Error("Refresh response did not include an access token");
@@ -28,6 +32,7 @@ function OAuthCallbackPage() {
 
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
                 const session: LoginResponse = {
+                    // OAuth refresh currently returns tokens only, so this placeholder satisfies LoginResponse.
                     id: "oauth",
                     accessToken: response.accessToken,
                     tokenType: response.tokenType,
@@ -38,7 +43,7 @@ function OAuthCallbackPage() {
                 };
 
                 auth.login(session);
-                navigate("/dashboard");
+                navigate("/");
             } catch {
                 setMessage("Google sign-in failed. Redirecting to login...");
                 setTimeout(() => navigate("/login?oauth=failed"), 1200);

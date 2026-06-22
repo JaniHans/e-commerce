@@ -7,6 +7,10 @@ import java.util.Base64;
 
 
 public class RefreshTokenGenerator {
+    private RefreshTokenGenerator() {
+        /* This utility class should not be instantiated */
+    }
+
 
     private static final SecureRandom secureRandom = new SecureRandom();
 

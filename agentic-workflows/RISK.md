@@ -1,1 +1,0 @@
-Run in [API-PLAN.md]() and [TESTING-PLAN.md]() if any of the risks have been resolved and mark them specifically to highlight they are now resolved for a human readable way.

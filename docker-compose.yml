@@ -19,9 +19,14 @@ services:
       - ~/.m2:/root/.m2
     ports:
       - "8080:8080"
+    # Root .env is the docker env file (host already = the `postgres` service).
+    # It injects every backend variable into the container, including:
+    #   JWT_ACCESS_SECRET / JWT_ACCESS_EXPIRY / JWT_REFRESH_EXPIRY
+    #   PASSWORD_RESET_* and SPRING_MAIL_USERNAME / SPRING_MAIL_PASSWORD
     env_file:
       - .env
     environment:
+      # DB URL composed from parts; ${POSTGRES_USER}=postgres matches the service name.
       SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_USER}:${DB_PORT}/${POSTGRES_DB}
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}

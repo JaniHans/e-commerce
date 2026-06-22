@@ -15,9 +15,11 @@ import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpResponse;
 import backend.exception.DuplicateException;
 import backend.exception.GlobalExceptionHandler;
+import backend.exception.PasswordResetException;
 import backend.exception.RefreshTokenExpiredException;
 import backend.service.AuthCookieService;
 import backend.service.AuthService;
+import backend.service.PasswordRecoveryService;
 import backend.service.RefreshTokenService;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,12 +36,15 @@ class AuthControllerTest {
 
     private AuthService authService;
     private RefreshTokenService refreshTokenService;
+    private PasswordRecoveryService passwordRecoveryService;
     private MockMvc mockMvc;
+    private MockMvc mockMvc1;
 
     @BeforeEach
     void setUp() {
         authService = org.mockito.Mockito.mock(AuthService.class);
         refreshTokenService = org.mockito.Mockito.mock(RefreshTokenService.class);
+        passwordRecoveryService = org.mockito.Mockito.mock(PasswordRecoveryService.class);
         JwtProperties jwtProperties = new JwtProperties();
         AuthCookieService authCookieService = new AuthCookieService();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
@@ -47,7 +52,19 @@ class AuthControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, refreshTokenService, jwtProperties, authCookieService))
+        mockMvc1 = MockMvcBuilders.standaloneSetup(new PasswordRecoveryController(
+                        passwordRecoveryService
+                ))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setValidator(validator)
+                .build();
+
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(
+                        authService,
+                        refreshTokenService,
+                        jwtProperties,
+                        authCookieService
+                ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -109,6 +126,58 @@ class AuthControllerTest {
                                 }
                                 """))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void forgotPasswordReturnsGenericSuccessResponse() throws Exception {
+        when(passwordRecoveryService.requestReset(any(), any()))
+                .thenReturn(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
+
+        mockMvc1.perform(post("/api/auth/password/forgot")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "shopper@example.test"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE));
+    }
+
+    @Test
+    void resetPasswordReturnsSuccessResponse() throws Exception {
+        when(passwordRecoveryService.resetPassword(any(), any()))
+                .thenReturn(PasswordRecoveryService.RESET_PASSWORD_MESSAGE);
+
+        mockMvc1.perform(post("/api/auth/password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "token": "transport-token",
+                                  "newPassword": "NewPassword123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value(PasswordRecoveryService.RESET_PASSWORD_MESSAGE));
+    }
+
+    @Test
+    void resetPasswordInvalidTokenReturnsGenericProblemDetail() throws Exception {
+        when(passwordRecoveryService.resetPassword(any(), any()))
+                .thenThrow(PasswordResetException.invalidOrExpired());
+
+        mockMvc1.perform(post("/api/auth/password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "token": "invalid-token",
+                                  "newPassword": "NewPassword123!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Password reset link is invalid or expired"));
     }
 
     @Test

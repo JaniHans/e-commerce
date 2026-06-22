@@ -1,4 +1,4 @@
-package backend.service;
+package backend.service.userdetails;
 
 
 import backend.entity.PasswordCredential;

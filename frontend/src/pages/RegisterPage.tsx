@@ -1,4 +1,4 @@
-import { register} from "../auth/api.ts";
+import { authApi } from "../auth/api.ts";
 import {useState} from "react";
 import type {AuthResult, RegisterRequest,} from "../auth/types.ts";
 import * as React from "react";
@@ -101,7 +101,7 @@ function RegisterPage() {
             email : email,
             password : password,
         };
-        const data : AuthResult  = await register(requestObject)
+        const data : AuthResult  = await authApi.register(requestObject)
         maxRequests--;
         console.log(data)
 

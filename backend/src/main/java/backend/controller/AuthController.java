@@ -8,11 +8,9 @@ import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
-import backend.interfaces.RefreshCookieToken;
 import backend.service.AuthCookieService;
 import backend.service.AuthService;
 import backend.service.RefreshTokenService;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -29,13 +27,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.Arrays;
-import java.util.Optional;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
-
 public class AuthController {
 
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
@@ -44,7 +39,13 @@ public class AuthController {
     private final JwtProperties jwtProperties;
     private final AuthCookieService authCookieService;
 
-    public AuthController(AuthService authService, RefreshTokenService refreshTokenService, JwtProperties jwtProperties, AuthCookieService authCookieService) {
+
+    public AuthController(
+            AuthService authService,
+            RefreshTokenService refreshTokenService,
+            JwtProperties jwtProperties,
+            AuthCookieService authCookieService
+            ) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.jwtProperties = jwtProperties;
@@ -77,6 +78,8 @@ public class AuthController {
 
         return ResponseEntity.created(location).body(response);
     }
+
+
     @PostMapping("/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request, HttpServletResponse httpResponse) {
 

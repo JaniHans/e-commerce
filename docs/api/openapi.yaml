@@ -15,7 +15,7 @@ servers:
     description: Local Spring Boot backend
 tags:
   - name: Auth
-    description: Registration, login, refresh-token rotation, and account access.
+    description: Registration, login, refresh-token rotation, logout, and password recovery.
   - name: Demo
     description: Protected diagnostic route currently present in the backend.
   - name: Products
@@ -81,8 +81,9 @@ paths:
       description: >
         Authenticates an existing user with a username-or-email value and
         password. On success, returns a bearer access token and sets a refresh
-        cookie. Current code sets the login refresh cookie with HttpOnly=false
-        and Secure=false; production hardening should change that contract.
+        cookie. Current code sets the login refresh cookie with HttpOnly=true
+        and Secure=false; production hardening should keep HttpOnly enabled and
+        enable Secure for HTTPS environments.
       requestBody:
         required: true
         content:
@@ -165,57 +166,81 @@ paths:
     post:
       tags: [Auth]
       operationId: logoutUser
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Revoke the active refresh token and clear the refresh cookie.
+      description: >
+        Reads the `refresh` cookie, revokes that refresh token server-side, and
+        sends an expired replacement cookie to clear the browser value.
       security:
         - refreshCookie: []
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
       responses:
         "204":
           description: Logout completed; response body is empty.
+          headers:
+            Set-Cookie:
+              description: Expired refresh cookie used to clear the browser value.
+              schema:
+                type: string
+                example: refresh=; HttpOnly; Path=/; Max-Age=0
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-  /api/auth/password-reset/request:
+  /api/auth/password/forgot:
     post:
       tags: [Auth]
-      operationId: requestPasswordReset
-      x-implementation-status: planned
-      summary: Start password reset by email.
+      operationId: forgotPassword
+      x-implementation-status: implemented
+      summary: Request a password reset link by email.
+      description: >
+        Accepts an email address and always returns the same generic success
+        response. If the email belongs to a local password account, the backend
+        creates a hashed, expiring reset token and sends a frontend reset link by
+        email or logs it in local fallback mode.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PasswordResetRequest"
+              $ref: "#/components/schemas/ForgotPasswordRequest"
       responses:
-        "202":
-          description: Reset request accepted if the account exists.
+        "200":
+          description: Generic password recovery response returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-  /api/auth/password-reset/confirm:
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/auth/password/reset:
     post:
       tags: [Auth]
-      operationId: confirmPasswordReset
-      x-implementation-status: planned
+      operationId: resetPassword
+      x-implementation-status: implemented
       summary: Complete password reset with a reset token.
+      description: >
+        Validates the single-use password reset token, updates the local
+        password credential, marks the reset token used, and revokes active
+        refresh tokens for the user. It does not create a logged-in session.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PasswordResetConfirmRequest"
+              $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
-        "204":
-          description: Password changed; response body is empty.
+        "200":
+          description: Password changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetPasswordResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
   /api/products:
     get:
       tags: [Products]
@@ -915,16 +940,17 @@ components:
       properties:
         email:
           type: string
+          format: email
           minLength: 7
-          maxLength: 35
-          description: Current DTO validates length and blankness, not email format.
+          maxLength: 64
         password:
           type: string
-          minLength: 1
+          minLength: 5
+          maxLength: 64
           writeOnly: true
     SignUpResponse:
       type: object
-      required: [id, email, createdAt, created, message, status]
+      required: [id, email, createdAt, created, message, authority]
       properties:
         id:
           type: string
@@ -939,8 +965,9 @@ components:
         message:
           type: string
           example: Account registered
-        status:
-          type: boolean
+        authority:
+          type: string
+          example: USER
     LoginRequest:
       type: object
       required: [userNameOrEmail, password]
@@ -948,14 +975,15 @@ components:
         userNameOrEmail:
           type: string
           minLength: 3
-          maxLength: 35
+          maxLength: 64
         password:
           type: string
-          minLength: 1
+          minLength: 5
+          maxLength: 64
           writeOnly: true
     LoginResponse:
       type: object
-      required: [id, accessToken, tokenType, expiresIn, message, status]
+      required: [id, accessToken, tokenType, expiresIn, message, status, authority]
       properties:
         id:
           type: string
@@ -975,6 +1003,9 @@ components:
           example: You are logged in
         status:
           type: boolean
+        authority:
+          type: string
+          example: USER
     AuthResponse:
       type: object
       required: [accessToken, tokenType, expiresIn, message]
@@ -989,23 +1020,47 @@ components:
           format: int64
         message:
           type: string
-    PasswordResetRequest:
+    ForgotPasswordRequest:
       type: object
       required: [email]
       properties:
         email:
           type: string
           format: email
-    PasswordResetConfirmRequest:
+          minLength: 7
+          maxLength: 64
+    ForgotPasswordResponse:
       type: object
-      required: [token, password]
+      required: [message, success]
+      properties:
+        message:
+          type: string
+          example: If the account can be recovered, a password reset link will be sent.
+        success:
+          type: boolean
+          example: true
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
       properties:
         token:
           type: string
-        password:
+          maxLength: 512
+        newPassword:
           type: string
           writeOnly: true
-          minLength: 8
+          minLength: 5
+          maxLength: 64
+    ResetPasswordResponse:
+      type: object
+      required: [message, success]
+      properties:
+        message:
+          type: string
+          example: Password reset successful. Please log in with your new password.
+        success:
+          type: boolean
+          example: true
     Product:
       type: object
       required: [id, name, description, price, stockQuantity, category, brand, images, dimensions]

@@ -1,0 +1,19 @@
+
+- Command `commit` workflow
+    - run `git status` first and understand which files will be included
+    - use `git add .` you are allowed to stage all files while in other branches than in main
+    - commit with a medium sized context-based message that names the changed file or module and ends with the current branch initials, for example `agents.md updated commit and push workflow SC-3`
+    - push to `origin` on the current branch
+    - never push directly to `main`
+    - if the first push fails from a transient authentication or remote issue, check status and retry the same push once before reporting the failure
+- Command `add daily` to `/daily-conspects` directory
+  -create a new md with the name of only todays date if it does not exist for the current date today
+    - if it exists add, then
+        - fill up the content with similar formatting that the [06_03_2026.md]() has
+        - questions , answers, and a examples
+- Command `migrate`
+    - create new migrations file `backend/src/main/resources/db/migration`
+    - update and add new migrations based on the entities and compare with the existing migrations files
+    - run the backend validation directly from the `backend` directory with `./mvnw spring-boot:run` to check if we do not have any exceptions; do not run the backend through Docker, do not use Docker extension files, do not create temporary databases, and do not add extra `.env` handling for this migration check
+    - run migration file to see we have no compilation errors, always compare the entities but never change them
+    - only change the flyway migration file

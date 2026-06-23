@@ -34,7 +34,11 @@ public class PasswordRecoveryController {
                 request.getRemoteAddr(),
                 request.getHeader("User-Agent")
         );
-        String message = passwordRecoveryService.requestReset(forgotPasswordRequest.getEmail(), metadata);
+        String message = passwordRecoveryService.requestReset(
+                forgotPasswordRequest.getEmail(),
+                forgotPasswordRequest.getCaptchaToken(),
+                metadata
+        );
         return ResponseEntity.ok(new ForgotPasswordResponse(message, true));
     }
 

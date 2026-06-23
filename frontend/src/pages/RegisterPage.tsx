@@ -4,6 +4,7 @@ import type {AuthResult, RegisterRequest,} from "../auth/types.ts";
 import * as React from "react";
 import {useNavigate} from "react-router";
 import { googleRedirect } from "../auth/oAuth.ts";
+import { captchaProvider } from "../security/captcha/provider.ts";
 
 function RegisterPage() {
 
@@ -14,8 +15,6 @@ function RegisterPage() {
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
-
-    let maxRequests = 5;
 
     /**
      *
@@ -71,21 +70,7 @@ function RegisterPage() {
         return password === passwordTwo;
     }
 
-    function reduceRequests() {
-
-            setIsLoading(true);
-            setErrorMessage("Too many requests, you are locked out for 30 seconds")
-            setTimeout(() => {
-                setIsLoading(false);
-                maxRequests = 5;
-            }, 30000)
-    }
-
     const handleSubmit = async (e: React.SyntheticEvent) => {
-
-        if (maxRequests < 1) {
-            reduceRequests();
-        }
         e.preventDefault();
 
         if (!validateEmail(email)) {
@@ -97,13 +82,20 @@ function RegisterPage() {
 
         //!start loading
         setIsLoading(true);
+        let captchaToken: string | undefined;
+        try {
+            captchaToken = await captchaProvider.execute("register");
+        } catch {
+            setIsLoading(false);
+            setErrorMessage("CAPTCHA verification could not be started. Try again.");
+            return;
+        }
         const requestObject : RegisterRequest = {
             email : email,
             password : password,
+            captchaToken,
         };
         const data : AuthResult  = await authApi.register(requestObject)
-        maxRequests--;
-        console.log(data)
 
         if (data.kind === "error") {
 

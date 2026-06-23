@@ -72,8 +72,10 @@ public class AuthController {
     }
 
     @PostMapping("/auth/register")
-    public ResponseEntity<SignUpResponse> signup(@RequestBody @Valid SignUpRequest signUpRequest) {
-        SignUpResponse response = authService.register(signUpRequest);
+    public ResponseEntity<SignUpResponse> signup(
+            @RequestBody @Valid SignUpRequest signUpRequest,
+            HttpServletRequest request) {
+        SignUpResponse response = authService.register(signUpRequest, request.getRemoteAddr());
         URI location = URI.create("/api/users/" + response.getId());
 
         return ResponseEntity.created(location).body(response);

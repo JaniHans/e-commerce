@@ -18,4 +18,6 @@ public class ForgotPasswordRequest {
     @Email(message = "Enter email")
     @Size(min = 7, max = 64, message = "Email must be between 7 and 64 characters")
     private String email;
+
+    private String captchaToken;
 }

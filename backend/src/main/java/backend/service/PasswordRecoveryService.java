@@ -39,9 +39,11 @@ public class PasswordRecoveryService {
     private final RefreshTokenService refreshTokenService;
     private final PasswordRecoveryProperties passwordRecoveryProperties;
     private final PasswordResetEmailService passwordResetEmailService;
+    private final CaptchaService captchaService;
 
     @Transactional
-    public String requestReset(String email, Dimension.PasswordResetRequestMetadata metadata) {
+    public String requestReset(String email, String captchaToken, Dimension.PasswordResetRequestMetadata metadata) {
+        captchaService.verifyForgotPassword(captchaToken, metadata.ipAddress());
         String normalizedEmail = normalizeEmail(email);
         Optional<User> optionalUser = userRepository.findUserByEmail(normalizedEmail);
         if (optionalUser.isEmpty()) {

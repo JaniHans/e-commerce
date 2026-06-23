@@ -35,35 +35,35 @@ class RequestValidationTest {
 
     @Test
     void loginRejectsBlankAndOutOfRangeIdentifier() {
-        assertThat(violatedProperties(new LoginRequest("", "ValidPassword123!")))
+        assertThat(violatedProperties(new LoginRequest("", "ValidPassword123!", null)))
                 .contains("userNameOrEmail");
-        assertThat(violatedProperties(new LoginRequest("ab", "ValidPassword123!")))
+        assertThat(violatedProperties(new LoginRequest("ab", "ValidPassword123!", null)))
                 .contains("userNameOrEmail");
-        assertThat(violatedProperties(new LoginRequest("a".repeat(65), "ValidPassword123!")))
+        assertThat(violatedProperties(new LoginRequest("a".repeat(65), "ValidPassword123!", null)))
                 .contains("userNameOrEmail");
     }
 
     @Test
     void loginRejectsBlankPassword() {
-        assertThat(violatedProperties(new LoginRequest("shopper@example.test", "")))
+        assertThat(violatedProperties(new LoginRequest("shopper@example.test", "", null)))
                 .contains("password");
     }
 
     @Test
     void registerRejectsInvalidEmailAndEmptyPassword() {
-        assertThat(violatedProperties(new SignUpRequest("not-an-email", "ValidPassword123!")))
+        assertThat(violatedProperties(new SignUpRequest("not-an-email", "ValidPassword123!", null)))
                 .contains("email");
-        assertThat(violatedProperties(new SignUpRequest("a@b.c", "ValidPassword123!")))
+        assertThat(violatedProperties(new SignUpRequest("a@b.c", "ValidPassword123!", null)))
                 .contains("email");
-        assertThat(violatedProperties(new SignUpRequest("shopper@example.test", "")))
+        assertThat(violatedProperties(new SignUpRequest("shopper@example.test", "", null)))
                 .contains("password");
     }
 
     @Test
     void forgotPasswordRejectsInvalidEmail() {
-        assertThat(violatedProperties(new ForgotPasswordRequest("")))
+        assertThat(violatedProperties(new ForgotPasswordRequest("", null)))
                 .contains("email");
-        assertThat(violatedProperties(new ForgotPasswordRequest("not-an-email")))
+        assertThat(violatedProperties(new ForgotPasswordRequest("not-an-email", null)))
                 .contains("email");
     }
 

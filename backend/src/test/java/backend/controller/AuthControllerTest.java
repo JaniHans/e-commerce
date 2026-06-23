@@ -1,6 +1,7 @@
 package backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -13,6 +14,7 @@ import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.login.user.RefreshTokenRotationDto;
 import backend.dto.login.user.SignUpResponse;
+import backend.exception.CaptchaVerificationException;
 import backend.exception.DuplicateException;
 import backend.exception.GlobalExceptionHandler;
 import backend.exception.PasswordResetException;
@@ -73,7 +75,7 @@ class AuthControllerTest {
     @Test
     void registerReturnsCreatedResponseShapeAndLocation() throws Exception {
         UUID userId = UUID.randomUUID();
-        when(authService.register(any())).thenReturn(new SignUpResponse(
+        when(authService.register(any(), any())).thenReturn(new SignUpResponse(
                 userId.toString(),
                 "shopper@example.test",
                 Instant.parse("2026-05-25T10:00:00Z"),
@@ -101,7 +103,7 @@ class AuthControllerTest {
 
     @Test
     void duplicateRegistrationReturnsConflictProblemDetail() throws Exception {
-        when(authService.register(any())).thenThrow(new DuplicateException("Email already exists"));
+        when(authService.register(any(), any())).thenThrow(new DuplicateException("Email already exists"));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -113,6 +115,24 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Email already exists"));
+    }
+
+    @Test
+    void invalidCaptchaReturnsGenericProblemDetail() throws Exception {
+        when(authService.register(any(), any())).thenThrow(new CaptchaVerificationException());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "shopper@example.test",
+                                  "password": "ValidPassword123!",
+                                  "captchaToken": "bad-token"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("CAPTCHA verification failed"))
+                .andExpect(jsonPath("$.detail").value("Could not verify this request."));
     }
 
     @Test
@@ -130,7 +150,7 @@ class AuthControllerTest {
 
     @Test
     void forgotPasswordReturnsGenericSuccessResponse() throws Exception {
-        when(passwordRecoveryService.requestReset(any(), any()))
+        when(passwordRecoveryService.requestReset(any(), nullable(String.class), any()))
                 .thenReturn(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
 
         mockMvc1.perform(post("/api/auth/password/forgot")

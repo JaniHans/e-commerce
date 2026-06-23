@@ -1,11 +1,13 @@
 export type LoginRequest = {
     userNameOrEmail: string;
     password: string;
+    captchaToken?: string;
 };
 
 export type RegisterRequest = {
     email: string;
     password: string;
+    captchaToken?: string;
 };
 
 
@@ -66,6 +68,7 @@ export type AuthResponse = {
 
 export type ForgotPasswordRequest = {
     email: string;
+    captchaToken?: string;
 };
 
 export type ForgotPasswordResponse = {

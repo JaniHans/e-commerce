@@ -36,8 +36,9 @@ public class AuthService {
     private final UserRepository userRepository;
     private final AuthorityRepository authorityRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CaptchaService captchaService;
 
-    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties) {
+    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties, CaptchaService captchaService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.authorityRepository = authorityRepository;
@@ -45,6 +46,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.jwtProperties = jwtProperties;
+        this.captchaService = captchaService;
     }
 
     private final JwtTokenService jwtTokenService;
@@ -69,7 +71,8 @@ public class AuthService {
 
     }
     @Transactional
-    public SignUpResponse register(SignUpRequest signUpRequest) {
+    public SignUpResponse register(SignUpRequest signUpRequest, String remoteIp) {
+        captchaService.verifyRegistration(signUpRequest.getCaptchaToken(), remoteIp);
 
         if (userRepository.existsUserByEmail(signUpRequest.getEmail())) {
             throw new DuplicateException("Email already exists");

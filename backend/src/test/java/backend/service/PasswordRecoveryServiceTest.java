@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import backend.entity.Dimension;
 import backend.entity.PasswordCredential;
 import backend.entity.PasswordResetToken;
 import backend.entity.User;
+import backend.exception.CaptchaVerificationException;
 import backend.exception.PasswordResetException;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.PasswordResetTokenRepository;
@@ -58,6 +60,9 @@ class PasswordRecoveryServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private CaptchaService captchaService;
+
     private PasswordRecoveryService passwordRecoveryService;
 
     @BeforeEach
@@ -76,7 +81,8 @@ class PasswordRecoveryServiceTest {
                 passwordEncoder,
                 refreshTokenService,
                 properties,
-                passwordResetEmailService
+                passwordResetEmailService,
+                captchaService
         );
     }
 
@@ -94,6 +100,7 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 " Shopper@Example.Test ",
+                "captcha-token",
                 new Dimension.PasswordResetRequestMetadata("127.0.0.1", "JUnit")
         );
 
@@ -110,6 +117,7 @@ class PasswordRecoveryServiceTest {
         assertThat(savedToken.getExpiresAt()).isAfter(savedToken.getCreatedAt());
         verify(passwordResetEmailService)
                 .sendPasswordResetLink("shopper@example.test", "http://localhost:5173/reset-password?token=transport-token");
+        verify(captchaService).verifyForgotPassword("captcha-token", "127.0.0.1");
     }
 
     @Test
@@ -118,6 +126,7 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 "missing@example.test",
+                "captcha-token",
                 new Dimension.PasswordResetRequestMetadata(null, null)
         );
 
@@ -134,12 +143,28 @@ class PasswordRecoveryServiceTest {
 
         String message = passwordRecoveryService.requestReset(
                 "google-only@example.test",
+                "captcha-token",
                 new Dimension.PasswordResetRequestMetadata(null, null)
         );
 
         assertThat(message).isEqualTo(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
         verify(passwordResetTokenRepository, never()).save(any(PasswordResetToken.class));
         verify(passwordResetEmailService, never()).sendPasswordResetLink(anyString(), anyString());
+    }
+
+    @Test
+    void forgotPasswordRejectsInvalidCaptchaBeforeLookup() {
+        doThrow(new CaptchaVerificationException())
+                .when(captchaService).verifyForgotPassword("bad-token", "127.0.0.1");
+
+        assertThatThrownBy(() -> passwordRecoveryService.requestReset(
+                "shopper@example.test",
+                "bad-token",
+                new Dimension.PasswordResetRequestMetadata("127.0.0.1", "JUnit")
+        )).isInstanceOf(CaptchaVerificationException.class);
+
+        verify(userRepository, never()).findUserByEmail(anyString());
+        verify(passwordResetTokenRepository, never()).save(any(PasswordResetToken.class));
     }
 
     @Test

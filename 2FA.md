@@ -495,6 +495,54 @@ Use Option A. The controller branch stays close to the originally proposed shape
 (branch on `twoFactorRequired`), but the login response carries a `challengeId` instead
 of any token. This keeps the existing 2FA-disabled flow byte-for-byte identical.
 
+### Official References For Resolving This Conflict
+
+The core conflict is: how to represent a "password passed but second factor pending"
+state without handing the client any credential the resource server honors. Use these
+official sources as implementation constraints.
+
+Pending / partial authentication and second-factor ordering:
+
+- OWASP Multifactor Authentication Cheat Sheet (second factor must build on a completed
+  first factor; do not weaken the flow): https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+- OWASP Authentication Cheat Sheet (login flow and generic error handling):
+  https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- OWASP Session Management Cheat Sheet (short-lived, single-use, server-side state for the
+  pending challenge): https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+- NIST SP 800-63B, Authenticator Assurance Levels and reauthentication (AAL2 requires two
+  factors; the session must not be elevated before the second factor):
+  https://pages.nist.gov/800-63-4/sp800-63b/
+
+Preventing the bearer-token bypass (why a normal access token must not be issued early):
+
+- Spring Security Authorization Architecture (authorities and how authenticated() differs
+  from authority checks): https://docs.spring.io/spring-security/reference/servlet/authorization/architecture.html
+- Spring Security - Authorize HttpServletRequests (anyRequest().authenticated() accepts any
+  valid principal; scope/authority rules are what restrict it):
+  https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html
+- Spring Security - OAuth2 Resource Server JWT (how a signed JWT becomes an authenticated
+  principal, and claim-to-authority mapping):
+  https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html
+
+TOTP algorithm constraints (for the verify step itself):
+
+- RFC 6238 TOTP: https://datatracker.ietf.org/doc/html/rfc6238
+- RFC 4226 HOTP: https://datatracker.ietf.org/doc/html/rfc4226
+
+How these resolve the conflict:
+
+```text
+- OWASP MFA + NIST 800-63B: the second factor must gate session issuance, so no access
+  token / refresh cookie before verify (the target invariant).
+- OWASP Session Management: model the pending state as a short-lived, single-use,
+  rate-limited server-side challenge (Option A) rather than a client-asserted identity.
+- Spring Security authorization + resource-server docs: confirm that any valid signed JWT
+  satisfies anyRequest().authenticated(), which is exactly why returning the normal access
+  token early is unsafe; if Option B (pre-auth token) is ever chosen, it must be scoped and
+  excluded from the resource-server chain.
+- RFC 6238/4226: constrain the actual code verification at /api/auth/2fa/verify.
+```
+
 ## Open Decisions (Still To Decide)
 
 ```text

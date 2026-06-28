@@ -371,3 +371,147 @@ recovery codes are hashed and single-use
 refresh sessions are not accidentally issued during pending 2FA
 OAuth and password login converge on the same final app session shape
 ```
+
+## Discussion Summary (2026-06-28): Login Branching And The Verify Correlator
+
+This section captures a design discussion about how to integrate the 2FA
+ceremony into the existing password login while keeping the current flow intact.
+
+### Starting question
+
+Where in `AuthService.login` (backend/src/main/java/backend/service/AuthService.java)
+do we distinguish early that a 2FA-enabled user must NOT receive a JWT access token
+or a refresh token?
+
+### Key finding: login is not decoupled from token issuance
+
+The access token is created inside `AuthService.login` (`generateAccessTokenOnLogin`),
+but the refresh cookie is issued separately in `AuthController.login`
+(backend/src/main/java/backend/controller/AuthController.java) AFTER `login` returns:
+
+```text
+login() -> creates access token, returns LoginResponse
+controller -> unconditionally calls refreshTokenService.issueInitialRefreshToken(...)
+           -> unconditionally calls authCookieService.addCookieForTheBrowser(...)
+```
+
+Consequence: branching only inside `login()` is not enough. Because no exception is
+thrown, the controller would still issue the refresh cookie. The 2FA branch must be
+visible to BOTH the service (skip access token) and the controller (skip refresh cookie).
+This is the decoupling problem to solve.
+
+### Decision 1: how the response signals "2FA required"
+
+Rejected: `response.getMessage().contains("2FA")`.
+Reason: `message` is free, human-facing text (i18n, rewording, typos) and would
+silently break control flow, potentially issuing a refresh token to a 2FA user.
+
+Chosen: an explicit `boolean twoFactorRequired` on `LoginResponse` as the single
+backend source of truth. Both `AuthService` and `AuthController` branch on this boolean.
+A `kind` literal (`"login" | "two_factor_required"`) may be added purely as a frontend
+TypeScript discriminated-union helper; it is compiler-checked (a closed literal union),
+unlike a free message string. Backend control flow depends on the boolean, not on `kind`.
+
+### Decision 2: how the verify step identifies the user (the correlator)
+
+This is the security-critical decision. Several options were analysed.
+
+Rejected option: send the user UUID from the frontend to `/api/auth/2fa/verify`.
+
+```text
+Risk (MFA bypass):
+- userId is an identifier, not proof of passing the first factor.
+- It is already returned in LoginResponse and may be enumerable / not secret.
+- If verify accepts { userId, code }, an attacker who knows any userId can
+  brute-force the 6-digit TOTP (10^6 space) against any account WITHOUT ever
+  passing the password step. The first factor is removed from the equation.
+```
+
+Rejected option: return the normal full access token from login and only withhold
+the refresh token.
+
+```text
+Risk (MFA bypass via bearer token):
+- generateAccessTokenOnLogin embeds claim Role=USER.
+- SecurityConfig (backend/src/main/java/backend/config/SecurityConfig.java) maps the
+  Role claim to a USER authority via jwtAuthenticationConverter, and oauth2ResourceServer
+  accepts any valid signed JWT.
+- A 2FA-enabled user (or anyone holding that token, e.g. stolen/used outside the frontend)
+  can call /api/profile/** directly and skip /2fa/verify entirely.
+- Even a "harmless" role does not help: anyRequest().authenticated() lets ANY valid JWT
+  through every endpoint guarded only by authenticated() (e.g. /api/demo).
+- A JWT is a bearer credential: whoever holds it is authenticated.
+```
+
+Security principle agreed:
+
+```text
+Before the second factor is verified, the client must hold NO credential that the
+resource server accepts for real resources. (Matches the target invariant above.)
+```
+
+How the backend then identifies the user during the ceremony: it does NOT trust a
+client-asserted identity. It derives the user from a server-minted correlator that was
+only issued after the password step succeeded.
+
+### Possible safe solutions
+
+Option A (stateful challenge) - recommended, already matches the plan above
+(see `two_factor_login_challenge`, the "Backend Flow: Password Login With 2FA Enabled"
+section):
+
+```text
+login (password OK, 2FA enabled)
+  -> create random, single-use, short-lived challengeId
+  -> persist challengeId -> userId, expiresAt, consumed, failureCount
+  -> return { twoFactorRequired: true, challengeId }, NO access token, NO refresh cookie
+
+POST /api/auth/2fa/verify { challengeId, code }
+  -> look up row by challengeId to resolve userId (server-side, not client-asserted)
+  -> check not expired, not consumed, rate-limited
+  -> verify TOTP / recovery code
+  -> consume the row
+  -> only now issue access token + refresh cookie (normal LoginResponse)
+```
+
+Pros: client holds nothing valuable before 2FA; single-use, expiry, rate-limit and
+audit trail are natural. Cons: needs a table/persistence.
+
+Option B (stateless pre-auth token) - viable but easier to get wrong:
+
+```text
+login -> short-lived signed pre-auth token (separate audience / scope=PRE_2FA), no refresh cookie
+/api/auth/2fa/verify is permitAll and validates the pre-auth token ITSELF
+the global oauth2ResourceServer jwt chain must NOT treat this token as full authentication
+```
+
+Pros: no new table. Cons: mixes pre-auth and resource-server semantics; must ensure the
+same signed token cannot pass anyRequest().authenticated() elsewhere. Higher chance of a
+subtle bypass.
+
+### Recommendation
+
+Use Option A. The controller branch stays close to the originally proposed shape
+(branch on `twoFactorRequired`), but the login response carries a `challengeId` instead
+of any token. This keeps the existing 2FA-disabled flow byte-for-byte identical.
+
+## Open Decisions (Still To Decide)
+
+```text
+1. Correlator: confirm Option A (stateful challenge) vs Option B (stateless pre-auth token).
+   Current lean: Option A.
+2. LoginResponse shape: confirm fields. Proposed: add boolean twoFactorRequired (+ optional
+   challengeId; accessToken null/empty when 2FA required). Decide whether to keep one DTO or
+   introduce a separate TwoFactorRequiredResponse / sealed LoginOutcome type.
+3. Where the "2FA enabled" flag is read: confirm how SecurityUser / JpaUserDetailsService
+   loads the enabled state from two_factor_credential without bloating the User entity.
+4. Transaction boundary: should challenge creation live inside AuthService.login (make it
+   @Transactional) or in a dedicated TwoFactorChallengeService with its own boundary?
+5. Challenge lifetime, max failure count, and rate-limit thresholds (concrete numbers).
+6. OAuth path: whether app-level 2FA also applies after Google OAuth (see "Backend Flow:
+   OAuth Login With 2FA Enabled"); converge it on the same challenge mechanism.
+7. SecurityConfig: exact rule for /api/auth/2fa/verify (permitAll + challengeId) and ensuring
+   no pre-2FA credential can reach anyRequest().authenticated() endpoints.
+8. Frontend: confirm kind discriminated-union usage and that AuthProvider is not populated
+   during the pending 2FA state.
+```

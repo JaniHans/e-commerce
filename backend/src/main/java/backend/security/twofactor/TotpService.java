@@ -12,6 +12,7 @@ import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Instant;
 
 /**
  * Time-based one-time password generator and verifier implementing RFC 6238 / RFC 4226.
@@ -83,7 +84,7 @@ public class TotpService {
             return false;
         }
         byte[] key = Base32.decode(base32Secret);
-        long currentStep = Math.floorDiv(System.currentTimeMillis() / 1000L, (long) TIME_STEP_SECONDS);
+        long currentStep = stepFor(Instant.now());
         byte[] expectedBytes = normalized.getBytes(StandardCharsets.UTF_8);
         for (int offset = -VERIFICATION_WINDOW; offset <= VERIFICATION_WINDOW; offset++) {
             String candidate = formatCode(generateForStep(key, currentStep + offset));
@@ -92,6 +93,26 @@ public class TotpService {
             }
         }
         return false;
+    }
+
+    /**
+     * Generates the TOTP code valid at a specific instant.
+     * <p>
+     * Exposed primarily to allow deterministic testing against RFC 6238 vectors and to let
+     * callers compute the current code where needed.
+     * </p>
+     *
+     * @param base32Secret the Base32-encoded shared secret
+     * @param time the instant to compute the code for
+     * @return the formatted 6-digit code
+     */
+    public String generateCode(String base32Secret, Instant time) {
+        byte[] key = Base32.decode(base32Secret);
+        return formatCode(generateForStep(key, stepFor(time)));
+    }
+
+    private long stepFor(Instant time) {
+        return Math.floorDiv(time.getEpochSecond(), (long) TIME_STEP_SECONDS);
     }
 
     private int generateForStep(byte[] key, long step) {

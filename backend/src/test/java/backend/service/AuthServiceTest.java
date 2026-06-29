@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.JwtProperties;
+import backend.config.TwoFactorProperties;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
@@ -21,8 +22,10 @@ import backend.exception.CaptchaVerificationException;
 import backend.exception.DuplicateException;
 import backend.repository.AuthorityRepository;
 import backend.repository.PasswordCredentialRepository;
+import backend.repository.TwoFactorCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
+import backend.service.twofactor.TwoFactorChallengeService;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -61,12 +65,20 @@ class AuthServiceTest {
     @Mock
     private CaptchaService captchaService;
 
+    @Mock
+    private TwoFactorCredentialRepository twoFactorCredentialRepository;
+
+    @Mock
+    private TwoFactorChallengeService twoFactorChallengeService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         JwtProperties jwtProperties = new JwtProperties();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
+        TwoFactorProperties twoFactorProperties = new TwoFactorProperties();
+        twoFactorProperties.setChallengeTtl(Duration.ofSeconds(60));
         authService = new AuthService(
                 authenticationManager,
                 userRepository,
@@ -75,8 +87,21 @@ class AuthServiceTest {
                 passwordEncoder,
                 jwtTokenService,
                 jwtProperties,
-                captchaService
+                captchaService,
+                twoFactorCredentialRepository,
+                twoFactorChallengeService,
+                twoFactorProperties
         );
+    }
+
+    private static SecurityUser securityUser(UUID id) {
+        Authority authority = new Authority();
+        authority.setRole(Role.USER);
+        User user = new User();
+        user.setId(id);
+        user.setEmail("shopper@example.test");
+        user.setAuthority(authority);
+        return new SecurityUser(user, "bcrypt-hash");
     }
 
     @Test
@@ -142,8 +167,38 @@ class AuthServiceTest {
     }
 
     @Test
-    void loginAuthenticatesAndReturnsBearerTokenMetadata() {
+    void loginWithoutTwoFactorReturnsBearerTokenAndNoChallenge() {
+        UUID userId = UUID.randomUUID();
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
+        when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
 
+        LoginResponse response = authService.login(request);
+
+        assertThat(response.isTwoFactorRequired()).isFalse();
+        assertThat(response.getChallengeId()).isNull();
+        assertThat(response.getAccessToken()).isEqualTo("access-token");
+        assertThat(response.getId()).isEqualTo(userId.toString());
+        verify(twoFactorChallengeService, never()).createLoginChallenge(any(UUID.class));
+    }
+
+    @Test
+    void loginWithTwoFactorEnabledReturnsChallengeAndWithholdsToken() {
+        UUID userId = UUID.randomUUID();
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(true);
+        when(twoFactorChallengeService.createLoginChallenge(userId)).thenReturn("challenge-id");
+
+        LoginResponse response = authService.login(request);
+
+        assertThat(response.isTwoFactorRequired()).isTrue();
+        assertThat(response.getChallengeId()).isEqualTo("challenge-id");
+        assertThat(response.getAccessToken()).isNull();
+        verify(jwtTokenService, never()).generateAccessTokenOnLogin(any(Authentication.class));
     }
 
     @Test

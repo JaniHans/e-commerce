@@ -210,7 +210,9 @@ class AuthControllerTest {
                 Duration.ofMinutes(15).getSeconds(),
                 "You are logged in",
                 true,
-                "USER"
+                "USER",
+                false,
+                null
         ));
         when(refreshTokenService.issueInitialRefreshToken(userId))
                 .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));

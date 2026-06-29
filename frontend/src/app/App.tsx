@@ -12,6 +12,9 @@ import RootRoute from "../components/RootRoute.tsx";
 import OAuthCallbackPage from "../pages/OAuthCallbackPage.tsx";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage.tsx";
 import ResetPasswordPage from "../pages/ResetPasswordPage.tsx";
+import TwoFactorVerifyPage from "../pages/TwoFactorVerifyPage.tsx";
+import TwoFactorSetupPage from "../pages/TwoFactorSetupPage.tsx";
+import AccountSecurityPage from "../pages/AccountSecurityPage.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -28,6 +31,10 @@ function App() {
             <Route path="/reset-password" element={<ResetPasswordPage/>}></Route>
             {/* Backend OAuth success redirects here after setting the refresh cookie. */}
             <Route path="/oauth/callback" element={<OAuthCallbackPage/>}></Route>
+            {/* Second-factor verification: reached from password login (router state) or OAuth (query param). */}
+            <Route path="/2fa/verify" element={<TwoFactorVerifyPage/>}></Route>
+            <Route path="/2fa/setup" element={<PrivateRoute><TwoFactorSetupPage/></PrivateRoute>}></Route>
+            <Route path="/account/security" element={<PrivateRoute><AccountSecurityPage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/market" element={<MarketSchedule/>}></Route>
             <Route path="/product" element={<ProductPage/>}></Route>

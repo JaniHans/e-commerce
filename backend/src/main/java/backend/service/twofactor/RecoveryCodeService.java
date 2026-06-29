@@ -58,6 +58,16 @@ public class RecoveryCodeService {
     }
 
     /**
+     * Invalidates all recovery codes for a user (e.g. when 2FA is disabled).
+     *
+     * @param userId the owning user id
+     */
+    @Transactional
+    public void invalidateAll(UUID userId) {
+        recoveryCodeRepository.deleteAllForUser(userId);
+    }
+
+    /**
      * Attempts to consume a recovery code for the given user.
      *
      * @param userId the user attempting recovery

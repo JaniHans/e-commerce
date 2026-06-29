@@ -44,6 +44,8 @@ public class SecurityConfig {
                     // OAuth start and callback endpoints are handled by Spring Security filters, not controllers.
                     auth.requestMatchers(
                             "/api/auth/login",
+                            // Gated by the single-use challenge id, not by an app JWT, so it must be permitAll.
+                            "/api/auth/2fa/verify",
                             "/api/auth/register",
                             "/api/auth/refresh",
                             "/api/auth/password/forgot",

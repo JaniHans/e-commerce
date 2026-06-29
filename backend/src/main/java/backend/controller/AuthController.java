@@ -61,13 +61,14 @@ public class AuthController {
     }
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest, HttpServletResponse httpResponse) {
-
         LoginResponse response = authService.login(loginRequest);
-        // call refreshTokenService
+        // When a second factor is pending the client holds no app credential: no access
+        // token (already null) and, critically, no refresh cookie is issued here.
+        if (response.isTwoFactorRequired()) {
+            return ResponseEntity.ok(response);
+        }
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));
-        //add new cookie
         authCookieService.addCookieForTheBrowser(tokenDto, httpResponse);
-        //add new cookie
         return ResponseEntity.ok(response);
     }
 

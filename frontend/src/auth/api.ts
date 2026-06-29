@@ -13,15 +13,35 @@ import type {
     ErrorResponse,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
+    LoginApiResponse,
     LoginRequest,
     LoginResponse,
+    LoginResult,
     LogoutResponse,
     PasswordRecoveryResult,
+    RecoveryCodesResponse,
     RegisterRequest,
     RegisterResponse,
     ResetPasswordRequest,
     ResetPasswordResponse,
+    TwoFactorConfirmResult,
+    TwoFactorRequiredResponse,
+    TwoFactorSetupResponse,
+    TwoFactorSetupResult,
+    TwoFactorStatusResult,
+    TwoFactorVerifyRequest,
+    TwoFactorVerifyResult,
 } from "./types.ts";
+
+/**
+ * Builds an Authorization header for endpoints protected by the in-memory app access token.
+ *
+ * @param accessToken - The bearer access token from the current session.
+ * @returns An axios request config carrying the Authorization header.
+ */
+function bearer(accessToken: string): { headers: { Authorization: string } } {
+    return { headers: { Authorization: `Bearer ${accessToken}` } };
+}
 
 /**
  * Type-safe client for the implemented `/api/auth/*` endpoints in openapi.yaml.
@@ -82,11 +102,86 @@ class AuthApi {
      * @param request - Username-or-email and password credentials.
      * @returns A login session, or an ErrorResponse on failure.
      */
-    async login(request: LoginRequest): Promise<AuthResult> {
-        return this.handleResponse<LoginResponse, LoginResponse>(
+    async login(request: LoginRequest): Promise<LoginResult> {
+        return this.handleResponse<LoginApiResponse, LoginResponse | TwoFactorRequiredResponse>(
             httpClient.post("/auth/login", request),
-            (data) => ({ ...data, kind: "login", message: "logging in..." }),
+            (data) =>
+                data.twoFactorRequired && data.challengeId
+                    ? { kind: "two_factor_required", challengeId: data.challengeId, expiresIn: data.expiresIn }
+                    : { ...data, kind: "login", message: "logging in..." },
             "Login failed",
+        );
+    }
+
+    /**
+     * Submits the second factor for a pending login challenge.
+     *
+     * @param request - The challenge id and a TOTP or recovery code.
+     * @returns A full login session on success, or an ErrorResponse on failure.
+     */
+    async verifyTwoFactor(request: TwoFactorVerifyRequest): Promise<TwoFactorVerifyResult> {
+        return this.handleResponse<LoginApiResponse, LoginResponse>(
+            httpClient.post("/auth/2fa/verify", request),
+            (data) => ({ ...data, kind: "login", message: "logging in..." }),
+            "Verification failed",
+        );
+    }
+
+    /**
+     * Starts TOTP enrollment for the authenticated user.
+     *
+     * @param accessToken - The current session access token.
+     * @returns Provisioning data for the authenticator app, or an ErrorResponse.
+     */
+    async setupTotp(accessToken: string): Promise<TwoFactorSetupResult> {
+        return this.handleResponse<Omit<TwoFactorSetupResponse, "kind">, TwoFactorSetupResponse>(
+            httpClient.post("/account/2fa/totp/setup", null, bearer(accessToken)),
+            (data) => ({ ...data, kind: "two_factor_setup" }),
+            "Could not start two-factor setup",
+        );
+    }
+
+    /**
+     * Confirms TOTP enrollment with a first valid code and returns recovery codes once.
+     *
+     * @param accessToken - The current session access token.
+     * @param code - The 6-digit code from the authenticator app.
+     * @returns Recovery codes on success, or an ErrorResponse.
+     */
+    async confirmTotp(accessToken: string, code: string): Promise<TwoFactorConfirmResult> {
+        return this.handleResponse<Omit<RecoveryCodesResponse, "kind">, RecoveryCodesResponse>(
+            httpClient.post("/account/2fa/totp/confirm", { code }, bearer(accessToken)),
+            (data) => ({ recoveryCodes: data.recoveryCodes, kind: "recovery_codes" }),
+            "Could not confirm two-factor setup",
+        );
+    }
+
+    /**
+     * Disables TOTP after re-authenticating with a current valid code.
+     *
+     * @param accessToken - The current session access token.
+     * @param code - The 6-digit code from the authenticator app.
+     * @returns A successful logout-style acknowledgement, or an ErrorResponse.
+     */
+    async disableTotp(accessToken: string, code: string): Promise<{ success: true } | ErrorResponse> {
+        return this.handleResponse<void, { success: true }>(
+            httpClient.post("/account/2fa/totp/disable", { code }, bearer(accessToken)),
+            () => ({ success: true }),
+            "Could not disable two-factor authentication",
+        );
+    }
+
+    /**
+     * Reads whether the authenticated user has an enabled second factor.
+     *
+     * @param accessToken - The current session access token.
+     * @returns The 2FA status, or an ErrorResponse.
+     */
+    async twoFactorStatus(accessToken: string): Promise<TwoFactorStatusResult> {
+        return this.handleResponse<{ enabled: boolean }, TwoFactorStatusResult>(
+            httpClient.get("/account/2fa/status", bearer(accessToken)),
+            (data) => ({ enabled: data.enabled, kind: "two_factor_status" }),
+            "Could not load two-factor status",
         );
     }
 

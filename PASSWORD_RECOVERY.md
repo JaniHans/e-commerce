@@ -577,10 +577,14 @@ docker      .env (root)    injected by docker-compose.yml (env_file: .env); Comp
 No secret is hardcoded; see `.env.example` for the full list.
 
 ```text
-Required for startup:   JWT_ACCESS_SECRET, POSTGRES_USER, POSTGRES_PASSWORD, SPRING_DATASOURCE_URL
+Required for startup:   JWT_ACCESS_SECRET, POSTGRES_USER, POSTGRES_PASSWORD, SPRING_DATASOURCE_URL,
+                        TWO_FACTOR_ENCRYPTION_KEY (base64, 256-bit)
 Required only in prod:  SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD (Google App Password),
-                        SPRING_PROFILES_ACTIVE=prod
-Have defaults:          PASSWORD_RESET_*, SPRING_MAIL_HOST/PORT, OAUTH_*_REDIRECT_URL,
+                        SPRING_PROFILES_ACTIVE=prod, OAUTH_*_REDIRECT_URL, PASSWORD_RESET_FRONTEND_URL
+                        (these two have no default in application.properties; only
+                        application-dev.properties, active when no profile is set, supplies the
+                        localhost fallback)
+Have defaults:          PASSWORD_RESET_TOKEN_EXPIRY/EMAIL_FROM/EMAIL_SUBJECT, SPRING_MAIL_HOST/PORT,
                         SPRING_MAIL_USERNAME/PASSWORD (empty -> dev starts without SMTP)
 ```
 

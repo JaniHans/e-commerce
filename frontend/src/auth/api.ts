@@ -172,6 +172,22 @@ class AuthApi {
     }
 
     /**
+     * Regenerates recovery codes after re-authenticating with a current valid code.
+     * Invalidates all previously issued (unused) codes.
+     *
+     * @param accessToken - The current session access token.
+     * @param code - The 6-digit code from the authenticator app.
+     * @returns Freshly generated recovery codes, to be shown exactly once, or an ErrorResponse.
+     */
+    async regenerateRecoveryCodes(accessToken: string, code: string): Promise<TwoFactorConfirmResult> {
+        return this.handleResponse<Omit<RecoveryCodesResponse, "kind">, RecoveryCodesResponse>(
+            httpClient.post("/account/2fa/recovery-codes", { code }, bearer(accessToken)),
+            (data) => ({ recoveryCodes: data.recoveryCodes, kind: "recovery_codes" }),
+            "Could not regenerate recovery codes",
+        );
+    }
+
+    /**
      * Reads whether the authenticated user has an enabled second factor.
      *
      * @param accessToken - The current session access token.

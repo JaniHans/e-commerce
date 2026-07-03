@@ -146,6 +146,31 @@ public class TwoFactorEnrollmentService {
         recoveryCodeService.invalidateAll(userId);
     }
 
+    /**
+     * Regenerates recovery codes after re-authenticating with a current valid TOTP code.
+     * <p>
+     * Invalidates all previously issued (unused) codes, mirroring the enrollment/disable
+     * re-authentication requirement: regenerating a recovery mechanism is treated as carefully
+     * as enrollment itself.
+     * </p>
+     *
+     * @param userId the authenticated user id
+     * @param code the 6-digit code from the authenticator app
+     * @return freshly generated recovery codes, to be shown exactly once
+     * @throws TwoFactorException if 2FA is not enabled or the code is invalid
+     */
+    @Transactional
+    public List<String> regenerateRecoveryCodes(UUID userId, String code) {
+        TwoFactorCredential credential = credentialRepository
+                .findByUserIdAndTypeAndEnabledTrue(userId, TwoFactorType.TOTP)
+                .orElseThrow(TwoFactorException::notEnabled);
+        String secret = secretEncryptor.decrypt(credential.getSecretCiphertext());
+        if (!totpService.verifyCode(secret, code)) {
+            throw TwoFactorException.invalidCode();
+        }
+        return recoveryCodeService.regenerate(credential.getUser());
+    }
+
     private User loadUser(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));

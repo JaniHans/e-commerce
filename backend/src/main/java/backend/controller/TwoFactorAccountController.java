@@ -1,5 +1,6 @@
 package backend.controller;
 
+import backend.dto.twofactor.RecoveryCodesRegenerateRequest;
 import backend.dto.twofactor.RecoveryCodesResponse;
 import backend.dto.twofactor.TotpConfirmRequest;
 import backend.dto.twofactor.TotpDisableRequest;
@@ -60,6 +61,14 @@ public class TwoFactorAccountController {
             @RequestBody @Valid TotpDisableRequest request) {
         enrollmentService.disableTotp(currentUserId(jwt), request.code());
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/recovery-codes")
+    public ResponseEntity<RecoveryCodesResponse> regenerateRecoveryCodes(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody @Valid RecoveryCodesRegenerateRequest request) {
+        List<String> recoveryCodes = enrollmentService.regenerateRecoveryCodes(currentUserId(jwt), request.code());
+        return ResponseEntity.ok(new RecoveryCodesResponse(recoveryCodes));
     }
 
     private UUID currentUserId(Jwt jwt) {

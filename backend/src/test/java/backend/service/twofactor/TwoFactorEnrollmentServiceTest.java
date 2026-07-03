@@ -133,6 +133,54 @@ class TwoFactorEnrollmentServiceTest {
         verify(recoveryCodeService).invalidateAll(userId);
     }
 
+    @Test
+    void regenerateRecoveryCodesReturnsFreshCodesOnValidCode() {
+        UUID userId = UUID.randomUUID();
+        TwoFactorCredential credential = new TwoFactorCredential();
+        credential.setUser(userWithId(userId));
+        credential.setSecretCiphertext("cipher");
+        credential.setEnabled(true);
+        when(credentialRepository.findByUserIdAndTypeAndEnabledTrue(userId, TwoFactorType.TOTP))
+                .thenReturn(Optional.of(credential));
+        when(secretEncryptor.decrypt("cipher")).thenReturn("PLAINSECRET");
+        when(totpService.verifyCode("PLAINSECRET", "123456")).thenReturn(true);
+        when(recoveryCodeService.regenerate(credential.getUser())).thenReturn(List.of("C", "D"));
+
+        List<String> codes = enrollmentService.regenerateRecoveryCodes(userId, "123456");
+
+        assertThat(codes).containsExactly("C", "D");
+    }
+
+    @Test
+    void regenerateRecoveryCodesRejectsInvalidCode() {
+        UUID userId = UUID.randomUUID();
+        TwoFactorCredential credential = new TwoFactorCredential();
+        credential.setUser(userWithId(userId));
+        credential.setSecretCiphertext("cipher");
+        credential.setEnabled(true);
+        when(credentialRepository.findByUserIdAndTypeAndEnabledTrue(userId, TwoFactorType.TOTP))
+                .thenReturn(Optional.of(credential));
+        when(secretEncryptor.decrypt("cipher")).thenReturn("PLAINSECRET");
+        when(totpService.verifyCode("PLAINSECRET", "000000")).thenReturn(false);
+
+        assertThatThrownBy(() -> enrollmentService.regenerateRecoveryCodes(userId, "000000"))
+                .isInstanceOf(TwoFactorException.class);
+
+        verify(recoveryCodeService, never()).regenerate(any(User.class));
+    }
+
+    @Test
+    void regenerateRecoveryCodesRejectsWhenNotEnabled() {
+        UUID userId = UUID.randomUUID();
+        when(credentialRepository.findByUserIdAndTypeAndEnabledTrue(userId, TwoFactorType.TOTP))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.regenerateRecoveryCodes(userId, "123456"))
+                .isInstanceOf(TwoFactorException.class);
+
+        verify(recoveryCodeService, never()).regenerate(any(User.class));
+    }
+
     private static User userWithId(UUID userId) {
         User user = new User();
         user.setId(userId);

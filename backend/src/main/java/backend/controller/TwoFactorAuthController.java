@@ -6,10 +6,12 @@ import backend.dto.login.user.RefreshTokenDto;
 import backend.dto.twofactor.TwoFactorVerifyRequest;
 import backend.entity.User;
 import backend.repository.UserRepository;
+import backend.security.twofactor.TwoFactorVerifyRateLimiter;
 import backend.service.AuthCookieService;
 import backend.service.JwtTokenService;
 import backend.service.RefreshTokenService;
 import backend.service.twofactor.TwoFactorChallengeService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +42,7 @@ public class TwoFactorAuthController {
     private final RefreshTokenService refreshTokenService;
     private final AuthCookieService authCookieService;
     private final JwtProperties jwtProperties;
+    private final TwoFactorVerifyRateLimiter rateLimiter;
 
     public TwoFactorAuthController(
             TwoFactorChallengeService challengeService,
@@ -47,19 +50,23 @@ public class TwoFactorAuthController {
             JwtTokenService jwtTokenService,
             RefreshTokenService refreshTokenService,
             AuthCookieService authCookieService,
-            JwtProperties jwtProperties) {
+            JwtProperties jwtProperties,
+            TwoFactorVerifyRateLimiter rateLimiter) {
         this.challengeService = challengeService;
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenService = refreshTokenService;
         this.authCookieService = authCookieService;
         this.jwtProperties = jwtProperties;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/auth/2fa/verify")
     public ResponseEntity<LoginResponse> verify(
             @RequestBody @Valid TwoFactorVerifyRequest request,
+            HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
+        rateLimiter.checkAndRecord(httpRequest.getRemoteAddr());
         UUID userId = challengeService.verifyAndConsume(request.challengeId(), request.code());
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));

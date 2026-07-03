@@ -55,4 +55,12 @@ public class TwoFactorProperties {
     /** Number of adjacent time steps (before and after the current one) accepted for clock drift. */
     @Min(0)
     private int verificationWindow;
+
+    /** Maximum {@code /api/auth/2fa/verify} attempts allowed per client IP within {@link #verifyRateLimitWindow}. */
+    @Min(1)
+    private int verifyRateLimitMaxAttempts;
+
+    /** Sliding time window over which {@link #verifyRateLimitMaxAttempts} is enforced per client IP. */
+    @NotNull
+    private Duration verifyRateLimitWindow;
 }

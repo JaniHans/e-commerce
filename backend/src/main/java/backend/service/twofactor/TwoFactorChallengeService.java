@@ -4,7 +4,7 @@ import backend.config.TwoFactorProperties;
 import backend.entity.TwoFactorCredential;
 import backend.entity.TwoFactorLoginChallenge;
 import backend.enums.TwoFactorType;
-import backend.exception.TwoFactorException;
+import backend.exception.TwoFactorChallengeException;
 import backend.repository.TwoFactorCredentialRepository;
 import backend.repository.TwoFactorLoginChallengeRepository;
 import backend.security.RefreshTokenGenerator;
@@ -84,19 +84,19 @@ public class TwoFactorChallengeService {
      * @param challengeId the transport challenge id supplied by the client
      * @param code the TOTP or recovery code
      * @return the resolved user id when verification succeeds
-     * @throws TwoFactorException if the challenge is invalid/expired/exhausted or the code is wrong
+     * @throws TwoFactorChallengeException if the challenge is invalid/expired/exhausted or the code is wrong
      */
     @Transactional
     public UUID verifyAndConsume(String challengeId, String code) {
         TwoFactorLoginChallenge challenge = findActiveChallenge(challengeId);
         Instant now = Instant.now();
         if (challenge.getConsumedAt() != null || challenge.getExpiresAt().isBefore(now)) {
-            throw TwoFactorException.invalidChallenge();
+            throw TwoFactorChallengeException.invalidChallenge();
         }
         if (challenge.getFailureCount() >= properties.getMaxFailures()) {
             challenge.setConsumedAt(now);
             challengeRepository.save(challenge);
-            throw TwoFactorException.invalidChallenge();
+            throw TwoFactorChallengeException.invalidChallenge();
         }
         if (!verifyCode(challenge.getUserId(), code)) {
             challenge.setFailureCount(challenge.getFailureCount() + 1);
@@ -106,7 +106,7 @@ public class TwoFactorChallengeService {
             challengeRepository.save(challenge);
             logger.info("Failed 2FA verification for user {} (failures={})",
                     challenge.getUserId(), challenge.getFailureCount());
-            throw TwoFactorException.invalidCode();
+            throw TwoFactorChallengeException.invalidCode();
         }
         challenge.setConsumedAt(now);
         challengeRepository.save(challenge);
@@ -120,10 +120,10 @@ public class TwoFactorChallengeService {
             challengeHash = RefreshTokenGenerator.hashToken(
                     RefreshTokenGenerator.transportedTokenToBytes(challengeId));
         } catch (IllegalArgumentException exception) {
-            throw TwoFactorException.invalidChallenge();
+            throw TwoFactorChallengeException.invalidChallenge();
         }
         return challengeRepository.findByChallengeHash(challengeHash)
-                .orElseThrow(TwoFactorException::invalidChallenge);
+                .orElseThrow(TwoFactorChallengeException::invalidChallenge);
     }
 
     private boolean verifyCode(UUID userId, String code) {

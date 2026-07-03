@@ -543,23 +543,42 @@ How these resolve the conflict:
 - RFC 6238/4226: constrain the actual code verification at /api/auth/2fa/verify.
 ```
 
-## Open Decisions (Still To Decide)
+## Decided
 
 ```text
-1. Correlator: confirm Option A (stateful challenge) vs Option B (stateless pre-auth token).
-   Current lean: Option A.
-2. LoginResponse shape: confirm fields. Proposed: add boolean twoFactorRequired (+ optional
+1. Correlator: confirm Option A (stateful challenge)
+2. LoginResponse shape: confirm fields. add boolean twoFactorRequired (+ optional
    challengeId; accessToken null/empty when 2FA required). Decide whether to keep one DTO or
    introduce a separate TwoFactorRequiredResponse / sealed LoginOutcome type.
 3. Where the "2FA enabled" flag is read: confirm how SecurityUser / JpaUserDetailsService
    loads the enabled state from two_factor_credential without bloating the User entity.
-4. Transaction boundary: should challenge creation live inside AuthService.login (make it
-   @Transactional) or in a dedicated TwoFactorChallengeService with its own boundary?
-5. Challenge lifetime, max failure count, and rate-limit thresholds (concrete numbers).
+4. Transaction boundary: lives in a dedicated TwoFactorChallengeService with its own boundary
+5. Challenge lifetime 60 seconds, max failure count - 5, and rate-limit thresholds (concrete numbers).
 6. OAuth path: whether app-level 2FA also applies after Google OAuth (see "Backend Flow:
-   OAuth Login With 2FA Enabled"); converge it on the same challenge mechanism.
+   OAuth Login With 2FA Enabled"); Yes it does
 7. SecurityConfig: exact rule for /api/auth/2fa/verify (permitAll + challengeId) and ensuring
    no pre-2FA credential can reach anyRequest().authenticated() endpoints.
 8. Frontend: confirm kind discriminated-union usage and that AuthProvider is not populated
-   during the pending 2FA state.
+   during the pending 2FA state. Authprovider wont populate during pending 2FA state. There must be a discrimanted union field that is received from AuthToken that decides 2fa is required
 ```
+
+## Status update (2026-07-03): ADMIN + confirmed-2FA policy explicitly deferred
+
+`2FA-review.md` (P1-2) flagged that `2FA-plan.md` §16/§18 require ADMIN accounts to have
+confirmed 2FA before promotion, but no code enforces this today.
+
+Investigation: there is currently no code path anywhere in the backend that promotes a user to
+`Role.ADMIN` (no admin-promotion endpoint/service exists yet). `Role.ADMIN` is only ever assigned
+by direct database seeding today. Consequently there is no promotion call site to hook a
+"require confirmed 2FA first" check into, and adding one now would mean guessing at an interface
+that does not exist.
+
+Decision: explicitly deferred, not implemented in this pass. This must be picked up as part of
+whichever change first introduces an ADMIN-promotion path, at which point that change should:
+
+```text
+- reject promotion to ADMIN unless TwoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)
+- (optionally) reject login for an existing ADMIN whose 2FA was later disabled, per §16/§18
+```
+
+This status line should be removed once that enforcement lands alongside the promotion path.

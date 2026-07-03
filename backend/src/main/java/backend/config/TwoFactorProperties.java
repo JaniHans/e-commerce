@@ -43,4 +43,16 @@ public class TwoFactorProperties {
     /** Number of recovery codes generated when 2FA is enabled or codes are regenerated. */
     @Min(1)
     private int recoveryCodeCount;
+
+    /** RFC 6238 time-step size in seconds used to derive the TOTP counter. */
+    @Min(1)
+    private int timeStepSeconds;
+
+    /** Number of digits in a generated/verified TOTP code. */
+    @Min(6)
+    private int codeDigits;
+
+    /** Number of adjacent time steps (before and after the current one) accepted for clock drift. */
+    @Min(0)
+    private int verificationWindow;
 }

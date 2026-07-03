@@ -27,10 +27,6 @@ public class TotpService {
 
     private static final String HMAC_ALGORITHM = "HmacSHA1";
     private static final int SECRET_BYTES = 20;
-    private static final int TIME_STEP_SECONDS = 30;
-    private static final int DIGITS = 6;
-    private static final int MODULO = 1_000_000;
-    private static final int VERIFICATION_WINDOW = 1;
 
     private final TwoFactorProperties properties;
     private final SecureRandom secureRandom = new SecureRandom();
@@ -64,8 +60,8 @@ public class TotpService {
                 + "?secret=" + base32Secret
                 + "&issuer=" + encode(issuer)
                 + "&algorithm=SHA1"
-                + "&digits=" + DIGITS
-                + "&period=" + TIME_STEP_SECONDS;
+                + "&digits=" + properties.getCodeDigits()
+                + "&period=" + properties.getTimeStepSeconds();
     }
 
     /**
@@ -80,13 +76,14 @@ public class TotpService {
             return false;
         }
         String normalized = code.trim();
-        if (!normalized.matches("\\d{6}")) {
+        if (!normalized.matches("\\d{" + properties.getCodeDigits() + "}")) {
             return false;
         }
         byte[] key = Base32.decode(base32Secret);
         long currentStep = stepFor(Instant.now());
         byte[] expectedBytes = normalized.getBytes(StandardCharsets.UTF_8);
-        for (int offset = -VERIFICATION_WINDOW; offset <= VERIFICATION_WINDOW; offset++) {
+        int window = properties.getVerificationWindow();
+        for (int offset = -window; offset <= window; offset++) {
             String candidate = formatCode(generateForStep(key, currentStep + offset));
             if (MessageDigest.isEqual(candidate.getBytes(StandardCharsets.UTF_8), expectedBytes)) {
                 return true;
@@ -112,7 +109,7 @@ public class TotpService {
     }
 
     private long stepFor(Instant time) {
-        return Math.floorDiv(time.getEpochSecond(), (long) TIME_STEP_SECONDS);
+        return Math.floorDiv(time.getEpochSecond(), (long) properties.getTimeStepSeconds());
     }
 
     private int generateForStep(byte[] key, long step) {
@@ -126,14 +123,18 @@ public class TotpService {
                     | ((hash[truncationOffset + 1] & 0xFF) << 16)
                     | ((hash[truncationOffset + 2] & 0xFF) << 8)
                     | (hash[truncationOffset + 3] & 0xFF);
-            return binary % MODULO;
+            return binary % modulo();
         } catch (NoSuchAlgorithmException | InvalidKeyException exception) {
             throw new IllegalStateException("Unable to compute TOTP code", exception);
         }
     }
 
+    private int modulo() {
+        return (int) Math.pow(10, properties.getCodeDigits());
+    }
+
     private String formatCode(int code) {
-        return String.format("%0" + DIGITS + "d", code);
+        return String.format("%0" + properties.getCodeDigits() + "d", code);
     }
 
     private String encode(String value) {

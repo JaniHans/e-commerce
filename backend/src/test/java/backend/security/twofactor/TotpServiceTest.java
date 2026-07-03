@@ -19,6 +19,9 @@ class TotpServiceTest {
     void setUp() {
         TwoFactorProperties properties = new TwoFactorProperties();
         properties.setIssuer("NaturalMente Amati");
+        properties.setTimeStepSeconds(30);
+        properties.setCodeDigits(6);
+        properties.setVerificationWindow(1);
         totpService = new TotpService(properties);
     }
 

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as React from "react";
 import { useNavigate } from "react-router";
+import qrcode from "qrcode-generator";
 import { authApi } from "../auth/api.ts";
 import { useAuth } from "../context/useAuth.ts";
 
@@ -21,6 +22,7 @@ function TwoFactorSetupPage() {
     const [stage, setStage] = useState<SetupStage>("loading");
     const [secret, setSecret] = useState("");
     const [otpauthUri, setOtpauthUri] = useState("");
+    const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
     const [code, setCode] = useState("");
     const [recoveryCodes, setRecoveryCodes] = useState<readonly string[]>([]);
     const [errorMessage, setErrorMessage] = useState("");
@@ -45,6 +47,17 @@ function TwoFactorSetupPage() {
         }
         void startSetup();
     }, [accessToken]);
+
+    useEffect(() => {
+        if (otpauthUri.length === 0) {
+            setQrCodeDataUrl("");
+            return;
+        }
+        const qr = qrcode(0, "M");
+        qr.addData(otpauthUri);
+        qr.make();
+        setQrCodeDataUrl(qr.createDataURL(6, 8));
+    }, [otpauthUri]);
 
     async function handleConfirm(event: React.SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -90,16 +103,23 @@ function TwoFactorSetupPage() {
                 {stage === "scan" && (
                     <form onSubmit={handleConfirm} className="mt-4 space-y-5">
                         <p className="text-sm text-stone-600">
-                            Add this key to your authenticator app (Google Authenticator, 1Password, etc.),
+                            Scan this QR code with your authenticator app (Google Authenticator, 1Password, etc.),
                             then enter the generated 6-digit code to finish.
                         </p>
+                        {qrCodeDataUrl.length > 0 && (
+                            <div className="flex justify-center">
+                                <img
+                                    src={qrCodeDataUrl}
+                                    alt="QR code encoding the two-factor authenticator setup URI"
+                                    className="h-48 w-48 rounded-md border border-amber-100 bg-white p-2"
+                                />
+                            </div>
+                        )}
                         <div>
-                            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">Setup key</span>
+                            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">
+                                Can&apos;t scan? Enter this key manually
+                            </span>
                             <code className="mt-1 block break-all rounded-md bg-amber-50 px-3 py-2 text-sm text-stone-900">{secret}</code>
-                        </div>
-                        <div>
-                            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">otpauth URI</span>
-                            <code className="mt-1 block break-all rounded-md bg-amber-50 px-3 py-2 text-xs text-stone-700">{otpauthUri}</code>
                         </div>
                         <div>
                             <label htmlFor="code" className="block text-sm font-semibold text-stone-800">Authenticator code</label>

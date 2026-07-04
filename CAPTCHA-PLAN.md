@@ -197,6 +197,11 @@ LoginPage          obtains captchaToken only when policy requires it
 
 Do not store CAPTCHA tokens in `AuthProvider` — they are per-action artifacts, not session state.
 
+Optional frontend cooldowns (for example disabling the submit button for 5 seconds
+after a login/register attempt) can be added later for UX/backpressure, but they
+are not security controls. The backend CAPTCHA verification and backend rate
+limits remain authoritative.
+
 ## Environment
 
 Add to `.env.example` (currently only has Google OAuth + JWT + mail vars):
@@ -252,13 +257,18 @@ OAuth login, refresh, and logout flows are unaffected
 ## Decisions Needed
 
 ```text
-D1 reCAPTCHA version: v3 (score-based, invisible) recommended vs. v2 checkbox.
-D2 Invalid-captcha status: 400 (recommended, treat as bad request) vs. 403.
+D1 DECIDED: use reCAPTCHA v3 (score-based, invisible) for registration and
+   forgot-password CAPTCHA. Login CAPTCHA remains off until D3 conditions exist.
+D2 DECIDED: invalid captcha returns 400 Bad Request with a dedicated exception
+   handler and security log metadata for abuse correlation, without logging the
+   raw token, provider secret, or sensitive PII.
    Note: GlobalExceptionHandler currently maps AuthorizationDeniedException to 401,
    so reusing 403 semantics needs an explicit new handler.
-D3 Login CAPTCHA timing: keep off until rate limiting/failure counters exist (recommended)
-   vs. always-on optional token now.
-D4 Rate limiting backend: in-memory bucket (simple, single instance) vs. Redis (scalable).
+D3 DECIDED: keep login CAPTCHA off until rate limiting / failure counters exist;
+   do not add always-on login CAPTCHA now.
+D4 DECIDED: use in-memory rate limiting first. Redis can replace it later if the
+   app moves to multiple backend instances or shared Redis infrastructure is
+   introduced for product/image caching.
 ```
 
 ## Permission Request (per AGENTS.md)
@@ -279,3 +289,6 @@ CAPTCHA can be disabled via configuration for local tests.
 Backend tests cover enabled/disabled/provider-failure cases.
 Frontend types and API calls include the captcha token only where needed.
 ```
+
+### IMPORTANT
+- Always run a maven clean and install and never commit anything before everything runs and builds.

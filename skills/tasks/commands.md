@@ -14,6 +14,6 @@
 - Command `migrate`
     - create new migrations file `backend/src/main/resources/db/migration`
     - update and add new migrations based on the entities and compare with the existing migrations files
-    - run the backend validation directly from the `backend` directory with `./mvnw spring-boot:run` to check if we do not have any exceptions; do not run the backend through Docker, do not use Docker extension files, do not create temporary databases, and do not add extra `.env` handling for this migration check
+    - run the backend validation through the backend Maven Wrapper with `cd backend && ./mvnw spring-boot:run` to check if we do not have any exceptions; on Windows PowerShell use `Push-Location backend; .\mvnw.cmd spring-boot:run; Pop-Location`; do not run the backend through Docker, do not use Docker extension files, do not create temporary databases, and do not add extra `.env` handling for this migration check
     - run migration file to see we have no compilation errors, always compare the entities but never change them
     - only change the flyway migration file

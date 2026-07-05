@@ -291,4 +291,4 @@ Frontend types and API calls include the captcha token only where needed.
 ```
 
 ### IMPORTANT
-- Always run a maven clean and install and never commit anything before everything runs and builds.
+- Always run backend clean install through the backend Maven Wrapper (`cd backend && ./mvnw clean install`) and never commit anything before everything runs and builds.

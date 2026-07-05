@@ -30,10 +30,10 @@ public class TwoFactorSecretEncryptor {
     private final SecureRandom secureRandom = new SecureRandom();
 
     public TwoFactorSecretEncryptor(TwoFactorProperties properties) {
-        byte[] keyBytes = Base64.getDecoder().decode(properties.getEncryptionKey());
+        byte[] keyBytes = Base64.getDecoder().decode(properties.getEncryptionKey()); //base64 input format not hexadecimal string
         if (keyBytes.length != 16 && keyBytes.length != 24 && keyBytes.length != 32) {
             throw new IllegalStateException(
-                    "app.two-factor.encryption-key must be a Base64-encoded 128/192/256-bit AES key");
+                    "app.two-factor.encryption-key must be a Base64-encoded 128/192/256-bit AES key " + properties.getEncryptionKey() + keyBytes);
         }
         this.secretKey = new SecretKeySpec(keyBytes, "AES");
     }

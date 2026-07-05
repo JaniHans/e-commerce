@@ -51,8 +51,9 @@ The backend runs on `http://localhost:8080`.
 PowerShell:
 
 ```powershell
-cd backend
+Push-Location backend
 .\mvnw.cmd test
+Pop-Location
 ```
 
 ## API Documentation
@@ -62,3 +63,13 @@ TBD.
 ## Deployment
 
 TBD.
+
+## Setting up 2FA with POSTMAN 
+- use a normal login endpoint to receive JWT
+- perform POST request on /totp/setup, receive secret to set up your account with the site in google authenticator app
+- /totp/confirm and receive recovery codes
+
+## Logging in with 2FA with POSTMAN
+- use a normal login endpoint again and mark down the challenge id
+- call /auth/2fa/verify with {challengeId: from the login response, code : googleauthenticator onetime passwod}
+- receiving once again an authenticated session

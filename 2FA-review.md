@@ -10,8 +10,8 @@ Date: 2026-07-03
 
 | Check                             | Result                                                                                                                       |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `./mvnw compile` (backend)        | Passed, no errors                                                                                                            |
-| `./mvnw test` (backend)           | 78/78 tests passed, 0 failures, 0 errors                                                                                     |
+| `cd backend && ./mvnw compile`    | Passed, no errors                                                                                                            |
+| `cd backend && ./mvnw test`       | 78/78 tests passed, 0 failures, 0 errors                                                                                     |
 | `tsc -b && vite build` (frontend) | Passed, no errors                                                                                                            |
 | Frontend automated tests          | None configured (no `npm test` script); the plan scoped frontend verification as manual testing, so this is not a regression |
 
@@ -62,7 +62,7 @@ Date: 2026-07-03
 
 ## Summary
 
-The core security design (correlator pattern, delayed token/cookie issuance, at-rest secret encryption, hashed single-use recovery codes) matches the carefully reasoned decisions in `2FA.md` and `2FA-plan.md`, and everything currently in the branch compiles and passes its existing tests. All P1–P3 findings above have been addressed except the ADMIN+2FA policy, which is explicitly deferred until an ADMIN-promotion code path exists (see `2FA.md`). The backend test suite grew from 78 to 101 passing tests as part of closing these gaps; `./mvnw test` and `npm run build` (frontend) were re-verified after every change.
+The core security design (correlator pattern, delayed token/cookie issuance, at-rest secret encryption, hashed single-use recovery codes) matches the carefully reasoned decisions in `2FA.md` and `2FA-plan.md`, and everything currently in the branch compiles and passes its existing tests. All P1-P3 findings above have been addressed except the ADMIN+2FA policy, which is explicitly deferred until an ADMIN-promotion code path exists (see `2FA.md`). The backend test suite grew from 78 to 101 passing tests as part of closing these gaps; `cd backend && ./mvnw test` and `npm run build` (frontend) were re-verified after every change.
 
 ### Also addressed in this pass (outside the review findings above)
 

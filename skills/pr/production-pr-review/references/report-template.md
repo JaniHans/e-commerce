@@ -39,7 +39,7 @@ Then still include residual risks and verification status.
 List commands run and outcomes:
 
 ```text
-Command: mvn test
+Command: cd backend && ./mvnw test
 Result: Passed/Failed/Not run
 Notes: Relevant failure or reason not run.
 ```

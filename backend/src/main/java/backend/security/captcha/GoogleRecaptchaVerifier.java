@@ -19,7 +19,6 @@ public class GoogleRecaptchaVerifier implements CaptchaVerifier {
 
     private static final String SITE_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 
-    private final RestClient.Builder restClientBuilder;
     private final CaptchaProperties captchaProperties;
 
     @Override
@@ -32,7 +31,7 @@ public class GoogleRecaptchaVerifier implements CaptchaVerifier {
         }
 
         try {
-            GoogleRecaptchaResponse response = restClientBuilder.build()
+            GoogleRecaptchaResponse response = RestClient.create()
                     .post()
                     .uri(SITE_VERIFY_URL)
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)

@@ -198,7 +198,7 @@ ALTER TABLE two_factor_login_challenge
 ```
 
 > Migrations are forward-only and must be validated locally with
-> `./mvnw spring-boot:run` from `backend` (per `skills/tasks/commands.md` `migrate`),
+> `cd backend && ./mvnw spring-boot:run` (per `skills/tasks/commands.md` `migrate`),
 > never via Docker, and entities must match — never edit existing migrations.
 
 ---
@@ -548,7 +548,7 @@ Per AGENTS.md (security/db domain changes need permission):
 
 ```text
 1.  Add config: TwoFactorProperties + properties values + encryption key wiring.
-2.  Add migrations V11/V12/V13; validate with ./mvnw spring-boot:run from backend.
+2.  Add migrations V11/V12/V13; validate with `cd backend && ./mvnw spring-boot:run`.
 3.  Add entities + repositories.
 4.  TotpService + TwoFactorSecretCipher (+ unit tests, no persistence).
 5.  RecoveryCodeService.

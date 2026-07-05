@@ -236,7 +236,7 @@ This workstream is currently building the authority and role foundation that Goo
 - [x] Keep the frontend callback as backend-to-React handoff only: `http://localhost:5173/oauth/callback`.
 - [ ] Finish moving `JwtEncoder` and `JwtDecoder` out of `SecurityConfig` into a real `JwtConfig` with the needed Spring configuration annotations.
 - [ ] Remove the duplicate JWT bean methods and unused JWT imports from `SecurityConfig`.
-- [ ] Re-run `./mvnw spring-boot:run` from `backend` after fixing local datasource environment precedence and the JWT configuration split.
+- [ ] Re-run `cd backend && ./mvnw spring-boot:run` after fixing local datasource environment precedence and the JWT configuration split.
 - [ ] Replace OAuth account-linking email checks that load a full `User` entity with existence-oriented repository queries.
 - [ ] Review bidirectional `@OneToOne` mappings around `User`, `Authority`, `Address`, `Profile`, `PasswordCredential`, and `GuestUser` before SC-3 is treated as production-ready.
 

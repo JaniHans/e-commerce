@@ -123,6 +123,39 @@ docker compose up --build
 ```
 The backend uses the port configured by `server.port` in `backend/src/main/resources/application.properties`.
 
+### 3. Product catalog dev data (optional)
+
+For browsing products with images locally, also start MinIO and copy the media env vars from `.env.example` into both `.env` files:
+
+```powershell
+docker compose up -d postgres minio
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+On first startup with `app.seed.enabled=true` (default in dev), the backend seeds:
+
+- Categories: `Candles`, `Decorations`
+- Four sample products with `product_image` rows
+- Placeholder image objects in MinIO
+
+Reset local catalog data:
+
+```powershell
+docker compose down -v
+docker compose up -d postgres minio
+```
+
+Public catalog endpoints (GET only):
+
+- `GET /api/products`
+- `GET /api/products/{id}`
+- `GET /api/categories`
+
+Admin write endpoints require `ADMIN` authority under `/api/admin/products/**`.
+
+Image storage design: see [D3-OVERVIEW.md](D3-OVERVIEW.md).
+
 ## How To Run Tests
 
 PowerShell:

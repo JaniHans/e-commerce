@@ -1,7 +1,7 @@
 package backend.service;
 
 import backend.config.PasswordRecoveryProperties;
-import backend.entity.Dimension;
+import backend.dto.passwordrecovery.PasswordResetRequestMetadata;
 import backend.entity.PasswordCredential;
 import backend.entity.PasswordResetToken;
 import backend.entity.User;
@@ -42,7 +42,7 @@ public class PasswordRecoveryService {
     private final CaptchaService captchaService;
 
     @Transactional
-    public String requestReset(String email, String captchaToken, Dimension.PasswordResetRequestMetadata metadata) {
+    public String requestReset(String email, String captchaToken, PasswordResetRequestMetadata metadata) {
         captchaService.verifyForgotPassword(captchaToken, metadata.ipAddress());
         String normalizedEmail = normalizeEmail(email);
         Optional<User> optionalUser = userRepository.findUserByEmail(normalizedEmail);

@@ -1,0 +1,75 @@
+package backend.controller;
+
+import backend.dto.product.FacetResponse;
+import backend.dto.product.PageResponse;
+import backend.dto.product.ProductDetailResponse;
+import backend.dto.product.ProductSummaryResponse;
+import backend.enums.ProductSort;
+import backend.service.product.ProductQueryService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    private final ProductQueryService productQueryService;
+
+    public ProductController(ProductQueryService productQueryService) {
+        this.productQueryService = productQueryService;
+    }
+
+    @GetMapping
+    public ResponseEntity<PageResponse<ProductSummaryResponse>> listProducts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false, defaultValue = "relevance") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(productQueryService.searchProducts(
+                q,
+                brand,
+                categoryId,
+                minPrice,
+                maxPrice,
+                parseSort(sort),
+                page,
+                size
+        ));
+    }
+
+    @GetMapping("/facets")
+    public ResponseEntity<FacetResponse> getFacets(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice) {
+        return ResponseEntity.ok(productQueryService.getFacets(q, brand, categoryId, minPrice, maxPrice));
+    }
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<ProductDetailResponse> getProduct(@PathVariable BigInteger productId) {
+        return ResponseEntity.ok(productQueryService.getProduct(productId));
+    }
+
+    private ProductSort parseSort(String sort) {
+        return switch (sort.toLowerCase()) {
+            case "price_asc" -> ProductSort.PRICE_ASC;
+            case "price_desc" -> ProductSort.PRICE_DESC;
+            case "rating" -> ProductSort.RATING;
+            case "relevance" -> ProductSort.RELEVANCE;
+            default -> throw new IllegalArgumentException("Unsupported sort value: " + sort);
+        };
+    }
+}

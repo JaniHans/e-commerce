@@ -4,7 +4,7 @@ import backend.dto.login.user.ForgotPasswordRequest;
 import backend.dto.login.user.ForgotPasswordResponse;
 import backend.dto.login.user.ResetPasswordRequest;
 import backend.dto.login.user.ResetPasswordResponse;
-import backend.entity.Dimension;
+import backend.dto.passwordrecovery.PasswordResetRequestMetadata;
 import backend.service.PasswordRecoveryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -30,7 +30,7 @@ public class PasswordRecoveryController {
     public ResponseEntity<ForgotPasswordResponse> forgotPassword(
             @RequestBody @Valid ForgotPasswordRequest forgotPasswordRequest,
             HttpServletRequest request) {
-        Dimension.PasswordResetRequestMetadata metadata = new Dimension.PasswordResetRequestMetadata(
+        PasswordResetRequestMetadata metadata = new PasswordResetRequestMetadata(
                 request.getRemoteAddr(),
                 request.getHeader("User-Agent")
         );

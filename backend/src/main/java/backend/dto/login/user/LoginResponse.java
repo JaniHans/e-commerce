@@ -19,4 +19,14 @@ public class LoginResponse {
     private String message;
     private boolean status;
     private String authority;
+
+    /**
+     * Single backend source of truth signalling that the password step succeeded but a
+     * second factor is still required. When {@code true} no access token or refresh cookie
+     * is issued and {@link #challengeId} carries the server-minted correlator instead.
+     */
+    private boolean twoFactorRequired;
+
+    /** Short-lived, single-use correlator for {@code POST /api/auth/2fa/verify}. */
+    private String challengeId;
 }

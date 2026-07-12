@@ -9,6 +9,7 @@ import backend.repository.OAuthIdentityRepository;
 import backend.repository.UserRepository;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -68,9 +69,10 @@ public class OAuthAccountService {
             throw new BadCredentialsException("OAuth email is not verified");
         }
 
-        // Auto-linking by email alone is unsafe. Existing local accounts need an explicit linking flow later.
-        if (userRepository.existsUserByEmail(email)) {
-            throw new BadCredentialsException("OAuth account linking is required");
+        // Auto-linking by email alone is unsafe with unknown providers, google oauth is fine.
+        Optional<User> existingUser = userRepository.findUserByEmail(email);
+        if (existingUser.isPresent()) {
+            return existingUser.get();
         }
 
         // New Google-only users receive the normal application USER role, not Google-specific authorities.

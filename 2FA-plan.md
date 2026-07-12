@@ -18,6 +18,8 @@ Add **optional** two-factor authentication that a user enables themselves from
 frontend). 2FA must be:
 
 - Opt-in, never forced. Users without 2FA keep the exact current login behavior.
+- Mandatory for ADMIN accounts by policy: an account must have confirmed 2FA
+  before it is promoted to ADMIN.
 - Layered on top of the existing password login and Google OAuth login.
 - Built first as **TOTP** (RFC 6238 authenticator-app codes). WebAuthn/passkeys
   remain a possible later, stronger factor and are explicitly out of scope here.
@@ -106,6 +108,7 @@ Key existing building blocks to reuse rather than reinvent:
 | --- | --- | --- |
 | First factor | TOTP (RFC 6238) | Implementable on current stack; no WebAuthn ceremony. |
 | Storage location | Separate tables, not columns on `User`/`Authority` | Keeps the aggregate clean; matches `PasswordCredential`/`PasswordResetToken` style. |
+| ADMIN requirement | Require confirmed 2FA before ADMIN promotion | Avoids a special "setup-only admin session" path and ensures every ADMIN login goes through MFA. |
 | Secret protection | Encrypt secret at rest (AES-GCM) with a key from config | OWASP: protect the shared secret. |
 | Recovery | Hashed single-use recovery codes, shown once | OWASP/NIST recovery requirement. |
 | Login challenge | DB-backed, hashed, short-lived, single-use, rate-limited | Mirrors the project's DB-token approach (`RefreshToken`, `PasswordResetToken`). |
@@ -195,7 +198,7 @@ ALTER TABLE two_factor_login_challenge
 ```
 
 > Migrations are forward-only and must be validated locally with
-> `./mvnw spring-boot:run` from `backend` (per `skills/tasks/commands.md` `migrate`),
+> `cd backend && ./mvnw spring-boot:run` (per `skills/tasks/commands.md` `migrate`),
 > never via Docker, and entities must match — never edit existing migrations.
 
 ---
@@ -325,6 +328,8 @@ authenticate password as today
 if TwoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId):
     challengeId = TwoFactorChallengeService.createChallenge(userId)
     return TwoFactorRequiredResult(challengeId, expiresIn)   // NO token, NO cookie
+else if user has ADMIN role:
+    reject login as policy violation; ADMIN accounts must enroll 2FA before promotion
 else:
     return current LoginResponse (unchanged)
 ```
@@ -332,6 +337,10 @@ else:
 `AuthController.login` then only issues the refresh cookie when the result is a
 full `LoginResponse`; for the 2FA-required result it returns the challenge body
 with **no** `Set-Cookie`.
+
+Admin accounts are not given a temporary setup-only session during login. The
+promotion path must enforce that a user has already confirmed 2FA before their
+role becomes ADMIN.
 
 ---
 
@@ -397,6 +406,8 @@ Constraints:
 ```text
 - Stay stateless; no server HTTP session is introduced.
 - ADMIN must NOT be able to read another user's TOTP secret or recovery codes.
+- ADMIN promotion must require already-confirmed 2FA; do not create a privileged
+  2FA setup exception during login.
 - /api/auth/2fa/verify must be rate-limited (per challenge failureCount + ideally per IP).
 ```
 
@@ -495,6 +506,8 @@ Backend:
 ```text
 - login without 2FA returns LoginResponse + sets refresh cookie (regression)
 - login with 2FA returns two_factor_required, NO cookie, NO access token
+- ADMIN login without confirmed 2FA is rejected; ADMIN promotion should require
+  confirmed 2FA before the role is assigned
 - valid TOTP at /2fa/verify returns session + sets cookie
 - recovery code works exactly once; second use fails
 - invalid code increments failure_count; over cap rejects
@@ -524,8 +537,9 @@ Per AGENTS.md (security/db domain changes need permission):
 2. SecurityConfig: permitAll /api/auth/2fa/verify; protect /api/account/2fa/**.  [ ] approve
 3. Modify AuthService.login + AuthController.login to fork on 2FA.    [ ] approve
 4. Extend OAuth2LoginSuccessHandler for app-level 2FA after OAuth.    [ ] approve
-5. Add TOTP library dependency (recommended: java-otp).              [ ] approve
-6. At-rest secret encryption key handling (env/secret).             [ ] approve
+5. Enforce confirmed 2FA before ADMIN promotion/login.               [ ] approve
+6. Add TOTP library dependency (recommended: java-otp).              [ ] approve
+7. At-rest secret encryption key handling (env/secret).             [ ] approve
 ```
 
 ---
@@ -534,7 +548,7 @@ Per AGENTS.md (security/db domain changes need permission):
 
 ```text
 1.  Add config: TwoFactorProperties + properties values + encryption key wiring.
-2.  Add migrations V11/V12/V13; validate with ./mvnw spring-boot:run from backend.
+2.  Add migrations V11/V12/V13; validate with `cd backend && ./mvnw spring-boot:run`.
 3.  Add entities + repositories.
 4.  TotpService + TwoFactorSecretCipher (+ unit tests, no persistence).
 5.  RecoveryCodeService.
@@ -554,6 +568,8 @@ Per AGENTS.md (security/db domain changes need permission):
 
 ```text
 - Users without 2FA keep identical login behavior (password + OAuth).
+- ADMIN accounts cannot receive an app session unless 2FA is enabled and
+  verified; ADMIN promotion requires confirmed 2FA first.
 - Users with 2FA get NO refresh cookie / access token before /2fa/verify success.
 - AuthProvider only ever stores fully authenticated sessions.
 - TOTP secret encrypted at rest, never returned after enrollment, never logged.

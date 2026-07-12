@@ -10,10 +10,15 @@ import backend.entity.PasswordCredential;
 import backend.entity.User;
 import backend.enums.Role;
 import backend.exception.DuplicateException;
+import backend.config.TwoFactorProperties;
 import backend.repository.AuthorityRepository;
 import backend.repository.PasswordCredentialRepository;
+import backend.repository.TwoFactorCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
+import backend.service.twofactor.TwoFactorChallengeService;
+
+import java.util.UUID;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -36,8 +41,12 @@ public class AuthService {
     private final UserRepository userRepository;
     private final AuthorityRepository authorityRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CaptchaService captchaService;
+    private final TwoFactorCredentialRepository twoFactorCredentialRepository;
+    private final TwoFactorChallengeService twoFactorChallengeService;
+    private final TwoFactorProperties twoFactorProperties;
 
-    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties) {
+    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties, CaptchaService captchaService, TwoFactorCredentialRepository twoFactorCredentialRepository, TwoFactorChallengeService twoFactorChallengeService, TwoFactorProperties twoFactorProperties) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.authorityRepository = authorityRepository;
@@ -45,6 +54,10 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.jwtProperties = jwtProperties;
+        this.captchaService = captchaService;
+        this.twoFactorCredentialRepository = twoFactorCredentialRepository;
+        this.twoFactorChallengeService = twoFactorChallengeService;
+        this.twoFactorProperties = twoFactorProperties;
     }
 
     private final JwtTokenService jwtTokenService;
@@ -61,15 +74,29 @@ public class AuthService {
         Authentication result = authenticationManager.authenticate(request);
 
         SecurityUser securityUser = (SecurityUser) result.getPrincipal();
+        UUID userId = securityUser.getId();
+
+        // 2FA gate: a user with an enabled second factor must not receive any app credential yet.
+        // The controller branches on twoFactorRequired and skips the refresh cookie entirely.
+        if (twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)) {
+            String challengeId = twoFactorChallengeService.createLoginChallenge(userId);
+            LoginResponse twoFactorResponse = new LoginResponse();
+            twoFactorResponse.setStatus(false);
+            twoFactorResponse.setMessage("Two-factor authentication required");
+            twoFactorResponse.setTwoFactorRequired(true);
+            twoFactorResponse.setChallengeId(challengeId);
+            twoFactorResponse.setExpiresIn(twoFactorProperties.getChallengeTtl().getSeconds());
+            return twoFactorResponse;
+        }
 
         String token = jwtTokenService.generateAccessTokenOnLogin(result);
 
-
-        return new LoginResponse(securityUser.getId().toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in", true, securityUser.getRole().toString());
+        return new LoginResponse(userId.toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in", true, securityUser.getRole().toString(), false, null);
 
     }
     @Transactional
-    public SignUpResponse register(SignUpRequest signUpRequest) {
+    public SignUpResponse register(SignUpRequest signUpRequest, String remoteIp) {
+        captchaService.verifyRegistration(signUpRequest.getCaptchaToken(), remoteIp);
 
         if (userRepository.existsUserByEmail(signUpRequest.getEmail())) {
             throw new DuplicateException("Email already exists");

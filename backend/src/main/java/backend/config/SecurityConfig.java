@@ -27,7 +27,7 @@ import java.util.Arrays;
 @Configuration
 @EnableWebSecurity
 @AllArgsConstructor
-@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class}) // registers config properties as Spring beans
+@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class}) // registers config properties as Spring beans
 public class SecurityConfig {
 
 
@@ -44,6 +44,8 @@ public class SecurityConfig {
                     // OAuth start and callback endpoints are handled by Spring Security filters, not controllers.
                     auth.requestMatchers(
                             "/api/auth/login",
+                            // Gated by the single-use challenge id, not by an app JWT, so it must be permitAll.
+                            "/api/auth/2fa/verify",
                             "/api/auth/register",
                             "/api/auth/refresh",
                             "/api/auth/password/forgot",
@@ -55,6 +57,8 @@ public class SecurityConfig {
                             "/login/oauth2/**"
                     ).permitAll();
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
+                    // 2FA enrollment/management requires a fully authenticated app session (USER or ADMIN).
+                    auth.requestMatchers("/api/account/2fa/**").hasAnyAuthority("USER", "ADMIN");
                     auth.requestMatchers("/api/profile/**", "/api/order-history/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();
                 })

@@ -1,5 +1,5 @@
 import {authApi} from "../auth/api.ts";
-import type {AuthResult, LoginRequest} from "../auth/types.ts";
+import type {LoginRequest, LoginResult} from "../auth/types.ts";
 import {useState} from "react";
 import * as React from "react";
 import {useAuth} from "../context/useAuth.ts";
@@ -80,7 +80,7 @@ function LoginPage() {
             password : password,
         };
 
-        const data : AuthResult  = await authApi.login(requestObject)
+        const data : LoginResult  = await authApi.login(requestObject)
 
             if (data.kind === "error") {
                 setErrorMessage(`${data.code} ${data.title} : ${data.message}`);
@@ -88,6 +88,12 @@ function LoginPage() {
                 setTimeout(() => {
                     setErrorMessage("");
                 }, 4000)
+                return;
+            }
+            if (data.kind === "two_factor_required") {
+                // Do NOT populate the auth context here: the session is not authenticated yet.
+                setIsLoading(false);
+                navigate("/2fa/verify", { state: { challengeId: data.challengeId, expiresIn: data.expiresIn } });
                 return;
             }
             if (data.kind === "login") {

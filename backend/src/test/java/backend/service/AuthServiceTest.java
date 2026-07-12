@@ -3,11 +3,13 @@ package backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.JwtProperties;
+import backend.config.TwoFactorProperties;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
@@ -16,11 +18,14 @@ import backend.entity.Authority;
 import backend.entity.PasswordCredential;
 import backend.entity.User;
 import backend.enums.Role;
+import backend.exception.CaptchaVerificationException;
 import backend.exception.DuplicateException;
 import backend.repository.AuthorityRepository;
 import backend.repository.PasswordCredentialRepository;
+import backend.repository.TwoFactorCredentialRepository;
 import backend.repository.UserRepository;
 import backend.security.SecurityUser;
+import backend.service.twofactor.TwoFactorChallengeService;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -56,12 +62,23 @@ class AuthServiceTest {
     @Mock
     private JwtTokenService jwtTokenService;
 
+    @Mock
+    private CaptchaService captchaService;
+
+    @Mock
+    private TwoFactorCredentialRepository twoFactorCredentialRepository;
+
+    @Mock
+    private TwoFactorChallengeService twoFactorChallengeService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         JwtProperties jwtProperties = new JwtProperties();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
+        TwoFactorProperties twoFactorProperties = new TwoFactorProperties();
+        twoFactorProperties.setChallengeTtl(Duration.ofSeconds(60));
         authService = new AuthService(
                 authenticationManager,
                 userRepository,
@@ -69,14 +86,28 @@ class AuthServiceTest {
                 authorityRepository,
                 passwordEncoder,
                 jwtTokenService,
-                jwtProperties
+                jwtProperties,
+                captchaService,
+                twoFactorCredentialRepository,
+                twoFactorChallengeService,
+                twoFactorProperties
         );
+    }
+
+    private static SecurityUser securityUser(UUID id) {
+        Authority authority = new Authority();
+        authority.setRole(Role.USER);
+        User user = new User();
+        user.setId(id);
+        user.setEmail("shopper@example.test");
+        user.setAuthority(authority);
+        return new SecurityUser(user, "bcrypt-hash");
     }
 
     @Test
     void registerCreatesUserWithEncodedPasswordAndTimestamp() {
         UUID id = UUID.randomUUID();
-        SignUpRequest request = new SignUpRequest("shopper@example.test", "ValidPassword123!");
+        SignUpRequest request = new SignUpRequest("shopper@example.test", "ValidPassword123!", "captcha-token");
         when(userRepository.existsUserByEmail(request.getEmail())).thenReturn(false);
         when(passwordEncoder.encode(request.getPassword())).thenReturn("bcrypt-hash");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
@@ -85,7 +116,7 @@ class AuthServiceTest {
             return user;
         });
 
-        SignUpResponse response = authService.register(request);
+        SignUpResponse response = authService.register(request, "127.0.0.1");
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
@@ -95,6 +126,7 @@ class AuthServiceTest {
         verify(passwordCredentialRepository).save(credentialCaptor.capture());
         PasswordCredential savedCredential = credentialCaptor.getValue();
 
+        verify(captchaService).verifyRegistration("captcha-token", "127.0.0.1");
         assertThat(savedUser.getEmail()).isEqualTo("shopper@example.test");
         assertThat(savedUser.getCreatedAt()).isNotNull();
         assertThat(savedCredential.getUser()).isSameAs(savedUser);
@@ -108,25 +140,70 @@ class AuthServiceTest {
 
     @Test
     void registerRejectsDuplicateEmail() {
-        SignUpRequest request = new SignUpRequest("shopper@example.test", "ValidPassword123!");
+        SignUpRequest request = new SignUpRequest("shopper@example.test", "ValidPassword123!", "captcha-token");
         when(userRepository.existsUserByEmail(request.getEmail())).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(request, "127.0.0.1"))
                 .isInstanceOf(DuplicateException.class)
                 .hasMessage("Email already exists");
 
+        verify(captchaService).verifyRegistration("captcha-token", "127.0.0.1");
         verify(userRepository, never()).save(any(User.class));
         verify(passwordCredentialRepository, never()).save(any(PasswordCredential.class));
     }
 
     @Test
-    void loginAuthenticatesAndReturnsBearerTokenMetadata() {
+    void registerRejectsInvalidCaptchaBeforePersistence() {
+        SignUpRequest request = new SignUpRequest("shopper@example.test", "ValidPassword123!", "bad-token");
+        doThrow(new CaptchaVerificationException())
+                .when(captchaService).verifyRegistration("bad-token", "127.0.0.1");
 
+        assertThatThrownBy(() -> authService.register(request, "127.0.0.1"))
+                .isInstanceOf(CaptchaVerificationException.class);
+
+        verify(userRepository, never()).existsUserByEmail(any());
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordCredentialRepository, never()).save(any(PasswordCredential.class));
+    }
+
+    @Test
+    void loginWithoutTwoFactorReturnsBearerTokenAndNoChallenge() {
+        UUID userId = UUID.randomUUID();
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
+        when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
+
+        LoginResponse response = authService.login(request);
+
+        assertThat(response.isTwoFactorRequired()).isFalse();
+        assertThat(response.getChallengeId()).isNull();
+        assertThat(response.getAccessToken()).isEqualTo("access-token");
+        assertThat(response.getId()).isEqualTo(userId.toString());
+        verify(twoFactorChallengeService, never()).createLoginChallenge(any(UUID.class));
+    }
+
+    @Test
+    void loginWithTwoFactorEnabledReturnsChallengeAndWithholdsToken() {
+        UUID userId = UUID.randomUUID();
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(true);
+        when(twoFactorChallengeService.createLoginChallenge(userId)).thenReturn("challenge-id");
+
+        LoginResponse response = authService.login(request);
+
+        assertThat(response.isTwoFactorRequired()).isTrue();
+        assertThat(response.getChallengeId()).isEqualTo("challenge-id");
+        assertThat(response.getAccessToken()).isNull();
+        verify(jwtTokenService, never()).generateAccessTokenOnLogin(any(Authentication.class));
     }
 
     @Test
     void loginPropagatesAuthenticationFailure() {
-        LoginRequest request = new LoginRequest("shopper@example.test", "wrong-password");
+        LoginRequest request = new LoginRequest("shopper@example.test", "wrong-password", null);
         when(authenticationManager.authenticate(any(Authentication.class)))
                 .thenThrow(new BadCredentialsException("bad credentials"));
 

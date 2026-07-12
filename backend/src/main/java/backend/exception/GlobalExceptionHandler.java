@@ -31,6 +31,38 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
     }
 
+    @ExceptionHandler(CaptchaVerificationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ProblemDetail captchaVerificationFailed(CaptchaVerificationException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
+        problemDetail.setTitle("CAPTCHA verification failed");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(TwoFactorRateLimitExceededException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ProblemDetail twoFactorRateLimitExceeded(TwoFactorRateLimitExceededException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getLocalizedMessage());
+        problemDetail.setTitle("Too many two-factor verification attempts");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(TwoFactorChallengeException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ProblemDetail twoFactorChallengeFailed(TwoFactorChallengeException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getLocalizedMessage());
+        problemDetail.setTitle("Two-factor verification failed");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(TwoFactorException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ProblemDetail twoFactorFailed(TwoFactorException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
+        problemDetail.setTitle("Two-factor authentication failed");
+        return problemDetail;
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ProblemDetail invalidAuthorization(AuthenticationException ex) {

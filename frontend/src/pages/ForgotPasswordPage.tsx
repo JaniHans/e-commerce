@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { authApi } from "../auth/api.ts";
 import type { ForgotPasswordRequest, PasswordRecoveryResult } from "../auth/types.ts";
+import { captchaProvider } from "../security/captcha/provider.ts";
 
 function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
@@ -19,7 +20,15 @@ function ForgotPasswordPage() {
         }
 
         setIsLoading(true);
-        const request: ForgotPasswordRequest = { email };
+        let captchaToken: string | undefined;
+        try {
+            captchaToken = await captchaProvider.execute("forgot_password");
+        } catch {
+            setIsLoading(false);
+            setErrorMessage("CAPTCHA verification could not be started. Try again.");
+            return;
+        }
+        const request: ForgotPasswordRequest = { email, captchaToken };
         const result: PasswordRecoveryResult = await authApi.requestPasswordReset(request);
         setIsLoading(false);
 

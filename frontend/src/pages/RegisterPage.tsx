@@ -40,11 +40,10 @@ function RegisterPage() {
         }
         return true;
     }
+
     function validatePassword(password : string, passwordTwo: string) : boolean {
 
-        //!TODO strong password requirement upperCase character and special character and or number
-
-        if (!isPasswordMatching(password, passwordTwo)) {
+        if (password !== passwordTwo) {
             setErrorMessage("Passwords are not matching");
             return false;
         }
@@ -66,9 +65,6 @@ function RegisterPage() {
         }
         return true;
     }
-    function isPasswordMatching(password : string, passwordTwo: string) : boolean {
-        return password === passwordTwo;
-    }
 
     const handleSubmit = async (e: React.SyntheticEvent) => {
         e.preventDefault();
@@ -85,7 +81,14 @@ function RegisterPage() {
         let captchaToken: string | undefined;
         try {
             captchaToken = await captchaProvider.execute("register");
-        } catch {
+            // #region agent log
+            fetch('http://127.0.0.1:7426/ingest/6a60227b-5432-4488-b50e-adcda68e8cbd',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'2ee3f2'},body:JSON.stringify({sessionId:'2ee3f2',location:'RegisterPage.tsx:handleSubmit:after-execute',message:'execute resolved',data:{hasToken:!!captchaToken,tokenLength:captchaToken?.length??0,hostname:window.location.hostname},timestamp:Date.now(),hypothesisId:'B,D'})}).catch(()=>{});
+            // #endregion
+        } catch (captchaError) {
+            console.log(captchaError)
+            // #region agent log
+            fetch('http://127.0.0.1:7426/ingest/6a60227b-5432-4488-b50e-adcda68e8cbd',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'2ee3f2'},body:JSON.stringify({sessionId:'2ee3f2',location:'RegisterPage.tsx:handleSubmit:captcha-catch',message:'captcha execute threw',data:{error:String(captchaError),hostname:window.location.hostname,origin:window.location.origin},timestamp:Date.now(),hypothesisId:'A,C,E'})}).catch(()=>{});
+            // #endregion
             setIsLoading(false);
             setErrorMessage("CAPTCHA verification could not be started. Try again.");
             return;
@@ -93,7 +96,7 @@ function RegisterPage() {
         const requestObject : RegisterRequest = {
             email : email,
             password : password,
-            captchaToken,
+            captchaToken: captchaToken,
         };
         console.log(requestObject)
         const data : AuthResult  = await authApi.register(requestObject)
@@ -145,6 +148,7 @@ function RegisterPage() {
                                 }}
                                 name="email"
                                 type="email"
+                                autoComplete="email"
                                 required
                                 className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                             />
@@ -165,7 +169,6 @@ function RegisterPage() {
                                     setPassword(e.target.value)
                                 }}
                                 required
-                                autoComplete="current-email"
                                 className="block w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-900 shadow-sm outline-none placeholder:text-stone-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
                             />
                         </div>
@@ -190,7 +193,7 @@ function RegisterPage() {
                         </div>
                     </div>
                     {isLoading ?
-                        <div role="status" className="flex w-full justify-center">
+                        <div className="flex w-full justify-center">
                             <svg aria-hidden="true" className="h-12 w-12 animate-spin fill-red-600 text-red-200"
                                  viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path

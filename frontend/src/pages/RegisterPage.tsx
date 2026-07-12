@@ -95,6 +95,7 @@ function RegisterPage() {
             password : password,
             captchaToken,
         };
+        console.log(requestObject)
         const data : AuthResult  = await authApi.register(requestObject)
 
         if (data.kind === "error") {

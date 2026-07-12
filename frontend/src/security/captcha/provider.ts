@@ -25,6 +25,7 @@ class GoogleRecaptchaProvider implements CaptchaProvider {
         }
 
         await loadGoogleRecaptchaScript(this.siteKey);
+
         const grecaptcha = window.grecaptcha;
         if (!grecaptcha) {
             throw new Error("Google reCAPTCHA did not initialize");
@@ -47,12 +48,17 @@ function loadGoogleRecaptchaScript(siteKey: string): Promise<void> {
     }
 
     scriptLoadPromise = new Promise((resolve, reject) => {
+        const fail = (error: Error) => {
+            scriptLoadPromise = undefined;
+            reject(error);
+        };
         const existingScript = document.getElementById(RECAPTCHA_SCRIPT_ID);
         if (existingScript) {
-            existingScript.addEventListener("load", () => resolve(), { once: true });
-            existingScript.addEventListener("error", () => reject(new Error("Failed to load Google reCAPTCHA")), {
-                once: true,
-            });
+            if (window.grecaptcha) {
+                resolve();
+                return;
+            }
+            fail(new Error("Google reCAPTCHA did not initialize"));
             return;
         }
 
@@ -61,8 +67,16 @@ function loadGoogleRecaptchaScript(siteKey: string): Promise<void> {
         script.async = true;
         script.defer = true;
         script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`;
-        script.addEventListener("load", () => resolve(), { once: true });
-        script.addEventListener("error", () => reject(new Error("Failed to load Google reCAPTCHA")), { once: true });
+        script.addEventListener("load", () => {
+            if (window.grecaptcha) {
+                resolve();
+                return;
+            }
+            fail(new Error("Google reCAPTCHA did not initialize"));
+        }, { once: true });
+        script.addEventListener("error", () => fail(new Error("Failed to load Google reCAPTCHA")), {
+            once: true,
+        });
         document.head.appendChild(script);
     });
 

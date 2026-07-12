@@ -18,9 +18,9 @@ public class CaptchaProperties {
     private boolean enabled;
 
     @NotBlank
-    private String provider = "google-recaptcha-v3";
+    private String provider;
 
-    private String secret = "";
+    private String secret;
 
     @DecimalMin("0.0")
     @DecimalMax("1.0")

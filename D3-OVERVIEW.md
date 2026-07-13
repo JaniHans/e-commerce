@@ -97,3 +97,4 @@ Storing only the key means switching MinIO → AWS S3 → CDN is a **configurati
 
 - **D3:** `object_key` in DB, URL in response DTO
 - **D5:** Backend-proxied multipart POST for admin upload
+- **S3 setup:** [S3-PRODUCT-IMAGES-SETUP.md](S3-PRODUCT-IMAGES-SETUP.md)

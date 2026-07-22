@@ -16,15 +16,15 @@
 -[x] Student can explain the chosen database's scalability features and how they support potential growth of the e-commerce platform.
 -[x] Student can explain ACID properties and their importance in e-commerce database design.
 -[x] An Entity Relationship Diagram (ERD) is provided, clearly showing entities, attributes, relationships, primary keys, foreign keys, cardinality, and modality.
--[ ] Student can demonstrate and explain the search implementation including database design and basic text search functionality.
+-[x] Student can demonstrate and explain the search implementation including database design and basic text search functionality.
 -[x] The product data model includes all required fields: id, name, description, price, stock quantity, category, brand, images, and weight/dimensions (in both metric and imperial units).
 
 
 ## Product Functionalty and Design
--[ ] Products are organized into categories with an intuitive browsing structure
--[ ] Faceted search is implemented, allowing users to refine result by product attributes )price range, brand, category=
--[ ] Product listing includes sorting options for relevance, price, and rating
--[ ] Product images are stored with proper file handling and basic serving functionality
+-[x] Products are organized into categories with an intuitive browsing structure
+-[x] Faceted search is implemented, allowing users to refine result by product attributes )price range, brand, category=
+-[x] Product listing includes sorting options for relevance, price, and rating
+-[x] Product images are stored with proper file handling and basic serving functionality
 
 ## Testing
 -[x] Automated test exist for Unit, API integration and Security tests converging auth and product catalog functionality

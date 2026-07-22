@@ -1,14 +1,14 @@
 # PROJECT OVERVIEW
 
 ## SECURITY
--[ ] email password and Oauth
--[ ] CAPTCHA
+-[x] email password and Oauth
+-[x] CAPTCHA
 -[x] JWT
 -[x] Access tokens stored in memory
 -[x] Refresh token rotation is implemented with single use validations
 -[x] Token revocation mechanism is in place for both access and refresh tokens
--[ ] Password recovery and reset functionality via email is implemented
--[ ] 2FA auth as an optional user enabled feature
+-[x] Password recovery and reset functionality via email is implemented
+-[x] 2FA auth as an optional user enabled feature
 -[x] Role based flow user, admin and guest_user or only user
 -[x] Input validation both client and server side for auth forms
 
@@ -36,9 +36,9 @@
 ## USAGE
 
 ### EXTRA
--[ ] Authentication system implementation quality, security measures, and user experience.
+-[x] Authentication system implementation quality, security measures, and user experience.
 -[x] Database design quality, ERD completeness, and adherence to ACID properties.
--[ ] Product catalog organization, search functionality, and filtering system implementation.
+-[x] Product catalog organization, search functionality, and filtering system implementation.
 -[x] Project application is containerized using Docker.
 The project uses Docker to containerize the application and its dependencies. Docker is the only host prerequisite - all other dependencies are managed within containers
 

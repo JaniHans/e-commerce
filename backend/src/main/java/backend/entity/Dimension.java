@@ -1,18 +1,23 @@
 package backend.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
-
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Embeddable
+@Getter
+@Setter
+@NoArgsConstructor
 public class Dimension {
 
-    private Integer width;
-    private Integer height;
+    @Column(name = "length_mm")
+    private Integer lengthMm;
 
-    protected Dimension() {
+    @Column(name = "width_mm")
+    private Integer widthMm;
 
-    }
-
-    public static record PasswordResetRequestMetadata(String ipAddress, String userAgent) {
-    }
+    @Column(name = "height_mm")
+    private Integer heightMm;
 }

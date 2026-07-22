@@ -6,6 +6,7 @@ import backend.security.oauth.OAuth2LoginSuccessHandler;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -27,7 +28,7 @@ import java.util.Arrays;
 @Configuration
 @EnableWebSecurity
 @AllArgsConstructor
-@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class}) // registers config properties as Spring beans
+@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class})
 public class SecurityConfig {
 
 
@@ -50,12 +51,12 @@ public class SecurityConfig {
                             "/api/auth/refresh",
                             "/api/auth/password/forgot",
                             "/api/auth/password/reset",
-                            "/api/products",
                             "/api/cart",
                             "/api/checkout",
                             "/oauth2/**",
                             "/login/oauth2/**"
                     ).permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").permitAll();
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
                     // 2FA enrollment/management requires a fully authenticated app session (USER or ADMIN).
                     auth.requestMatchers("/api/account/2fa/**").hasAnyAuthority("USER", "ADMIN");

@@ -4,10 +4,19 @@ info:
   version: 0.1.0
   summary: API contract for the i-love-shopping e-commerce backend.
   description: >
-    This OpenAPI document describes the current implemented authentication
-    endpoints and the planned project-wide e-commerce API surface. Operations
-    marked with `x-implementation-status: planned` are documentation placeholders
-    and must not be treated as implemented backend routes yet.
+    This OpenAPI document describes the implemented backend surface and the
+    planned project-wide e-commerce API. Implemented areas include authentication,
+    password recovery, two-factor authentication (login verify and account
+    enrollment), public product catalog browsing (products, categories, facets),
+    and admin product management (create, bulk create, partial update, soft delete).
+    Each product has one image: admin write payloads use `imageKey` (S3 object key);
+    read responses expose a ready-to-use `imageUrl`. There is no multipart image
+    upload endpoint and no separate product-image resource table in the API.
+    Google OAuth login is handled by Spring Security filters at
+    `/oauth2/authorization/{provider}` and `/login/oauth2/code/{provider}` (not
+    listed as controller routes below). Operations marked with
+    `x-implementation-status: planned` are documentation placeholders and must
+    not be treated as implemented backend routes yet.
   license:
     name: Project documentation only
 servers:
@@ -16,6 +25,12 @@ servers:
 tags:
   - name: Auth
     description: Registration, login, refresh-token rotation, logout, and password recovery.
+  - name: TwoFactorAuth
+    description: Second-factor verification during login.
+  - name: Account
+    description: Authenticated account settings, including two-factor enrollment.
+  - name: Admin
+    description: Admin-only product management operations.
   - name: Demo
     description: Protected diagnostic route currently present in the backend.
   - name: Products
@@ -77,13 +92,16 @@ paths:
       tags: [Auth]
       operationId: loginUser
       x-implementation-status: implemented
-      summary: Authenticate and receive an access token.
+      summary: Authenticate and receive an access token or a 2FA challenge.
       description: >
         Authenticates an existing user with a username-or-email value and
-        password. On success, returns a bearer access token and sets a refresh
-        cookie. Current code sets the login refresh cookie with HttpOnly=true
-        and Secure=false; production hardening should keep HttpOnly enabled and
-        enable Secure for HTTPS environments.
+        password. On success without two-factor authentication, returns a bearer
+        access token and sets a refresh cookie. When two-factor authentication
+        is enabled, returns `twoFactorRequired: true` with a `challengeId` and
+        does not issue an access token or refresh cookie until
+        `POST /api/auth/2fa/verify` succeeds. Current code sets the login
+        refresh cookie with HttpOnly=true and Secure=false; production hardening
+        should keep HttpOnly enabled and enable Secure for HTTPS environments.
       requestBody:
         required: true
         content:
@@ -241,17 +259,159 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "500":
           $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/auth/2fa/verify:
+    post:
+      tags: [TwoFactorAuth]
+      operationId: verifyTwoFactor
+      x-implementation-status: implemented
+      summary: Complete login with a TOTP or recovery code.
+      description: >
+        Validates the single-use login challenge and second-factor code. On
+        success, returns the same login payload as a password-only login and
+        sets the refresh cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorVerifyRequest"
+      responses:
+        "200":
+          description: Second factor accepted; session established.
+          headers:
+            Set-Cookie:
+              description: Refresh token cookie named `refresh`.
+              schema:
+                type: string
+                example: refresh=opaque-refresh-token; Path=/; Max-Age=604800
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
+  /api/account/2fa/status:
+    get:
+      tags: [Account]
+      operationId: getTwoFactorStatus
+      x-implementation-status: implemented
+      summary: Get two-factor authentication status for the current user.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Two-factor status returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorStatusResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/account/2fa/totp/setup:
+    post:
+      tags: [Account]
+      operationId: setupTotp
+      x-implementation-status: implemented
+      summary: Start TOTP enrollment for the current user.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: TOTP setup payload returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpSetupResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+  /api/account/2fa/totp/confirm:
+    post:
+      tags: [Account]
+      operationId: confirmTotp
+      x-implementation-status: implemented
+      summary: Confirm TOTP enrollment with a valid code.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpConfirmRequest"
+      responses:
+        "200":
+          description: TOTP enabled; recovery codes returned once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/account/2fa/totp/disable:
+    post:
+      tags: [Account]
+      operationId: disableTotp
+      x-implementation-status: implemented
+      summary: Disable TOTP for the current user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpDisableRequest"
+      responses:
+        "204":
+          description: TOTP disabled; response body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/account/2fa/recovery-codes:
+    post:
+      tags: [Account]
+      operationId: regenerateRecoveryCodes
+      x-implementation-status: implemented
+      summary: Regenerate recovery codes for the current user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoveryCodesRegenerateRequest"
+      responses:
+        "200":
+          description: New recovery codes returned once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
   /api/products:
     get:
       tags: [Products]
       operationId: listProducts
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: List products with filtering, sorting, and pagination.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Size"
         - $ref: "#/components/parameters/SearchQuery"
-        - $ref: "#/components/parameters/Category"
+        - $ref: "#/components/parameters/CategoryIdQuery"
         - $ref: "#/components/parameters/Brand"
         - $ref: "#/components/parameters/MinPrice"
         - $ref: "#/components/parameters/MaxPrice"
@@ -262,15 +422,124 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProductListResponse"
+                $ref: "#/components/schemas/ProductSummaryPageResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-    post:
+  /api/products/facets:
+    get:
       tags: [Products]
-      operationId: createProduct
-      x-implementation-status: planned
+      operationId: getProductFacets
+      x-implementation-status: implemented
+      summary: Get facet counts for the current product filter set.
+      parameters:
+        - $ref: "#/components/parameters/SearchQuery"
+        - $ref: "#/components/parameters/CategoryIdQuery"
+        - $ref: "#/components/parameters/Brand"
+        - $ref: "#/components/parameters/MinPrice"
+        - $ref: "#/components/parameters/MaxPrice"
+      responses:
+        "200":
+          description: Facet counts returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacetResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+  /api/products/{productId}:
+    get:
+      tags: [Products]
+      operationId: getProduct
+      x-implementation-status: implemented
+      summary: Get one product by id.
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Product found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+  /api/categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      x-implementation-status: implemented
+      summary: List product categories.
+      responses:
+        "200":
+          description: Categories returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+  /api/categories/{categoryId}/products:
+    get:
+      tags: [Categories, Products]
+      operationId: listProductsByCategory
+      x-implementation-status: implemented
+      summary: List products for one category.
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/ProductSort"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Product page returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSummaryPageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+  /api/admin/categories:
+    post:
+      tags: [Admin, Categories]
+      operationId: createAdminCategory
+      x-implementation-status: implemented
+      summary: Create a product category.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreateRequest"
+      responses:
+        "201":
+          description: Category created.
+          headers:
+            Location:
+              description: URI of the created category resource.
+              schema:
+                type: string
+                example: /api/categories/1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+  /api/admin/products:
+    post:
+      tags: [Admin]
+      operationId: createAdminProduct
+      x-implementation-status: implemented
       summary: Create a product.
       security:
         - bearerAuth: []
@@ -283,44 +552,63 @@ paths:
       responses:
         "201":
           description: Product created.
+          headers:
+            Location:
+              description: URI of the created product resource.
+              schema:
+                type: string
+                example: /api/products/1001
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Product"
+                $ref: "#/components/schemas/ProductDetailResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
         "403":
           $ref: "#/components/responses/ForbiddenProblem"
-        "409":
-          $ref: "#/components/responses/ConflictProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-  /api/products/{productId}:
-    get:
-      tags: [Products]
-      operationId: getProduct
-      x-implementation-status: planned
-      summary: Get one product by id.
-      parameters:
-        - $ref: "#/components/parameters/ProductId"
+  /api/admin/products/bulk:
+    post:
+      tags: [Admin]
+      operationId: bulkCreateAdminProducts
+      x-implementation-status: implemented
+      summary: Create multiple products in one request.
+      description: >
+        Creates every product in a single database transaction. Bean validation runs
+        before any row is saved; a validation failure returns 400 and nothing is
+        persisted. If any category lookup fails during save, the entire batch rolls back.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkProductRequest"
       responses:
-        "200":
-          description: Product found.
+        "201":
+          description: Products created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Product"
-        "404":
-          $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-    put:
-      tags: [Products]
-      operationId: updateProduct
-      x-implementation-status: planned
-      summary: Replace product details.
+                $ref: "#/components/schemas/BulkProductResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+  /api/admin/products/{productId}:
+    patch:
+      tags: [Admin]
+      operationId: patchAdminProduct
+      x-implementation-status: implemented
+      summary: Partially update product details.
+      description: >
+        All fields in `ProductPatchRequest` are optional; omitted fields are left
+        unchanged. When any of `lengthMm`, `widthMm`, or `heightMm` is sent, the
+        backend merges the provided values with the product's existing dimensions.
       security:
         - bearerAuth: []
       parameters:
@@ -330,14 +618,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProductCreateRequest"
+              $ref: "#/components/schemas/ProductPatchRequest"
       responses:
         "200":
           description: Product updated.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Product"
+                $ref: "#/components/schemas/ProductDetailResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
         "401":
@@ -346,66 +634,28 @@ paths:
           $ref: "#/components/responses/ForbiddenProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
     delete:
-      tags: [Products]
-      operationId: deleteProduct
-      x-implementation-status: planned
-      summary: Remove or archive a product.
+      tags: [Admin]
+      operationId: deleteAdminProduct
+      x-implementation-status: implemented
+      summary: Soft-delete a product.
+      description: >
+        Sets `deletedAt` on the product row; the row is not removed from PostgreSQL.
+        Soft-deleted products are excluded from public catalog queries and return 404
+        on subsequent admin patch or delete attempts.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ProductId"
       responses:
         "204":
-          description: Product deleted or archived; response body is empty.
+          description: Product soft-deleted; response body is empty.
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
         "403":
           $ref: "#/components/responses/ForbiddenProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-  /api/categories:
-    get:
-      tags: [Categories]
-      operationId: listCategories
-      x-implementation-status: planned
-      summary: List product categories.
-      responses:
-        "200":
-          description: Categories returned.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Category"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
-  /api/categories/{categoryId}/products:
-    get:
-      tags: [Categories, Products]
-      operationId: listProductsByCategory
-      x-implementation-status: planned
-      summary: List products for one category.
-      parameters:
-        - $ref: "#/components/parameters/CategoryId"
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/Size"
-      responses:
-        "200":
-          description: Product page returned.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProductListResponse"
-        "404":
-          $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
   /api/cart:
     get:
       tags: [Cart]
@@ -632,7 +882,7 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "501":
           $ref: "#/components/responses/NotImplementedProblem"
-  /api/addresses:
+  /api/address:
     get:
       tags: [Profile]
       operationId: listAddresses
@@ -679,7 +929,7 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "501":
           $ref: "#/components/responses/NotImplementedProblem"
-  /api/addresses/{addressId}:
+  /api/address/{addressId}:
     put:
       tags: [Profile]
       operationId: updateAddress
@@ -787,16 +1037,17 @@ components:
       name: productId
       in: path
       required: true
+      description: Numeric product identifier (BigInteger serialized as string).
       schema:
         type: string
-        format: uuid
+        pattern: '^[0-9]+$'
     CategoryId:
       name: categoryId
       in: path
       required: true
       schema:
-        type: string
-        format: uuid
+        type: integer
+        format: int64
     CartItemId:
       name: cartItemId
       in: path
@@ -833,8 +1084,9 @@ components:
       schema:
         type: integer
         minimum: 1
-        maximum: 100
+        maximum: 50
         default: 20
+        description: Page size; values above 50 are clamped to 50 by the backend.
     SearchQuery:
       name: q
       in: query
@@ -842,12 +1094,14 @@ components:
       description: Full-text product search term.
       schema:
         type: string
-    Category:
-      name: category
+    CategoryIdQuery:
+      name: categoryId
       in: query
       required: false
+      description: Filter products by category id.
       schema:
-        type: string
+        type: integer
+        format: int64
     Brand:
       name: brand
       in: query
@@ -876,7 +1130,7 @@ components:
       required: false
       schema:
         type: string
-        enum: [relevance, price_asc, price_desc, rating_desc, newest]
+        enum: [relevance, price_asc, price_desc, rating]
         default: relevance
   responses:
     BadRequestProblem:
@@ -948,6 +1202,9 @@ components:
           minLength: 5
           maxLength: 64
           writeOnly: true
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     SignUpResponse:
       type: object
       required: [id, email, createdAt, created, message, authority]
@@ -981,16 +1238,21 @@ components:
           minLength: 5
           maxLength: 64
           writeOnly: true
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     LoginResponse:
       type: object
-      required: [id, accessToken, tokenType, expiresIn, message, status, authority]
+      required: [id, tokenType, expiresIn, message, status, authority, twoFactorRequired]
       properties:
         id:
           type: string
           format: uuid
         accessToken:
-          type: string
-          description: JWT access token.
+          type:
+            - string
+            - "null"
+          description: JWT access token. Null when `twoFactorRequired` is true.
         tokenType:
           type: string
           enum: [Bearer]
@@ -1006,6 +1268,14 @@ components:
         authority:
           type: string
           example: USER
+        twoFactorRequired:
+          type: boolean
+          description: When true, complete login via POST /api/auth/2fa/verify.
+        challengeId:
+          type:
+            - string
+            - "null"
+          description: Single-use correlator when twoFactorRequired is true.
     AuthResponse:
       type: object
       required: [accessToken, tokenType, expiresIn, message]
@@ -1029,6 +1299,9 @@ components:
           format: email
           minLength: 7
           maxLength: 64
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     ForgotPasswordResponse:
       type: object
       required: [message, success]
@@ -1061,44 +1334,109 @@ components:
         success:
           type: boolean
           example: true
-    Product:
+    TwoFactorVerifyRequest:
       type: object
-      required: [id, name, description, price, stockQuantity, category, brand, images, dimensions]
+      required: [challengeId, code]
+      properties:
+        challengeId:
+          type: string
+          description: Correlator returned by the login step when twoFactorRequired is true.
+        code:
+          type: string
+          description: TOTP code or recovery code.
+    TwoFactorStatusResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+    TotpSetupResponse:
+      type: object
+      required: [secret, otpauthUri, issuer]
+      properties:
+        secret:
+          type: string
+          description: Base32 shared secret for manual entry.
+        otpauthUri:
+          type: string
+          description: otpauth provisioning URI for QR rendering.
+        issuer:
+          type: string
+    TotpConfirmRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Six-digit code from the authenticator app.
+    TotpDisableRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Six-digit code from the authenticator app.
+    RecoveryCodesRegenerateRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Six-digit code from the authenticator app.
+    RecoveryCodesResponse:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+    ProductSummaryResponse:
+      type: object
+      required: [id, name, price, brand, ratingAvg, ratingCount]
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
         name:
-          type: string
-        description:
           type: string
         price:
           type: number
           format: double
           minimum: 0
-        stockQuantity:
-          type: integer
-          minimum: 0
-        category:
-          $ref: "#/components/schemas/Category"
         brand:
           type: string
-        images:
-          type: array
-          items:
-            type: string
-            format: uri
-        dimensions:
-          $ref: "#/components/schemas/Dimensions"
-        averageRating:
+        categoryId:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: Null when the product has no category assigned.
+        categoryName:
+          type:
+            - string
+            - "null"
+          description: Null when the product has no category assigned.
+        ratingAvg:
           type: number
           format: double
           minimum: 0
           maximum: 5
-    ProductCreateRequest:
+        ratingCount:
+          type: integer
+          minimum: 0
+        imageUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+    ProductDetailResponse:
       type: object
-      required: [name, description, price, stockQuantity, categoryId, brand, images, dimensions]
+      required: [id, name, description, price, stockQuantity, brand, ratingAvg, ratingCount, dimensions]
       properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
         name:
           type: string
         description:
@@ -1109,85 +1447,233 @@ components:
           minimum: 0
         stockQuantity:
           type: integer
+          format: int64
           minimum: 0
-        categoryId:
-          type: string
-          format: uuid
         brand:
           type: string
-        images:
-          type: array
-          minItems: 1
-          items:
-            type: string
-            format: uri
+        categoryId:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: Null when the product has no category assigned.
+        categoryName:
+          type:
+            - string
+            - "null"
+          description: Null when the product has no category assigned.
+        ratingAvg:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 5
+        ratingCount:
+          type: integer
+          minimum: 0
         dimensions:
-          $ref: "#/components/schemas/Dimensions"
-    ProductListResponse:
+          $ref: "#/components/schemas/DimensionsDto"
+        imageUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+          description: Public image URL built from configured media base URL and stored object key.
+    ProductSummaryPageResponse:
       type: object
-      required: [items, page, size, totalItems, totalPages]
+      required: [content, page, size, totalElements, totalPages]
       properties:
-        items:
+        content:
           type: array
           items:
-            $ref: "#/components/schemas/Product"
+            $ref: "#/components/schemas/ProductSummaryResponse"
         page:
           type: integer
         size:
           type: integer
-        totalItems:
+        totalElements:
           type: integer
+          format: int64
         totalPages:
           type: integer
-    Category:
+    CategoryCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    CategoryResponse:
       type: object
       required: [id, name]
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
         name:
           type: string
-        parentId:
-          type:
-            - string
-            - "null"
-          format: uuid
-    Dimensions:
+    FacetResponse:
+      type: object
+      required: [brands, categories]
+      properties:
+        brands:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetValueResponse"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacetValueResponse"
+    FacetValueResponse:
+      type: object
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+    DimensionsDto:
+      type: object
+      properties:
+        metric:
+          $ref: "#/components/schemas/MetricDimensionsDto"
+        imperial:
+          $ref: "#/components/schemas/ImperialDimensionsDto"
+    MetricDimensionsDto:
       type: object
       properties:
         weightGrams:
+          type: integer
+          minimum: 0
+        lengthMm:
+          type: integer
+          minimum: 0
+        widthMm:
+          type: integer
+          minimum: 0
+        heightMm:
+          type: integer
+          minimum: 0
+    ImperialDimensionsDto:
+      type: object
+      properties:
+        weightOz:
           type: number
           format: double
           minimum: 0
-        weightOunces:
+        lengthIn:
           type: number
           format: double
           minimum: 0
-        widthCm:
+        widthIn:
           type: number
           format: double
           minimum: 0
-        heightCm:
+        heightIn:
           type: number
           format: double
           minimum: 0
-        depthCm:
+    ProductCreateRequest:
+      type: object
+      required: [name, description, price, stockQuantity, brand, weightGrams, imageKey]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+        price:
           type: number
           format: double
           minimum: 0
-        widthInches:
+        stockQuantity:
+          type: integer
+          format: int64
+          minimum: 0
+        brand:
+          type: string
+          maxLength: 255
+        weightGrams:
+          type: integer
+          minimum: 0
+        lengthMm:
+          type: integer
+          minimum: 0
+        widthMm:
+          type: integer
+          minimum: 0
+        heightMm:
+          type: integer
+          minimum: 0
+        categoryId:
+          type: integer
+          format: int64
+        imageKey:
+          type: string
+          maxLength: 512
+          description: S3 object key for the product image (must already exist in the bucket).
+    ProductPatchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+        price:
           type: number
           format: double
           minimum: 0
-        heightInches:
-          type: number
-          format: double
+        stockQuantity:
+          type: integer
+          format: int64
           minimum: 0
-        depthInches:
-          type: number
-          format: double
+        brand:
+          type: string
+          maxLength: 255
+        weightGrams:
+          type: integer
           minimum: 0
+        lengthMm:
+          type: integer
+          minimum: 0
+        widthMm:
+          type: integer
+          minimum: 0
+        heightMm:
+          type: integer
+          minimum: 0
+        categoryId:
+          type: integer
+          format: int64
+        imageKey:
+          type: string
+          maxLength: 512
+          description: S3 object key for the product image (must already exist in the bucket).
+    BulkProductRequest:
+      type: object
+      required: [products]
+      properties:
+        products:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ProductCreateRequest"
+    BulkProductResponse:
+      type: object
+      required: [created, products]
+      properties:
+        created:
+          type: integer
+          minimum: 0
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductDetailResponse"
     Cart:
       type: object
       required: [id, items, subtotal]
@@ -1211,7 +1697,7 @@ components:
           format: uuid
         productId:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
         productName:
           type: string
         quantity:
@@ -1229,7 +1715,7 @@ components:
       properties:
         productId:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
         quantity:
           type: integer
           minimum: 1
@@ -1320,7 +1806,7 @@ components:
       properties:
         productId:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
         rating:
           type: integer
           minimum: 1
@@ -1336,7 +1822,7 @@ components:
           format: uuid
         productId:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
         rating:
           type: integer
           minimum: 1

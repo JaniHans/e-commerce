@@ -10,7 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.PasswordRecoveryProperties;
-import backend.entity.Dimension;
+import backend.dto.passwordrecovery.PasswordResetRequestMetadata;
 import backend.entity.PasswordCredential;
 import backend.entity.PasswordResetToken;
 import backend.entity.User;
@@ -101,7 +101,7 @@ class PasswordRecoveryServiceTest {
         String message = passwordRecoveryService.requestReset(
                 " Shopper@Example.Test ",
                 "captcha-token",
-                new Dimension.PasswordResetRequestMetadata("127.0.0.1", "JUnit")
+                new PasswordResetRequestMetadata("127.0.0.1", "JUnit")
         );
 
         ArgumentCaptor<PasswordResetToken> tokenCaptor = ArgumentCaptor.forClass(PasswordResetToken.class);
@@ -127,7 +127,7 @@ class PasswordRecoveryServiceTest {
         String message = passwordRecoveryService.requestReset(
                 "missing@example.test",
                 "captcha-token",
-                new Dimension.PasswordResetRequestMetadata(null, null)
+                new PasswordResetRequestMetadata(null, null)
         );
 
         assertThat(message).isEqualTo(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
@@ -144,7 +144,7 @@ class PasswordRecoveryServiceTest {
         String message = passwordRecoveryService.requestReset(
                 "google-only@example.test",
                 "captcha-token",
-                new Dimension.PasswordResetRequestMetadata(null, null)
+                new PasswordResetRequestMetadata(null, null)
         );
 
         assertThat(message).isEqualTo(PasswordRecoveryService.FORGOT_PASSWORD_MESSAGE);
@@ -160,7 +160,7 @@ class PasswordRecoveryServiceTest {
         assertThatThrownBy(() -> passwordRecoveryService.requestReset(
                 "shopper@example.test",
                 "bad-token",
-                new Dimension.PasswordResetRequestMetadata("127.0.0.1", "JUnit")
+                new PasswordResetRequestMetadata("127.0.0.1", "JUnit")
         )).isInstanceOf(CaptchaVerificationException.class);
 
         verify(userRepository, never()).findUserByEmail(anyString());

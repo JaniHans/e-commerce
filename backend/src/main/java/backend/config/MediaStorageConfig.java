@@ -1,6 +1,5 @@
 package backend.config;
 
-import backend.config.MediaStorageProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,10 +18,10 @@ public class MediaStorageConfig {
     public S3Client s3Client(MediaStorageProperties properties) {
         return S3Client.builder()
                 .endpointOverride(URI.create(properties.getEndpoint()))
-                .region(Region.US_EAST_1)
+                .region(Region.of(properties.getRegion()))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(properties.getAccessKey(), properties.getSecretKey())))
-                .forcePathStyle(true)
+                .forcePathStyle(properties.isPathStyle())
                 .build();
     }
 }

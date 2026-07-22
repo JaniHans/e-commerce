@@ -28,7 +28,7 @@ import java.util.Arrays;
 @Configuration
 @EnableWebSecurity
 @AllArgsConstructor
-@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class, SeedProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class})
 public class SecurityConfig {
 
 

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-public record ProductUpdateRequest(
+public record ProductPatchRequest(
         @Size(max = 255) String name,
         @Size(max = 2000) String description,
         @DecimalMin("0.0") BigDecimal price,
@@ -16,6 +16,7 @@ public record ProductUpdateRequest(
         @Min(0) Integer lengthMm,
         @Min(0) Integer widthMm,
         @Min(0) Integer heightMm,
-        Long categoryId
+        Long categoryId,
+        @Size(max = 512) String imageKey
 ) {
 }

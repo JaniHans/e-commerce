@@ -12,6 +12,6 @@ public record ProductSummaryResponse(
         String categoryName,
         BigDecimal ratingAvg,
         int ratingCount,
-        String primaryImageUrl
+        String imageUrl
 ) {
 }

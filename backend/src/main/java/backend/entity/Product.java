@@ -37,7 +37,7 @@ public class Product {
 
     @NotEmpty
     private String name;
-
+    @NotEmpty
     private String description;
 
     @NotNull
@@ -69,6 +69,9 @@ public class Product {
     @Column(name = "rating_count", nullable = false)
     private int ratingCount;
 
+    @Column(name = "image_object_key", length = 512)
+    private String imageObjectKey;
+
     private Instant createdAt;
     private Instant updatedAt;
     private Instant deletedAt;
@@ -81,9 +84,6 @@ public class Product {
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "product")
     private List<CartItem> cartItems = new ArrayList<>();
-
-    @OneToMany(fetch = FetchType.LAZY, mappedBy = "product")
-    private List<ProductImage> images = new ArrayList<>();
 
     @ManyToOne
     @JoinColumn(name = "inventory_id")

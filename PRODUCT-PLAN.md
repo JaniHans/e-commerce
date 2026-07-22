@@ -82,16 +82,9 @@ Build the public URL from a configured base (CDN/bucket) at read time.
 
 Rationale: keeps row size small and queries fast, avoids bloating backups/WAL, lets the bucket/CDN move without a data migration, and matches the Project 3 "CDN strategy for images" consideration in `PROJECT.md`.
 
-### Storage backend: S3 in prod, MinIO in dev
+### Storage backend: AWS S3
 
-To honour the "Docker is the only prerequisite" rule while still matching real AWS:
-
-```text
-Production / staging: AWS S3 (cheap tiers: S3 Standard, or S3 Standard-IA for cold images).
-Local / review:       MinIO (S3-compatible) added as a service in docker-compose.
-```
-
-The application talks to both through the **AWS SDK for Java v2 (`software.amazon.awssdk:s3`)** using an overridable endpoint. Only the endpoint/credentials/bucket differ between environments, injected as env vars (Twelve-Factor, same pattern already used for DB/JWT/mail in `docker-compose.yml`).
+All environments (local dev, staging, production) use **AWS S3** for product images via the AWS SDK for Java v2 (`software.amazon.awssdk:s3`). Credentials, bucket, region, and public base URL are injected as env vars (Twelve-Factor, same pattern as DB/JWT/mail in `docker-compose.yml`).
 
 ### Key vs. URL — recommendation
 
@@ -136,7 +129,7 @@ Bucket objects must never be executable as server-side code.
 
 ```text
 Catalog images are public, non-sensitive -> serve read-only.
-Dev: MinIO public read (or backend GET /api/products/{id}/images/{imageId} proxy).
+Dev: S3 public read (or backend GET /api/products/{id}/images/{imageId} proxy).
 Prod: CDN/bucket public read base URL in app.media.public-base-url (CDN hardening = Project 3).
 ```
 
@@ -231,7 +224,7 @@ dto/product/ ProductSummaryResponse, ProductDetailResponse, ProductImageResponse
 repository/  ProductRepository (+ JpaSpecificationExecutor<Product>), ProductImageRepository,
              CategoryRepository.
 service/     ProductQueryService (search/sort/facets), ProductCommandService (admin CRUD),
-             ProductImageStorageService (S3/MinIO put/delete + URL build), DimensionConverter.
+             ProductImageStorageService (S3 put/delete + URL build), DimensionConverter.
 spec/        ProductSpecifications (price range, brand, category, text).
 controller/  ProductController (public reads), AdminProductController (admin writes + image upload).
 config/      MediaStorageProperties (bucket, endpoint, public-base-url, max-size, allowed-types).
@@ -276,7 +269,7 @@ Queries: use JPA Specifications / parameterized queries only (no string-concaten
 Uploads: MIME+magic-byte allow-list, size cap, random keys, no SVG (see Image Storage section).
 Authorization: image upload/CRUD are ADMIN-only and verified at the service layer (no IDOR).
 Errors: RFC 9457 ProblemDetail, no internal details leaked (consistent with API-PLAN.md).
-Secrets: S3/MinIO credentials via env vars only, never hard-coded.
+Secrets: S3 credentials via env vars only, never hard-coded.
 ```
 
 ## Testing Plan (testing point 169; follows `skills/testing/testing.md`)
@@ -304,7 +297,7 @@ Security:
   Upload rejects spoofed content type (extension says png, bytes say something else).
 
 Manual (periodic):
-  End-to-end image upload via admin, confirm object lands in MinIO and renders from URL.
+  End-to-end image upload via admin, confirm object lands in S3 and renders from URL.
   Browse category tree and faceted filtering in the UI.
 ```
 
@@ -312,11 +305,11 @@ Manual (periodic):
 
 ```text
 1. Confirm decisions D1–D4 and the two permission asks (DB + SecurityConfig).
-2. Add MinIO service to docker-compose + MediaStorageProperties + AWS SDK v2 dependency.
+2. Configure MediaStorageProperties + AWS SDK v2 dependency for S3.
 3. Migration V11: product_image, category fix, dimension columns, rating aggregate, indexes.
 4. Update entities (Product, Category, new ProductImage); retire enum Category; seed categories.
 5. Product response/request DTOs (replace empty ProductDto) + DimensionConverter.
-6. ProductImageStorageService (S3/MinIO put/delete, URL build, validation).
+6. ProductImageStorageService (S3 put/delete, URL build, validation).
 7. ProductRepository + JpaSpecificationExecutor + ProductSpecifications (filters/sort).
 8. ProductQueryService (search, sort, facet counts) + public ProductController.
 9. ProductCommandService + AdminProductController (CRUD + image endpoints).
@@ -353,7 +346,7 @@ P2 Approve the SecurityConfig change (public catalog reads GET-only; product wri
 ```text
 Product model exposes id, name, description, price, stock, category, brand, images,
   weight/dimensions in BOTH metric and imperial.
-Images live in S3/MinIO; DB stores only object keys (no base64); URLs derived at read time.
+Images live in S3; DB stores only object keys (no base64); URLs derived at read time.
 Customers can browse categories and faceted-filter by price range, brand, and category.
 Listing supports sort by relevance, price, and rating.
 All catalog writes and image uploads are ADMIN-only; reads are public GET-only.

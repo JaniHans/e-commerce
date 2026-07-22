@@ -1,22 +1,21 @@
 package backend.service.product;
 
+import backend.dto.product.BulkProductRequest;
+import backend.dto.product.BulkProductResponse;
 import backend.dto.product.ProductCreateRequest;
 import backend.dto.product.ProductDetailResponse;
-import backend.dto.product.ProductImageResponse;
-import backend.dto.product.ProductUpdateRequest;
+import backend.dto.product.ProductPatchRequest;
 import backend.entity.Category;
 import backend.entity.Product;
-import backend.entity.ProductImage;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.CategoryRepository;
-import backend.repository.ProductImageRepository;
 import backend.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -24,45 +23,38 @@ public class ProductCommandService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
-    private final ProductImageRepository productImageRepository;
     private final DimensionConverter dimensionConverter;
-    private final ProductImageStorageService productImageStorageService;
     private final ProductMapper productMapper;
 
     public ProductCommandService(
             ProductRepository productRepository,
             CategoryRepository categoryRepository,
-            ProductImageRepository productImageRepository,
             DimensionConverter dimensionConverter,
-            ProductImageStorageService productImageStorageService,
             ProductMapper productMapper) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
-        this.productImageRepository = productImageRepository;
         this.dimensionConverter = dimensionConverter;
-        this.productImageStorageService = productImageStorageService;
         this.productMapper = productMapper;
     }
 
     @Transactional
     public ProductDetailResponse createProduct(ProductCreateRequest request) {
-        Product product = new Product();
-        product.setName(request.name());
-        product.setDescription(request.description());
-        product.setPrice(request.price());
-        product.setStockQuantity(request.stockQuantity());
-        product.setBrand(request.brand());
-        product.setWeightGrams(request.weightGrams());
-        product.setDimension(dimensionConverter.toEntity(request.lengthMm(), request.widthMm(), request.heightMm()));
-        product.setCategory(resolveCategory(request.categoryId()));
-        product.setCreatedAt(Instant.now());
-        product.setUpdatedAt(Instant.now());
-        Product saved = productRepository.save(product);
-        return productMapper.toDetail(saved, List.of());
+        Product saved = productRepository.save(toNewProduct(request));
+        return productMapper.toDetail(saved);
     }
 
     @Transactional
-    public ProductDetailResponse updateProduct(BigInteger productId, ProductUpdateRequest request) {
+    public BulkProductResponse bulkCreateProducts(BulkProductRequest request) {
+        List<ProductDetailResponse> created = new ArrayList<>();
+        for (ProductCreateRequest item : request.products()) {
+            Product saved = productRepository.save(toNewProduct(item));
+            created.add(productMapper.toDetail(saved));
+        }
+        return new BulkProductResponse(created.size(), created);
+    }
+
+    @Transactional
+    public ProductDetailResponse patchProduct(BigInteger productId, ProductPatchRequest request) {
         Product product = findActiveProduct(productId);
         if (request.name() != null) {
             product.setName(request.name());
@@ -97,9 +89,12 @@ public class ProductCommandService {
         if (request.categoryId() != null) {
             product.setCategory(resolveCategory(request.categoryId()));
         }
+        if (request.imageKey() != null) {
+            product.setImageObjectKey(request.imageKey());
+        }
         product.setUpdatedAt(Instant.now());
         Product saved = productRepository.save(product);
-        return productMapper.toDetail(saved, loadImages(saved.getId()));
+        return productMapper.toDetail(saved);
     }
 
     @Transactional
@@ -110,22 +105,20 @@ public class ProductCommandService {
         productRepository.save(product);
     }
 
-    @Transactional
-    public ProductImageResponse uploadImage(BigInteger productId, MultipartFile file, String altText, boolean primary) {
-        Product product = findActiveProduct(productId);
-        if (primary) {
-            clearPrimaryFlag(productId);
-        }
-        ProductImage image = productImageStorageService.store(product, file, altText, primary);
-        return productMapper.toImageResponse(image);
-    }
-
-    @Transactional
-    public void deleteImage(BigInteger productId, Long imageId) {
-        findActiveProduct(productId);
-        ProductImage image = productImageRepository.findByIdAndProductIdAndDeletedAtIsNull(imageId, productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Product image not found"));
-        productImageStorageService.deleteObject(image);
+    private Product toNewProduct(ProductCreateRequest request) {
+        Product product = new Product();
+        product.setName(request.name());
+        product.setDescription(request.description());
+        product.setPrice(request.price());
+        product.setStockQuantity(request.stockQuantity());
+        product.setBrand(request.brand());
+        product.setWeightGrams(request.weightGrams());
+        product.setDimension(dimensionConverter.toEntity(request.lengthMm(), request.widthMm(), request.heightMm()));
+        product.setCategory(resolveCategory(request.categoryId()));
+        product.setImageObjectKey(request.imageKey());
+        product.setCreatedAt(Instant.now());
+        product.setUpdatedAt(Instant.now());
+        return product;
     }
 
     private Product findActiveProduct(BigInteger productId) {
@@ -140,19 +133,5 @@ public class ProductCommandService {
         }
         return categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
-    }
-
-    private List<ProductImage> loadImages(BigInteger productId) {
-        return productImageRepository.findByProductIdAndDeletedAtIsNullOrderBySortOrderAsc(productId);
-    }
-
-    private void clearPrimaryFlag(BigInteger productId) {
-        List<ProductImage> images = productImageRepository.findByProductIdAndDeletedAtIsNullOrderBySortOrderAsc(productId);
-        for (ProductImage image : images) {
-            if (image.isPrimary()) {
-                image.setPrimary(false);
-                productImageRepository.save(image);
-            }
-        }
     }
 }

@@ -8,11 +8,9 @@ import backend.dto.product.ProductDetailResponse;
 import backend.dto.product.ProductSummaryResponse;
 import backend.entity.Category;
 import backend.entity.Product;
-import backend.entity.ProductImage;
 import backend.enums.ProductSort;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.CategoryRepository;
-import backend.repository.ProductImageRepository;
 import backend.repository.ProductRepository;
 import backend.spec.ProductSpecifications;
 import org.springframework.data.domain.Page;
@@ -34,17 +32,14 @@ public class ProductQueryService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final ProductRepository productRepository;
-    private final ProductImageRepository productImageRepository;
     private final CategoryRepository categoryRepository;
     private final ProductMapper productMapper;
 
     public ProductQueryService(
             ProductRepository productRepository,
-            ProductImageRepository productImageRepository,
             CategoryRepository categoryRepository,
             ProductMapper productMapper) {
         this.productRepository = productRepository;
-        this.productImageRepository = productImageRepository;
         this.categoryRepository = categoryRepository;
         this.productMapper = productMapper;
     }
@@ -77,7 +72,7 @@ public class ProductQueryService {
         );
 
         List<ProductSummaryResponse> content = productPage.getContent().stream()
-                .map(product -> productMapper.toSummary(product, loadImages(product.getId())))
+                .map(productMapper::toSummary)
                 .toList();
 
         return new PageResponse<>(
@@ -94,7 +89,7 @@ public class ProductQueryService {
         Product product = productRepository.findById(productId)
                 .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
-        return productMapper.toDetail(product, loadImages(productId));
+        return productMapper.toDetail(product);
     }
 
     @Transactional(readOnly = true)
@@ -138,10 +133,6 @@ public class ProductQueryService {
                 .toList();
 
         return new FacetResponse(brands, categories);
-    }
-
-    private List<ProductImage> loadImages(BigInteger productId) {
-        return productImageRepository.findByProductIdAndDeletedAtIsNullOrderBySortOrderAsc(productId);
     }
 
     private CategoryResponse toCategoryResponse(Category category) {

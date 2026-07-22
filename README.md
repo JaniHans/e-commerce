@@ -125,25 +125,21 @@ The backend uses the port configured by `server.port` in `backend/src/main/resou
 
 ### 3. Product catalog dev data (optional)
 
-For browsing products with images locally, also start MinIO and copy the media env vars from `.env.example` into both `.env` files:
+For browsing products with images locally, configure AWS S3 media env vars from `.env.example` in both `.env` files, upload images to the bucket, then create products through the admin API:
 
 ```powershell
-docker compose up -d postgres minio
+docker compose up -d postgres
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-On first startup with `app.seed.enabled=true` (default in dev), the backend seeds:
-
-- Categories: `Candles`, `Decorations`
-- Four sample products with `product_image` rows
-- Placeholder image objects in MinIO
+Use admin endpoints to create catalog data (single create, bulk, or patch). Each product requires an `imageKey` pointing at a file already present in S3.
 
 Reset local catalog data:
 
 ```powershell
 docker compose down -v
-docker compose up -d postgres minio
+docker compose up -d postgres
 ```
 
 Public catalog endpoints (GET only):

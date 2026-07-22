@@ -2,7 +2,6 @@ package backend.dto.product;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.List;
 
 public record ProductDetailResponse(
         BigInteger id,
@@ -16,6 +15,6 @@ public record ProductDetailResponse(
         BigDecimal ratingAvg,
         int ratingCount,
         DimensionsDto dimensions,
-        List<ProductImageResponse> images
+        String imageUrl
 ) {
 }

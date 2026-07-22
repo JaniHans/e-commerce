@@ -25,6 +25,11 @@ public class MediaStorageProperties {
     @NotBlank
     private String secretKey;
 
+    @NotBlank
+    private String region;
+
+    private boolean pathStyle;
+
     @Positive
     private long maxFileSize = 5_242_880L;
 
@@ -66,6 +71,22 @@ public class MediaStorageProperties {
 
     public void setSecretKey(String secretKey) {
         this.secretKey = secretKey;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public void setRegion(String region) {
+        this.region = region;
+    }
+
+    public boolean isPathStyle() {
+        return pathStyle;
+    }
+
+    public void setPathStyle(boolean pathStyle) {
+        this.pathStyle = pathStyle;
     }
 
     public long getMaxFileSize() {

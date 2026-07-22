@@ -8,7 +8,13 @@ info:
     planned project-wide e-commerce API. Implemented areas include authentication,
     password recovery, two-factor authentication (login verify and account
     enrollment), public product catalog browsing (products, categories, facets),
-    and admin product management. Operations marked with
+    and admin product management (create, bulk create, partial update, soft delete).
+    Each product has one image: admin write payloads use `imageKey` (S3 object key);
+    read responses expose a ready-to-use `imageUrl`. There is no multipart image
+    upload endpoint and no separate product-image resource table in the API.
+    Google OAuth login is handled by Spring Security filters at
+    `/oauth2/authorization/{provider}` and `/login/oauth2/code/{provider}` (not
+    listed as controller routes below). Operations marked with
     `x-implementation-status: planned` are documentation placeholders and must
     not be treated as implemented backend routes yet.
   license:
@@ -568,6 +574,10 @@ paths:
       operationId: bulkCreateAdminProducts
       x-implementation-status: implemented
       summary: Create multiple products in one request.
+      description: >
+        Creates every product in a single database transaction. Bean validation runs
+        before any row is saved; a validation failure returns 400 and nothing is
+        persisted. If any category lookup fails during save, the entire batch rolls back.
       security:
         - bearerAuth: []
       requestBody:
@@ -595,6 +605,10 @@ paths:
       operationId: patchAdminProduct
       x-implementation-status: implemented
       summary: Partially update product details.
+      description: >
+        All fields in `ProductPatchRequest` are optional; omitted fields are left
+        unchanged. When any of `lengthMm`, `widthMm`, or `heightMm` is sent, the
+        backend merges the provided values with the product's existing dimensions.
       security:
         - bearerAuth: []
       parameters:
@@ -624,14 +638,18 @@ paths:
       tags: [Admin]
       operationId: deleteAdminProduct
       x-implementation-status: implemented
-      summary: Delete a product.
+      summary: Soft-delete a product.
+      description: >
+        Sets `deletedAt` on the product row; the row is not removed from PostgreSQL.
+        Soft-deleted products are excluded from public catalog queries and return 404
+        on subsequent admin patch or delete attempts.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/ProductId"
       responses:
         "204":
-          description: Product deleted; response body is empty.
+          description: Product soft-deleted; response body is empty.
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
         "403":
@@ -864,7 +882,7 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "501":
           $ref: "#/components/responses/NotImplementedProblem"
-  /api/addresses:
+  /api/address:
     get:
       tags: [Profile]
       operationId: listAddresses
@@ -911,7 +929,7 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "501":
           $ref: "#/components/responses/NotImplementedProblem"
-  /api/addresses/{addressId}:
+  /api/address/{addressId}:
     put:
       tags: [Profile]
       operationId: updateAddress
@@ -1066,8 +1084,9 @@ components:
       schema:
         type: integer
         minimum: 1
-        maximum: 100
+        maximum: 50
         default: 20
+        description: Page size; values above 50 are clamped to 50 by the backend.
     SearchQuery:
       name: q
       in: query
@@ -1183,6 +1202,9 @@ components:
           minLength: 5
           maxLength: 64
           writeOnly: true
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     SignUpResponse:
       type: object
       required: [id, email, createdAt, created, message, authority]
@@ -1216,6 +1238,9 @@ components:
           minLength: 5
           maxLength: 64
           writeOnly: true
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     LoginResponse:
       type: object
       required: [id, tokenType, expiresIn, message, status, authority, twoFactorRequired]
@@ -1274,6 +1299,9 @@ components:
           format: email
           minLength: 7
           maxLength: 64
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     ForgotPasswordResponse:
       type: object
       required: [message, success]
@@ -1365,7 +1393,7 @@ components:
             type: string
     ProductSummaryResponse:
       type: object
-      required: [id, name, price, brand, categoryId, categoryName, ratingAvg, ratingCount]
+      required: [id, name, price, brand, ratingAvg, ratingCount]
       properties:
         id:
           type: string
@@ -1379,10 +1407,16 @@ components:
         brand:
           type: string
         categoryId:
-          type: integer
+          type:
+            - integer
+            - "null"
           format: int64
+          description: Null when the product has no category assigned.
         categoryName:
-          type: string
+          type:
+            - string
+            - "null"
+          description: Null when the product has no category assigned.
         ratingAvg:
           type: number
           format: double
@@ -1398,7 +1432,7 @@ components:
           format: uri
     ProductDetailResponse:
       type: object
-      required: [id, name, description, price, stockQuantity, brand, categoryId, categoryName, ratingAvg, ratingCount, dimensions, imageUrl]
+      required: [id, name, description, price, stockQuantity, brand, ratingAvg, ratingCount, dimensions]
       properties:
         id:
           type: string
@@ -1418,10 +1452,16 @@ components:
         brand:
           type: string
         categoryId:
-          type: integer
+          type:
+            - integer
+            - "null"
           format: int64
+          description: Null when the product has no category assigned.
         categoryName:
-          type: string
+          type:
+            - string
+            - "null"
+          description: Null when the product has no category assigned.
         ratingAvg:
           type: number
           format: double
@@ -1437,6 +1477,7 @@ components:
             - string
             - "null"
           format: uri
+          description: Public image URL built from configured media base URL and stored object key.
     ProductSummaryPageResponse:
       type: object
       required: [content, page, size, totalElements, totalPages]

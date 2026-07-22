@@ -150,7 +150,7 @@ Public catalog endpoints (GET only):
 
 Admin write endpoints require `ADMIN` authority under `/api/admin/products/**`.
 
-Image storage design: see [D3-OVERVIEW.md](D3-OVERVIEW.md).
+Product catalog architecture: see [docs/architecture/PRODUCT.md](docs/architecture/PRODUCT.md).
 
 ## How To Run Tests
 
@@ -164,7 +164,7 @@ cd ..
 
 ## API Documentation
 
-TBD.
+
 
 ## Deployment
 

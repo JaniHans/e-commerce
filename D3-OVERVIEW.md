@@ -82,13 +82,8 @@ Storing only the key means switching S3 bucket or CDN is a **configuration chang
 
 ## Local development setup
 
-1. Configure AWS S3 env vars in `.env` and `backend/.env` (see `.env.example`):
-   - `APP_MEDIA_ENDPOINT`
-   - `APP_MEDIA_BUCKET`
-   - `APP_MEDIA_PUBLIC_BASE_URL`
-   - `APP_MEDIA_ACCESS_KEY` / `APP_MEDIA_SECRET_KEY`
-   - `APP_MEDIA_REGION` / `APP_MEDIA_PATH_STYLE`
-2. Upload product images to the S3 bucket (console or CLI).
+1. Configure `APP_MEDIA_PUBLIC_BASE_URL` in `.env` and `backend/.env` (see `.env.example`).
+2. Upload product images to S3 (console or CLI).
 3. Create catalog data through admin API (`POST /api/admin/products` or bulk).
 
 ## Security notes

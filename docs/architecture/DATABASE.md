@@ -317,16 +317,17 @@ Relationships:
 Purpose:
 
 ```text
-category tags/grouping for catalog browsing and filtering
+flat catalog categories for browsing and filtering (no hierarchy)
 ```
 
-Current relationship:
+Current shape:
 
 ```text
-product 1 -> 0..* product_category
+product_category(id, name UNIQUE, created_at)
+product * -> 0..1 product_category via product.category_id
 ```
 
-This supports simple category association. As the catalog grows, this area may need refinement if products require multiple independent category trees, faceted attributes, or normalized brand/category administration.
+Default seed categories: `Candles`, `Decorations`. Admin can add more via `POST /api/admin/categories`.
 
 ### `inventory`
 
@@ -471,7 +472,7 @@ guest_user 0..1 -> 0..1 authority
 product 1 -> 0..* cart_item
 product 1 -> 0..* order_item
 product 1 -> 0..* review
-product 1 -> 0..* product_category
+product * -> 0..1 product_category
 
 customer_order 1 -> 0..* order_item
 customer_order 0..1 -> 0..1 payment
@@ -751,7 +752,7 @@ guest_user
   -> review via review.guest_user_id, one-to-many
 
 product
-  -> product_category via product_category.product_id, one-to-many
+  -> product_category via product.category_id, many-to-one
   -> cart_item via cart_item.product_id, one-to-many
   -> order_item via order_item.product_id, one-to-many
   -> review via review.product_id, one-to-many

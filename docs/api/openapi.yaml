@@ -494,6 +494,41 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
+  /api/admin/categories:
+    post:
+      tags: [Admin, Categories]
+      operationId: createAdminCategory
+      x-implementation-status: implemented
+      summary: Create a product category.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreateRequest"
+      responses:
+        "201":
+          description: Category created.
+          headers:
+            Location:
+              description: URI of the created category resource.
+              schema:
+                type: string
+                example: /api/categories/1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
   /api/admin/products:
     post:
       tags: [Admin]
@@ -1419,6 +1454,14 @@ components:
           format: int64
         totalPages:
           type: integer
+    CategoryCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
     CategoryResponse:
       type: object
       required: [id, name]
@@ -1428,11 +1471,6 @@ components:
           format: int64
         name:
           type: string
-        parentId:
-          type:
-            - integer
-            - "null"
-          format: int64
     FacetResponse:
       type: object
       required: [brands, categories]

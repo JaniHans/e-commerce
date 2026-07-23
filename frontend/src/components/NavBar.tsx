@@ -74,7 +74,22 @@ function NavBar() {
                     </Link>
                 </div>
 
-                <form className="hidden flex-[1.4] items-center md:flex" role="search">
+                <form
+                    className="hidden flex-[1.4] items-center md:flex"
+                    role="search"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        const data = new FormData(form);
+                        const q = String(data.get("search") ?? "").trim();
+                        const params = new URLSearchParams();
+                        if (q) {
+                            params.set("q", q);
+                        }
+                        const query = params.toString();
+                        navigate(query ? `/product?${query}` : "/product");
+                    }}
+                >
                     <label htmlFor="site-search" className="sr-only">Search products</label>
                     <div className="flex h-11 w-full items-center rounded-full border border-amber-200 bg-white px-4 shadow-inner">
                         <svg className="h-4 w-4 text-amber-700" viewBox="0 0 24 24" fill="none" aria-hidden="true">

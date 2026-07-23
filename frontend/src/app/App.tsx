@@ -4,7 +4,11 @@ import LoginPage from "../pages/LoginPage.tsx";
 import RegisterPage from "../pages/RegisterPage.tsx";
 import CartPage from "../pages/cart/CartPage.tsx";
 import MarketSchedule from "../pages/market/MarketSchedule.tsx";
-import ProductPage from "../pages/product/ProductPage.tsx";
+import ProductCatalogPage from "../pages/product/ProductCatalogPage.tsx";
+import ProductDetailPage from "../pages/product/ProductDetailPage.tsx";
+import AdminProductListPage from "../pages/admin/products/AdminProductListPage.tsx";
+import AdminProductCreatePage from "../pages/admin/products/AdminProductCreatePage.tsx";
+import AdminProductEditPage from "../pages/admin/products/AdminProductEditPage.tsx";
 import DashBoard from "../pages/dashboard/DashBoard.tsx";
 import AdminPage from "../pages/admin/AdminPage.tsx";
 import PrivateRoute from "../components/PrivateRoute.tsx";
@@ -37,13 +41,38 @@ function App() {
             <Route path="/account/security" element={<PrivateRoute><AccountSecurityPage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/market" element={<MarketSchedule/>}></Route>
-            <Route path="/product" element={<ProductPage/>}></Route>
+            <Route path="/product" element={<ProductCatalogPage/>}></Route>
+            <Route path="/product/:productId" element={<ProductDetailPage/>}></Route>
             <Route path="/my-account" element={<PrivateRoute><DashBoard/></PrivateRoute>}></Route>
             <Route
                 path="/admin"
                 element={
                     <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
                         <AdminPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/products"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminProductListPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/products/new"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminProductCreatePage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/products/:productId/edit"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminProductEditPage/>
                     </PrivateRoute>
                 }
             ></Route>

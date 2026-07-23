@@ -23,7 +23,7 @@ function ProductPreview() {
                         href="/product"
                         className="mt-8 inline-flex items-center rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
                     >
-                        View product
+                        Browse products
                     </a>
                 </div>
             </div>

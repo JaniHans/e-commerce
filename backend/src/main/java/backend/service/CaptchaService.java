@@ -28,13 +28,6 @@ public class CaptchaService {
         verifyRequired(token, FORGOT_PASSWORD_ACTION, remoteIp);
     }
 
-    public void verifyLoginIfRequired(String identifier, String token, String remoteIp) {
-        if (captchaProperties.getLoginRequiredMode() == CaptchaProperties.LoginRequiredMode.OFF) {
-            return;
-        }
-        verifyRequired(token, "login", remoteIp);
-    }
-
     private void verifyRequired(String token, String expectedAction, String remoteIp) {
         if (!captchaProperties.isEnabled()) {
             return;

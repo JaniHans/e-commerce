@@ -24,17 +24,10 @@ public class CaptchaProperties {
 
     @DecimalMin("0.0")
     @DecimalMax("1.0")
-    private double minimumScore = 0.5;
-
-    private LoginRequiredMode loginRequiredMode = LoginRequiredMode.OFF;
+    private double minimumScore;
 
     @AssertTrue(message = "app.captcha.secret must be configured when CAPTCHA is enabled")
     public boolean isSecretConfiguredWhenEnabled() {
         return !enabled || (secret != null && !secret.isBlank());
-    }
-
-    public enum LoginRequiredMode {
-        OFF,
-        ADAPTIVE
     }
 }

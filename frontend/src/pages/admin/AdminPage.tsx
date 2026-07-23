@@ -1,10 +1,8 @@
 /**
- * Admin dashboard placeholder.
+ * Admin dashboard landing.
  *
- * Scaffolds the admin landing area shown to ADMIN-authority sessions after
- * login. It is mounted behind a role-checked PrivateRoute, so reaching this
- * page already implies an authorized session. The management panels are
- * intentionally non-functional until their backend endpoints are implemented.
+ * Mounted behind a role-checked PrivateRoute. The Products panel links to the
+ * catalog management UI; orders and users remain placeholders.
  */
 import { Link, useNavigate } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
@@ -13,35 +11,33 @@ import { authApi } from "../../auth/api.ts";
 import { useAuth } from "../../context/useAuth.ts";
 
 /**
- * A single placeholder admin management panel.
+ * A single admin management panel.
  */
 interface AdminPanel {
-    /** Stable identifier used as the React key. */
     readonly id: string;
-    /** Visible panel title. */
     readonly title: string;
-    /** Short description of the panel's future behavior. */
     readonly description: string;
+    readonly href?: string;
 }
 
 const ADMIN_PANELS: readonly AdminPanel[] = [
-    { id: "products", title: "Products", description: "Create, edit, and retire catalog products." },
+    {
+        id: "products",
+        title: "Products",
+        description: "Create, edit, and soft-delete catalog products.",
+        href: "/admin/products",
+    },
     { id: "orders", title: "Orders", description: "Review and update customer order status." },
     { id: "users", title: "Users", description: "Manage accounts, roles, and access." },
 ] as const;
 
 /**
- * Renders the admin landing scaffold and handles session logout.
- *
- * @returns The admin page element.
+ * Renders the admin landing page and handles session logout.
  */
 function AdminPage() {
     const { authenticatedSession, logout } = useAuth();
     const navigate = useNavigate();
 
-    /**
-     * Revokes the server session, clears the in-memory session, and returns home.
-     */
     async function handleLogout(): Promise<void> {
         await authApi.logout();
         logout();
@@ -89,18 +85,29 @@ function AdminPage() {
                         >
                             <div className="flex items-center justify-between">
                                 <h2 className="text-base font-semibold text-stone-950">{panel.title}</h2>
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                                    Soon
-                                </span>
+                                {!panel.href && (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                                        Soon
+                                    </span>
+                                )}
                             </div>
                             <p className="mt-2 flex-1 text-sm leading-6 text-stone-600">{panel.description}</p>
-                            <button
-                                type="button"
-                                disabled
-                                className="mt-4 cursor-not-allowed rounded-md border border-amber-200 bg-[#fffdf7] px-4 py-2 text-sm font-semibold text-stone-400"
-                            >
-                                Coming soon
-                            </button>
+                            {panel.href ? (
+                                <Link
+                                    to={panel.href}
+                                    className="mt-4 inline-flex items-center justify-center rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
+                                >
+                                    Open
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="mt-4 cursor-not-allowed rounded-md border border-amber-200 bg-[#fffdf7] px-4 py-2 text-sm font-semibold text-stone-400"
+                                >
+                                    Coming soon
+                                </button>
+                            )}
                         </article>
                     ))}
                 </div>

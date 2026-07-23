@@ -35,17 +35,17 @@ class RequestValidationTest {
 
     @Test
     void loginRejectsBlankAndOutOfRangeIdentifier() {
-        assertThat(violatedProperties(new LoginRequest("", "ValidPassword123!", null)))
+        assertThat(violatedProperties(new LoginRequest("", "ValidPassword123!")))
                 .contains("userNameOrEmail");
-        assertThat(violatedProperties(new LoginRequest("ab", "ValidPassword123!", null)))
+        assertThat(violatedProperties(new LoginRequest("ab", "ValidPassword123!")))
                 .contains("userNameOrEmail");
-        assertThat(violatedProperties(new LoginRequest("a".repeat(65), "ValidPassword123!", null)))
+        assertThat(violatedProperties(new LoginRequest("a".repeat(65), "ValidPassword123!")))
                 .contains("userNameOrEmail");
     }
 
     @Test
     void loginRejectsBlankPassword() {
-        assertThat(violatedProperties(new LoginRequest("shopper@example.test", "", null)))
+        assertThat(violatedProperties(new LoginRequest("shopper@example.test", "")))
                 .contains("password");
     }
 

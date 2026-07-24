@@ -11,7 +11,6 @@ type ProductImageProps = {
  * Renders a product image or a honey-tone placeholder when imageUrl is missing.
  */
 function ProductImage({ imageUrl, name, className = "" }: ProductImageProps) {
-    console.log("imageUrl", imageUrl);
     if (imageUrl) {
         return (
             <img

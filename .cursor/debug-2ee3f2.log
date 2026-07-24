@@ -21,3 +21,4 @@
 {"sessionId":"2ee3f2","location":"provider.ts:execute:success","message":"token generated","data":{"action":"register","tokenLength":2425},"timestamp":1783863783815,"hypothesisId":"D,E"}
 {"sessionId":"2ee3f2","location":"RegisterPage.tsx:handleSubmit:after-execute","message":"execute resolved","data":{"hasToken":true,"tokenLength":2425,"hostname":"localhost"},"timestamp":1783863783816,"hypothesisId":"B,D"}
 {"sessionId":"2ee3f2","location":"RegisterPage.tsx:handleSubmit:after-execute","message":"execute resolved","data":{"hasToken":true,"tokenLength":2318,"hostname":"localhost"},"timestamp":1783863942986,"hypothesisId":"B,D"}
+{"sessionId":"2ee3f2","location":"RegisterPage.tsx:handleSubmit:after-execute","message":"execute resolved","data":{"hasToken":true,"tokenLength":2212,"hostname":"localhost"},"timestamp":1784895639949,"hypothesisId":"B,D"}

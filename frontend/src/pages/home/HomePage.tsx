@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import MarketSchedule from "../market/MarketSchedule.tsx";
@@ -20,12 +21,12 @@ function HomePage() {
                                 Profumo sells soft natural candles with a warm white and honey-toned visual system, keeping the storefront simple, readable, and calm.
                             </p>
                             <div className="mt-8 flex flex-wrap gap-3">
-                                <a href="/product" className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700">
+                                <Link to="/product" className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700">
                                     Shop candles
-                                </a>
-                                <a href="/market" className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50">
+                                </Link>
+                                <Link to="/market" className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50">
                                     Market schedule
-                                </a>
+                                </Link>
                             </div>
                         </div>
 

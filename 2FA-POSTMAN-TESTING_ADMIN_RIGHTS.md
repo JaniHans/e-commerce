@@ -69,13 +69,13 @@ Add the account to the authenticator app using `secret`.
 
 Headers:
 
-- `Authorization: Bearer <accessToken>`
+- `Authorization: Bearer <accessToken>` - Note important to log in again from postman to get the JWT token (previous probably expired)
 
 Request body:
 
 ```json
 {
-  "code": "123456"
+  "code": "123456" // your authenticator APP generated code
 }
 ```
 
@@ -208,3 +208,10 @@ WHERE u.email = 'your-email@example.com' OR u.username = 'your-username';
 `role` should be `0` (`ADMIN`).
 
 Log in again (steps 4–5 if 2FA is enabled). The new JWT `authority` claim must be `ADMIN`; an old bearer token still carries the previous role until it expires.
+
+
+### Add rating to a product in sql
+
+```sql
+UPDATE product SET rating_avg = (rating_avg * rating_count + 2) / (rating_count + 1), rating_count = rating_count + 1 WHERE id = 9;
+```

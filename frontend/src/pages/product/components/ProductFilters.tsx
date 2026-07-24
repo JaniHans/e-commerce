@@ -1,5 +1,6 @@
 /**
  * Faceted catalog filters: search, brand, category, price range.
+ * Draft edits stay local until FILTER is pressed.
  */
 import type { CategoryResponse, FacetResponse } from "../../../product/types.ts";
 
@@ -16,13 +17,37 @@ type ProductFiltersProps = {
     categories: CategoryResponse[];
     facets: FacetResponse | null;
     onChange: (next: CatalogFilterState) => void;
+    onApply: () => void;
     onClear: () => void;
+    applyDisabled?: boolean;
 };
+
+/**
+ * Keeps price inputs as non-negative integers (empty string allowed).
+ */
+function sanitizeIntegerPrice(raw: string): string {
+    if (raw.trim() === "") {
+        return "";
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+        return "";
+    }
+    return String(Math.floor(parsed));
+}
 
 /**
  * Renders filter controls for the product catalog.
  */
-function ProductFilters({ filters, categories, facets, onChange, onClear }: ProductFiltersProps) {
+function ProductFilters({
+    filters,
+    categories,
+    facets,
+    onChange,
+    onApply,
+    onClear,
+    applyDisabled = false,
+}: ProductFiltersProps) {
     function update(partial: Partial<CatalogFilterState>): void {
         onChange({ ...filters, ...partial });
     }
@@ -101,9 +126,11 @@ function ProductFilters({ filters, categories, facets, onChange, onClear }: Prod
                         <input
                             type="number"
                             min={0}
-                            step="0.01"
+                            step={1}
                             value={filters.minPrice}
-                            onChange={(event) => update({ minPrice: event.target.value })}
+                            onChange={(event) =>
+                                update({ minPrice: sanitizeIntegerPrice(event.target.value) })
+                            }
                             placeholder="0"
                             className="mt-1.5 w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30"
                         />
@@ -113,14 +140,29 @@ function ProductFilters({ filters, categories, facets, onChange, onClear }: Prod
                         <input
                             type="number"
                             min={0}
-                            step="0.01"
+                            step={1}
                             value={filters.maxPrice}
-                            onChange={(event) => update({ maxPrice: event.target.value })}
+                            onChange={(event) =>
+                                update({ maxPrice: sanitizeIntegerPrice(event.target.value) })
+                            }
                             placeholder="—"
                             className="mt-1.5 w-full rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30"
                         />
                     </label>
                 </div>
+
+                <button
+                    type="button"
+                    onClick={onApply}
+                    disabled={applyDisabled}
+                    className={
+                        applyDisabled
+                            ? "w-full rounded-md bg-stone-300 px-3 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-stone-500 cursor-not-allowed opacity-70"
+                            : "w-full rounded-md bg-amber-700 px-3 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                    }
+                >
+                    Filter
+                </button>
             </div>
         </aside>
     );

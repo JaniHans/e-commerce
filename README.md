@@ -26,20 +26,23 @@ The project includes the Maven Wrapper, so a separate Maven installation is not 
 
 ## Local Setup
 
-Recommended development flow: run PostgreSQL in Docker and run the backend locally.
-
-### 1. Create local environment configuration
+### 1. Create environment files from the template
 
 ```powershell
 cp .env.example .env
 cp .env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
 ```
 
-- `.env` (repo root) is read by Docker Compose.
-- `backend/.env` is read when you run the backend from `backend` with Maven.
-- Keep the same secret values in both files. The datasource host is the exception: Docker uses the `postgres` service host; local Maven uses `localhost`.
+| File | Used by | Datasource host |
+|------|---------|-----------------|
+| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to `${POSTGRES_USER}` (= `postgres` service) |
+| `backend/.env` | Local `mvn spring-boot:run` | `localhost` (keep the template value) |
+| `frontend/.env.local` | Vite frontend | n/a |
 
-Leave the rest of `.env.example` as-is. Configure only these secrets:
+Keep the same secret values in root `.env` and `backend/.env`. Leave `POSTGRES_USER=postgres` so the Docker JDBC host matches the compose service name.
+
+Configure these secrets (everything else can stay as in `.env.example`):
 
 **Google OAuth** — create an OAuth 2.0 Web client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials):
 
@@ -48,8 +51,8 @@ Leave the rest of `.env.example` as-is. Configure only these secrets:
 
 **reCAPTCHA v3** — create a site in [reCAPTCHA Admin](https://www.google.com/recaptcha/admin):
 
-- `CAPTCHA_SECRET` (server secret)
-- `VITE_RECAPTCHA_SITE_KEY` (frontend site key) in frontend folder .env.local
+- `CAPTCHA_SECRET` (server secret, in root / backend `.env`)
+- `VITE_RECAPTCHA_SITE_KEY` (frontend site key, in `frontend/.env.local`)
 
 **JWT and 2FA encryption** — generate two independent base64 secrets (32 bytes each):
 
@@ -69,21 +72,32 @@ openssl rand -base64 32
 - `SPRING_MAIL_USERNAME`
 - `SPRING_MAIL_PASSWORD`
 
+Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
+
 ### 2. Start PostgreSQL and Backend
 
-Running backend in local development: start only PostgreSQL in Docker, then run the backend from `backend` so it reads `backend/.env`.
+**Local development (recommended):** PostgreSQL in Docker, backend on the host (reads `backend/.env`).
 
 ```powershell
 docker compose up -d postgres
 cd backend
 .\mvnw.cmd spring-boot:run
+# or: ./mvnw spring-boot:run
 cd ..
 ```
 
-Full Docker flow: run PostgreSQL and the backend in Docker. This uses the root `.env`.
+**Full Docker flow:** PostgreSQL and backend in Docker. Compose injects every key from root `.env` into the backend container at runtime.
 
 ```powershell
 docker compose up --build
+```
+
+Frontend stays local:
+
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
 ## How To Run Tests
@@ -93,6 +107,7 @@ PowerShell:
 ```powershell
 cd backend
 .\mvnw.cmd test
+# or: ./mvnw test
 cd ..
 ```
 
@@ -103,4 +118,3 @@ OpenAPI specification: [docs/api/openapi.yaml](docs/api/openapi.yaml).
 ## Deployment
 
 TBD.
-

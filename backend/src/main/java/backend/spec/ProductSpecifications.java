@@ -54,7 +54,8 @@ public final class ProductSpecifications {
         return (root, query, criteriaBuilder) -> criteriaBuilder.or(
                 criteriaBuilder.like(criteriaBuilder.lower(root.get("name")), pattern),
                 criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern),
-                criteriaBuilder.like(criteriaBuilder.lower(root.get("brand")), pattern)
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("brand")), pattern),
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("category").get("name")), pattern)
         );
     }
 

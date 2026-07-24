@@ -51,14 +51,7 @@ public class AuthController {
         this.jwtProperties = jwtProperties;
         this.authCookieService = authCookieService;
     }
-    @GetMapping("/demo")
-    public String demo() {
 
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        logger.info("User is authenticated: {}, user principal: {}, user authorities: {}", authentication.getName(), authentication.getPrincipal(), authentication.getAuthorities());
-
-        return "You are authenticated";
-    }
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody @Valid LoginRequest loginRequest, HttpServletResponse httpResponse) {
         LoginResponse response = authService.login(loginRequest);

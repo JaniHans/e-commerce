@@ -1,9 +1,10 @@
 /**
  * Public product catalog with faceted filters, sorting, and pagination.
  *
- * Filter state is mirrored in URL search params so links are shareable.
+ * Applied filter state is mirrored in URL search params so links are shareable.
+ * Sidebar draft edits apply only when FILTER is pressed.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
@@ -22,6 +23,7 @@ import ProductPagination from "./components/ProductPagination.tsx";
 import ProductSortSelect from "./components/ProductSortSelect.tsx";
 
 const DEFAULT_PAGE_SIZE = 20;
+const FILTER_APPLY_COOLDOWN_MS = 5000;
 
 const EMPTY_FILTERS: CatalogFilterState = {
     q: "",
@@ -75,29 +77,18 @@ function buildSearchParams(filters: CatalogFilterState, sort: ProductSort, page:
 }
 
 /**
- * Debounces a string value for search-as-you-type without hammering the API.
- */
-function useDebouncedValue(value: string, delayMs: number): string {
-    const [debounced, setDebounced] = useState(value);
-    useEffect(() => {
-        const timer = window.setTimeout(() => setDebounced(value), delayMs);
-        return () => window.clearTimeout(timer);
-    }, [value, delayMs]);
-    return debounced;
-}
-
-/**
  * Renders the browsable product catalog page.
  */
 function ProductCatalogPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const parsed = useMemo(() => parseSearchParams(searchParams), [searchParams]);
 
-    const [filters, setFilters] = useState<CatalogFilterState>(parsed.filters);
+    const [draftFilters, setDraftFilters] = useState<CatalogFilterState>(parsed.filters);
+    const [appliedFilters, setAppliedFilters] = useState<CatalogFilterState>(parsed.filters);
     const [sort, setSort] = useState<ProductSort>(parsed.sort);
     const [page, setPage] = useState(parsed.page);
-
-    const debouncedQ = useDebouncedValue(filters.q, 300);
+    const [applyCooldownActive, setApplyCooldownActive] = useState(false);
+    const cooldownTimerRef = useRef<number | null>(null);
 
     const [products, setProducts] = useState<ProductSummaryResponse[]>([]);
     const [facets, setFacets] = useState<FacetResponse | null>(null);
@@ -110,10 +101,19 @@ function ProductCatalogPage() {
     // Keep local state in sync when the URL changes (e.g. NavBar search).
     useEffect(() => {
         const next = parseSearchParams(searchParams);
-        setFilters(next.filters);
+        setDraftFilters(next.filters);
+        setAppliedFilters(next.filters);
         setSort(next.sort);
         setPage(next.page);
     }, [searchParams]);
+
+    useEffect(() => {
+        return () => {
+            if (cooldownTimerRef.current !== null) {
+                window.clearTimeout(cooldownTimerRef.current);
+            }
+        };
+    }, []);
 
     const syncUrl = useCallback(
         (nextFilters: CatalogFilterState, nextSort: ProductSort, nextPage: number) => {
@@ -122,14 +122,34 @@ function ProductCatalogPage() {
         [setSearchParams],
     );
 
+    function startApplyCooldown(): void {
+        if (cooldownTimerRef.current !== null) {
+            window.clearTimeout(cooldownTimerRef.current);
+        }
+        setApplyCooldownActive(true);
+        cooldownTimerRef.current = window.setTimeout(() => {
+            setApplyCooldownActive(false);
+            cooldownTimerRef.current = null;
+        }, FILTER_APPLY_COOLDOWN_MS);
+    }
+
     function handleFiltersChange(next: CatalogFilterState): void {
-        setFilters(next);
+        setDraftFilters(next);
+    }
+
+    function handleApplyFilters(): void {
+        if (applyCooldownActive) {
+            return;
+        }
+        setAppliedFilters(draftFilters);
         setPage(0);
-        syncUrl({ ...next, q: next.q }, sort, 0);
+        syncUrl(draftFilters, sort, 0);
+        startApplyCooldown();
     }
 
     function handleClearFilters(): void {
-        setFilters(EMPTY_FILTERS);
+        setDraftFilters(EMPTY_FILTERS);
+        setAppliedFilters(EMPTY_FILTERS);
         setPage(0);
         syncUrl(EMPTY_FILTERS, sort, 0);
     }
@@ -137,12 +157,12 @@ function ProductCatalogPage() {
     function handleSortChange(nextSort: ProductSort): void {
         setSort(nextSort);
         setPage(0);
-        syncUrl(filters, nextSort, 0);
+        syncUrl(appliedFilters, nextSort, 0);
     }
 
     function handlePageChange(nextPage: number): void {
         setPage(nextPage);
-        syncUrl(filters, sort, nextPage);
+        syncUrl(appliedFilters, sort, nextPage);
     }
 
     useEffect(() => {
@@ -169,15 +189,19 @@ function ProductCatalogPage() {
             setLoading(true);
             setError(null);
 
-            const categoryId = filters.categoryId.trim()
-                ? Number(filters.categoryId)
+            const categoryId = appliedFilters.categoryId.trim()
+                ? Number(appliedFilters.categoryId)
                 : undefined;
-            const minPrice = filters.minPrice.trim() ? Number(filters.minPrice) : undefined;
-            const maxPrice = filters.maxPrice.trim() ? Number(filters.maxPrice) : undefined;
+            const minPrice = appliedFilters.minPrice.trim()
+                ? Number(appliedFilters.minPrice)
+                : undefined;
+            const maxPrice = appliedFilters.maxPrice.trim()
+                ? Number(appliedFilters.maxPrice)
+                : undefined;
 
             const listParams = {
-                q: debouncedQ || undefined,
-                brand: filters.brand.trim() || undefined,
+                q: appliedFilters.q.trim() || undefined,
+                brand: appliedFilters.brand.trim() || undefined,
                 categoryId: Number.isFinite(categoryId) ? categoryId : undefined,
                 minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
                 maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
@@ -224,23 +248,14 @@ function ProductCatalogPage() {
             cancelled = true;
         };
     }, [
-        debouncedQ,
-        filters.brand,
-        filters.categoryId,
-        filters.minPrice,
-        filters.maxPrice,
+        appliedFilters.q,
+        appliedFilters.brand,
+        appliedFilters.categoryId,
+        appliedFilters.minPrice,
+        appliedFilters.maxPrice,
         sort,
         page,
     ]);
-
-    // When debounced search text settles, mirror it into the URL without resetting other filters.
-    useEffect(() => {
-        if (debouncedQ === (searchParams.get("q") ?? "")) {
-            return;
-        }
-        syncUrl({ ...filters, q: debouncedQ }, sort, 0);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- only sync when debounced q changes
-    }, [debouncedQ]);
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
@@ -258,11 +273,13 @@ function ProductCatalogPage() {
 
                 <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
                     <ProductFilters
-                        filters={filters}
+                        filters={draftFilters}
                         categories={categories}
                         facets={facets}
                         onChange={handleFiltersChange}
+                        onApply={handleApplyFilters}
                         onClear={handleClearFilters}
+                        applyDisabled={applyCooldownActive}
                     />
 
                     <section className="space-y-6">

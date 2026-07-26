@@ -21,5 +21,4 @@ public class LoginRequest {
     @Size(min = 5, max = 64, message = "Password must be between 5 and 64 characters")
     private String password;
 
-    private String captchaToken;
 }

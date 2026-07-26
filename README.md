@@ -26,131 +26,79 @@ The project includes the Maven Wrapper, so a separate Maven installation is not 
 
 ## Local Setup
 
-Recommended development flow: run PostgreSQL in Docker and run the backend locally.
-
-### 1. Create local environment configuration
+### 1. Create environment files from the template
 
 ```powershell
 cp .env.example .env
 cp .env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
 ```
 
-There are two local env files because the application can run in two different ways:
+| File | Used by | Datasource host |
+|------|---------|-----------------|
+| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to `${POSTGRES_USER}` (= `postgres` service) |
+| `backend/.env` | Local `mvn spring-boot:run` | `localhost` (keep the template value) |
+| `frontend/.env.local` | Vite frontend | n/a |
 
-- `.env` at the repository root is read by Docker Compose.
-- `backend/.env` is read when you run the backend from `backend` with Maven.
-- Keep the same secret values in both files. The datasource host is the normal exception: Docker Compose wires the backend to the `postgres` service, while local Maven uses `localhost`.
+Keep the same secret values in root `.env` and `backend/.env`. Leave `POSTGRES_USER=postgres` so the Docker JDBC host matches the compose service name.
 
-Minimum values to set for local development:
+Configure these secrets (everything else can stay as in `.env.example`):
 
-```properties
-POSTGRES_DB=i-love-shopping
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-SPRING_DATASOURCE_URL=your-local-postgres-jdbc-url
+**Google OAuth** — create an OAuth 2.0 Web client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials):
 
-GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
 
-JWT_ACCESS_SECRET=base64-encoded-32-plus-byte-secret
-JWT_REFRESH_SECRET=base64-encoded-32-plus-byte-secret
+**reCAPTCHA v3** — create a site in [reCAPTCHA Admin](https://www.google.com/recaptcha/admin):
 
-TWO_FACTOR_ENCRYPTION_KEY=base64-encoded-32-byte-secret
-TWO_FACTOR_ISSUER=NaturalMente Amati
-```
+- `CAPTCHA_SECRET` (server secret, in root / backend `.env`)
+- `VITE_RECAPTCHA_SITE_KEY` (frontend site key, in `frontend/.env.local`)
 
-Generate the JWT and TOTP encryption secrets with either OpenSSL:
+**JWT and 2FA encryption** — generate two independent base64 secrets (32 bytes each):
+
+- `JWT_ACCESS_SECRET`
+- `TWO_FACTOR_ENCRYPTION_KEY`
 
 ```powershell
 openssl rand -base64 32
 ```
 
-Or PowerShell:
-
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-`TWO_FACTOR_ENCRYPTION_KEY` is required even in local development. It encrypts stored TOTP shared secrets in the database. Do not commit the real value. If you change it after enrolling a user in 2FA, existing stored TOTP secrets cannot be decrypted; reset the local database or disable/re-enroll 2FA for that user.
+**Gmail SMTP** (only when testing real email delivery) — use a [Google App Password](https://myaccount.google.com/apppasswords), not your account password. SMTP settings: [Gmail SMTP](https://support.google.com/mail/answer/7126229).
 
-For TOTP local development, the defaults in `.env.example` are usually enough:
+- `SPRING_MAIL_USERNAME`
+- `SPRING_MAIL_PASSWORD`
 
-```properties
-TWO_FACTOR_CHALLENGE_TTL=60s
-TWO_FACTOR_MAX_FAILURES=5
-TWO_FACTOR_RECOVERY_CODE_COUNT=10
-TWO_FACTOR_TIME_STEP_SECONDS=30
-TWO_FACTOR_CODE_DIGITS=6
-TWO_FACTOR_VERIFICATION_WINDOW=1
-TWO_FACTOR_VERIFY_RATE_LIMIT_MAX_ATTEMPTS=10
-TWO_FACTOR_VERIFY_RATE_LIMIT_WINDOW=1m
-```
-
-Only change those values when you are deliberately testing expiry, clock drift, or rate-limiting behavior.
-
-SMTP is not required for normal local development. With the default `dev` profile, password reset emails are not sent through SMTP; the backend logs the reset link instead. Use the SMTP values only when you explicitly want to test real email delivery with the `prod` profile:
-
-```properties
-SPRING_PROFILES_ACTIVE=prod
-SPRING_MAIL_HOST=smtp.gmail.com
-SPRING_MAIL_PORT=587
-SPRING_MAIL_USERNAME=your-email@gmail.com
-SPRING_MAIL_PASSWORD=your-16-character-google-app-password
-PASSWORD_RESET_EMAIL_FROM=your-email@gmail.com
-PASSWORD_RESET_FRONTEND_URL=your-frontend-reset-password-url
-OAUTH_SUCCESS_REDIRECT_URL=your-oauth-success-redirect-url
-OAUTH_FAILURE_REDIRECT_URL=your-oauth-failure-redirect-url
-OAUTH_TWO_FACTOR_REDIRECT_URL=your-oauth-two-factor-redirect-url
-```
-
-For Gmail SMTP, use a Google App Password created under 2-Step Verification. Do not use your normal Google account password. When `SPRING_PROFILES_ACTIVE=prod` is set, the dev localhost fallbacks no longer apply, so the `OAUTH_*_REDIRECT_URL` and `PASSWORD_RESET_FRONTEND_URL` values must be present. References: [Spring Boot email support](https://docs.spring.io/spring-boot/reference/io/email.html), [Gmail SMTP settings](https://support.google.com/mail/answer/7126229), and [Google App Passwords](https://support.google.com/accounts/answer/185833).
+Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
 
 ### 2. Start PostgreSQL and Backend
 
-Running backend in local development: start only PostgreSQL in Docker, then run the backend from `backend` so it reads `backend/.env`.
+**Local development (recommended):** PostgreSQL in Docker, backend on the host (reads `backend/.env`).
 
 ```powershell
 docker compose up -d postgres
 cd backend
 .\mvnw.cmd spring-boot:run
+# or: ./mvnw spring-boot:run
 cd ..
 ```
 
-Full Docker flow: run PostgreSQL and the backend in Docker. This uses the root `.env`.
+**Full Docker flow:** PostgreSQL and backend in Docker. Compose injects every key from root `.env` into the backend container at runtime.
 
 ```powershell
 docker compose up --build
 ```
-The backend uses the port configured by `server.port` in `backend/src/main/resources/application.properties`.
 
-### 3. Product catalog dev data (optional)
-
-For browsing products with images locally, configure AWS S3 media env vars from `.env.example` in both `.env` files, upload images to the bucket, then create products through the admin API:
+Frontend stays local:
 
 ```powershell
-docker compose up -d postgres
-cd backend
-.\mvnw.cmd spring-boot:run
+cd frontend
+npm install
+npm run dev
 ```
-
-Use admin endpoints to create catalog data (single create, bulk, or patch). Each product requires an `imageKey` pointing at a file already present in S3.
-
-Reset local catalog data:
-
-```powershell
-docker compose down -v
-docker compose up -d postgres
-```
-
-Public catalog endpoints (GET only):
-
-- `GET /api/products`
-- `GET /api/products/{id}`
-- `GET /api/categories`
-
-Admin write endpoints require `ADMIN` authority under `/api/admin/products/**`.
-
-Product catalog architecture: see [docs/architecture/PRODUCT.md](docs/architecture/PRODUCT.md).
 
 ## How To Run Tests
 
@@ -159,14 +107,14 @@ PowerShell:
 ```powershell
 cd backend
 .\mvnw.cmd test
+# or: ./mvnw test
 cd ..
 ```
 
 ## API Documentation
 
-
+OpenAPI specification: [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
 ## Deployment
 
 TBD.
-

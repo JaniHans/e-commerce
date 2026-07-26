@@ -10,7 +10,6 @@ Request body:
 {
   "userNameOrEmail": "your-email-or-username",
   "password": "your-password",
-  "captchaToken": "only-send-when-captcha-is-required"
 }
 ```
 
@@ -18,7 +17,6 @@ Field annotations:
 
 - `userNameOrEmail`: required, `@NotBlank`, size `3..64`.
 - `password`: required, `@NotBlank`, size `5..64`.
-- `captchaToken`: optional unless the CAPTCHA configuration requires it.
 
 Expected result while 2FA is not enabled:
 
@@ -60,11 +58,10 @@ Expected response:
 
 Field annotations:
 
-- `secret`: Base32 shared secret for manual entry in Google Authenticator or another authenticator app.
-- `otpauthUri`: provisioning URI used by QR-code renderers.
-- `issuer`: label shown in the authenticator app.
+- `secret`: Base32 shared secret for manual entry in Google Authenticator or another authenticator app. - use this secret to set up in the authenticator app
 
-Add the account to the authenticator app using `secret` or `otpauthUri`.
+
+Add the account to the authenticator app using `secret`.
 
 ### 3. Confirm TOTP setup
 
@@ -72,13 +69,13 @@ Add the account to the authenticator app using `secret` or `otpauthUri`.
 
 Headers:
 
-- `Authorization: Bearer <accessToken>`
+- `Authorization: Bearer <accessToken>` - Note important to log in again from postman to get the JWT token (previous probably expired)
 
 Request body:
 
 ```json
 {
-  "code": "123456"
+  "code": "123456" // your authenticator APP generated code
 }
 ```
 
@@ -161,4 +158,60 @@ Expected final response:
   "twoFactorRequired": false,
   "challengeId": null
 }
+```
+
+### 6. ADD ADMIN RIGHTS TO A USER IN THE DATABASE
+
+Roles are stored in `authority.role` as a PostgreSQL `SMALLINT` (JPA enum ordinal):
+
+| Role        | Value |
+|-------------|-------|
+| `ADMIN`     | `0`   |
+| `USER`      | `1`   |
+| `GUEST_USER`| `2`   |
+
+`app_user.authority_id` points at the matching `authority` row. Promote a registered user with one `UPDATE`:
+
+```sql
+UPDATE authority a
+SET role = 0
+FROM app_user u
+WHERE u.authority_id = a.id
+  AND (u.email = 'your-email@example.com' OR u.username = 'your-username');
+```
+
+Replace the email/username placeholders with the account you just set up for 2FA testing. A successful run reports `UPDATE 1`.
+
+#### Option A — psql (Docker)
+
+```bash
+docker exec -it db psql -U postgres -d i-love-shopping
+```
+
+Paste the `UPDATE` above, then `\q` to exit.
+
+#### Option B — pgAdmin
+
+1. Connect to database `i-love-shopping`.
+2. Open **Query Tool**.
+3. Paste and execute the same `UPDATE`.
+
+#### Verify
+
+```sql
+SELECT u.id, u.username, u.email, a.role
+FROM app_user u
+JOIN authority a ON a.id = u.authority_id
+WHERE u.email = 'your-email@example.com' OR u.username = 'your-username';
+```
+
+`role` should be `0` (`ADMIN`).
+
+Log in again (steps 4–5 if 2FA is enabled). The new JWT `authority` claim must be `ADMIN`; an old bearer token still carries the previous role until it expires.
+
+
+### Add rating to a product in sql
+
+```sql
+UPDATE product SET rating_avg = (rating_avg * rating_count + 2) / (rating_count + 1), rating_count = rating_count + 1 WHERE id = 9;
 ```

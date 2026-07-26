@@ -1,0 +1,28 @@
+name,description,price,stockQuantity,brand,weightGrams,lengthMm,widthMm,heightMm,categoryId,imageKey
+"Big Bubble","Large yellow bubble candle: a 3×3×3 cube of rounded wax spheres. Natural beeswax, single wick on top. Handcrafted decorative candle.",24.91,25,Profumo,481,91,91,91,1,candles/big_bubble.jpg
+"Ball Bubble","Round yellow bubble candle: a sphere of rounded wax spheres. Natural beeswax, single wick. Handcrafted decorative candle.",22.91,25,Profumo,421,95,95,95,1,candles/ball_bubble.jpg
+"Bosco Geometrico","Ridged Christmas-tree candle with vertical grooves and tiered layers. Natural wax in warm tan and yellow tones, single wick. Handcrafted decorative candle.",18.91,25,Profumo,281,71,71,141,1,candles/Bosco_Geometrico.jpg
+"Bosco Movimento","Spiral beeswax candle with a teardrop silhouette and deep twisted ridges. Natural honey-yellow tone, single wick. Handcrafted decorative candle.",19.91,25,Profumo,321,75,75,151,1,candles/bosco_movimento.jpg
+"Cannella Vetro","Cinnamon-scented candle in a wavy amber glass vessel. Cream wax with a single wick and a cinnamon stick on top. Hand-poured scented candle.",21.91,21,Profumo,351,91,91,81,1,candles/cannella_vetro.jpg
+"Cubic","Snowflake-shaped beeswax candle in a warm honey-yellow tone. Intricate six-point pattern with a fine glitter accent and a single center wick.",16.91,25,Profumo,211,111,111,31,1,candles/cubic.jpg
+"Fiocco di Neve","Snowflake-shaped beeswax candle in a warm honey-yellow tone. Intricate six-point pattern with a fine glitter accent and a single center wick.",16.91,25,Profumo,211,111,111,31,1,candles/fiocco_di_neve.jpg
+"Geometrie d'Amore","Geometric polyhedron candle with faceted faces. Pale yellow natural beeswax, matte finish, single wick on the top facet.",17.91,25,Profumo,261,81,81,85,1,candles/geometrie_damore.jpg
+"Intrecci","Knot candle: spherical decorative candle with an intertwined rope design. Cream natural tone, single wick on top.",18.91,21,Profumo,311,85,85,81,1,candles/intrecci.jpg
+"La Curvi","Spiral teardrop candle in a creamy yellow tone. Deep swirling ridges from base to tip, matte wax, single wick.",16.91,25,Profumo,251,71,71,111,1,candles/la_curvi.jpg
+"La Peonia","Peony flower decorative candle with layered petals. Warm honey-yellow beeswax, single wick in the center of the bloom.",19.91,21,Profumo,281,111,111,71,1,candles/la_peonia.jpg
+"Love Bubble","Heart bubble cube: a 3×3×3 cube of rounded segments with soft heart contours. Earthy gold/olive tone, single wick.",18.91,25,Profumo,351,71,71,71,1,candles/love_bubble.jpg
+"La Raffinata","Spiral pillar candle in a taupe/light-brown tone. Twisted ridges, matte natural wax, single wick.",17.91,25,Profumo,311,71,71,131,1,candles/la_raffinata.jpg
+"L'Alveare","Honeycomb cube: beeswax candle with a deep hexagonal honeycomb texture. Natural yellow tone, single wick on top.",15.91,25,Profumo,281,65,65,65,1,candles/lalveare.jpg
+"Pandora","Oval rounded candle with a burst of character.",18.91,25,Profumo,281,65,65,65,1,candles/pandora.jpg
+"Piccoli Vetro","Mix of glass candles",14.91,25,Profumo,281,65,65,65,1,candles/piccoli_vetro.jpg
+"Pyramid Bubble","Pyramid shape candle",16.91,25,Profumo,281,65,65,65,1,candles/piramid_bubble.jpg
+"Rosa Vetro","Pinkish single candle with beeway",21.91,25,Profumo,281,65,65,65,1,candles/rosa_vetro.jpg
+"Sapore Autonno","Pyramid shape candle",16.91,25,Profumo,281,65,65,65,1,candles/sapore_autunno.jpg
+"Thousand Bubble","Up to 1111 bubbles inside the peckish looking beewax candle",25.91,25,Profumo,281,65,65,65,1,candles/thousand_bubbles.jpg
+"Natura Tessuta","Cylindrical decorative candle with a diagonal rope/spiral texture. Matte olive-taupe tone, single wick on top.",16.91,25,Profumo,271,71,71,111,1,candles/natura_tessuta.jpg
+"Medium Bubble","Bubble cube candle made of rounded wax spheres. Available look in yellow and dark bronze tones. Natural wax, single wick. Handcrafted decorative candle.",22.91,25,Profumo,451,85,85,85,1,candles/medium_bubble.jpg
+"Nido d'Amore","Heart-shaped candle with a fine lattice/honeycomb texture. Cream tone, single wick at the center of the heart.",14.91,25,Profumo,181,91,85,41,1,candles/nido_amore.jpg
+"Le Cialde","Heart-shaped botanical wax tablet with embedded dried herbs, flowers, and citrus peel. Cream wax with a jute cord for hanging.",9.91,31,Profumo,81,61,55,15,1,candles/le_cialde.jpg
+"Le Cialde Double","Two Botanical scented wax sachets with embedded dried botanicals. Cream wax tablets with a jute cord for hanging in closets or small spaces.",9.91,31,Profumo,85,55,75,15,1,candles/le_cialde1.jpg
+"Le Cialde Assortment","Three Botanical scented wax sachets with embedded dried botanicals. Cream wax tablets with a jute cord for hanging in closets or small spaces.",9.91,31,Profumo,85,55,75,15,1,candles/le_cialde2.jpg
+

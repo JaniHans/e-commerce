@@ -28,36 +28,47 @@ public class CaptchaService {
         verifyRequired(token, FORGOT_PASSWORD_ACTION, remoteIp);
     }
 
-    public void verifyLoginIfRequired(String identifier, String token, String remoteIp) {
-        if (captchaProperties.getLoginRequiredMode() == CaptchaProperties.LoginRequiredMode.OFF) {
-            return;
-        }
-        verifyRequired(token, "login", remoteIp);
-    }
-
     private void verifyRequired(String token, String expectedAction, String remoteIp) {
         if (!captchaProperties.isEnabled()) {
             return;
         }
         if (!StringUtils.hasText(token)) {
-            log.warn("CAPTCHA verification rejected [action={}, reason=missing_token]", expectedAction);
+            log.warn("CAPTCHA decision [action={}, decision=rejected, reason=missing_token, score={}, minimumScore={}]",
+                    expectedAction, null, captchaProperties.getMinimumScore());
             throw new CaptchaVerificationException();
         }
 
         CaptchaVerificationResult result = captchaVerifier.verify(token, expectedAction, remoteIp);
-        if (!isAccepted(result, expectedAction)) {
-            log.warn("CAPTCHA verification rejected [action={}, reason={}, scorePresent={}]",
+        String rejectionReason = rejectionReason(result, expectedAction);
+        if (rejectionReason != null) {
+            log.warn("CAPTCHA decision [action={}, decision=rejected, reason={}, providerAction={}, score={}, minimumScore={}]",
                     expectedAction,
-                    result.failureReason(),
-                    result.score() != null);
+                    rejectionReason,
+                    result.action(),
+                    result.score(),
+                    captchaProperties.getMinimumScore());
             throw new CaptchaVerificationException();
         }
+
+        log.info("CAPTCHA decision [action={}, decision=accepted, score={}, minimumScore={}]",
+                expectedAction,
+                result.score(),
+                captchaProperties.getMinimumScore());
     }
 
-    private boolean isAccepted(CaptchaVerificationResult result, String expectedAction) {
-        return result.success()
-                && expectedAction.equals(result.action())
-                && result.score() != null
-                && result.score() >= captchaProperties.getMinimumScore();
+    private String rejectionReason(CaptchaVerificationResult result, String expectedAction) {
+        if (!result.success()) {
+            return result.failureReason() != null ? result.failureReason() : "provider_rejected";
+        }
+        if (!expectedAction.equals(result.action())) {
+            return "action_mismatch";
+        }
+        if (result.score() == null) {
+            return "missing_score";
+        }
+        if (result.score() < captchaProperties.getMinimumScore()) {
+            return "score_below_threshold";
+        }
+        return null;
     }
 }

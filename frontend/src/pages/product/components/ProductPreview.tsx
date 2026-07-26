@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 function ProductPreview() {
     return (
         <section className="bg-[#fffaf0] px-4 py-16 sm:px-6 lg:px-8">
@@ -19,12 +21,12 @@ function ProductPreview() {
                     <p className="mt-5 text-base leading-7 text-stone-700">
                         A first product preview for Profumo's candle collection, shaped around soft honey tones, readable contrast, and a calm storefront layout.
                     </p>
-                    <a
-                        href="/product"
+                    <Link
+                        to="/product"
                         className="mt-8 inline-flex items-center rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
                     >
-                        View product
-                    </a>
+                        Browse products
+                    </Link>
                 </div>
             </div>
         </section>

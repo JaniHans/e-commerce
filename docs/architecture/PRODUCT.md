@@ -357,15 +357,15 @@ Admin writes are **not** exposed on public product paths. Catalog `permitAll` is
 
 ## Frontend integration checklist
 
-- [ ] Use OpenAPI types/schemas from [`docs/api/openapi.yaml`](../api/openapi.yaml) as the contract
-- [ ] Product list: wire filters (`q`, `brand`, `categoryId`, price range) to `GET /api/products` and facet counts to `GET /api/products/facets`
-- [ ] Pagination: read `totalPages` / `totalElements` from `PageResponse`; clamp `size` ≤ 50
-- [ ] Product cards and detail: render `imageUrl` directly; handle `null` (placeholder image)
-- [ ] Category nav: fetch `GET /api/categories`, optionally build tree from `parentId`
-- [ ] Sort dropdown: only send allow-listed values; handle 400 on invalid sort
-- [ ] Admin forms: collect `imageKey` after S3 upload; map form fields to `ProductCreateRequest` / `ProductPatchRequest`
-- [ ] Admin API calls: attach `Authorization: Bearer` header with admin JWT
-- [ ] **CORS note:** Backend CORS currently allows `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` but **not `PATCH`**. Admin PATCH from browser on `localhost:5173` may fail until CORS is extended or a dev proxy is used. POST and DELETE for admin work from allowed origins.
+- [x] Use OpenAPI types/schemas from [`docs/api/openapi.yaml`](../api/openapi.yaml) as the contract
+- [x] Product list: wire filters (`q`, `brand`, `categoryId`, price range) to `GET /api/products` and facet counts to `GET /api/products/facets`
+- [x] Pagination: read `totalPages` / `totalElements` from `PageResponse`; clamp `size` ≤ 50
+- [x] Product cards and detail: render `imageUrl` directly; handle `null` (placeholder image)
+- [x] Category nav: fetch `GET /api/categories` (flat `{ id, name }`; backend does not expose `parentId`)
+- [x] Sort dropdown: only send allow-listed values; handle 400 on invalid sort
+- [x] Admin forms: collect `imageKey` after S3 upload; map form fields to `ProductCreateRequest` / `ProductPatchRequest`
+- [x] Admin API calls: attach `Authorization: Bearer` header with admin JWT
+- [x] **CORS:** Backend CORS allows `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` for allowed origins (`localhost:5173` / `5174`).
 
 ---
 

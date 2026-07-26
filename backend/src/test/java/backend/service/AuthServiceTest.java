@@ -169,7 +169,7 @@ class AuthServiceTest {
     @Test
     void loginWithoutTwoFactorReturnsBearerTokenAndNoChallenge() {
         UUID userId = UUID.randomUUID();
-        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!");
         Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
         when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
@@ -187,7 +187,7 @@ class AuthServiceTest {
     @Test
     void loginWithTwoFactorEnabledReturnsChallengeAndWithholdsToken() {
         UUID userId = UUID.randomUUID();
-        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!", null);
+        LoginRequest request = new LoginRequest("shopper@example.test", "ValidPassword123!");
         Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId), null);
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
         when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(true);
@@ -203,7 +203,7 @@ class AuthServiceTest {
 
     @Test
     void loginPropagatesAuthenticationFailure() {
-        LoginRequest request = new LoginRequest("shopper@example.test", "wrong-password", null);
+        LoginRequest request = new LoginRequest("shopper@example.test", "wrong-password");
         when(authenticationManager.authenticate(any(Authentication.class)))
                 .thenThrow(new BadCredentialsException("bad credentials"));
 

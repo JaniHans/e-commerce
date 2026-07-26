@@ -284,10 +284,10 @@ Next steps:
 #### Suggested Build Order
 
 1. `SC-3` Google OAuth, roles, and authority hardening - DONE
-2. `SC-3.1` password recovery and reset via email - not started. Reference [PASSWORD_RECOVERY.md](PASSWORD_RECOVERY.md) - NOT SENDING EMAIL LINK TO RESET PASSWORD, ALSO FRONTEND IS NOT LOADING A NEW PAGE WHERE AFTER THE RESET LINK is clicked opens a new page
-3. `SC-3.3` CAPTCHA - Reference [CAPTCHA.md](CAPTCHA.md)
-4. `SC-3.4` optional user-enabled 2FA - Reference [2FA.md](2FA.md)
-5. `SC-3.5` serve frontend interfaces for all the above - reference [SECURITY_FRONTEND_INTERFACES.md](SECURITY_FRONTEND_INTERFACES.md) and [typescript-code-standards.md](skills/typescript/typescript-code-standards.md)
+2. `SC-3.1` password recovery and reset via email - not started. Reference [PASSWORD_RECOVERY.md](../PASSWORD_RECOVERY.md) - NOT SENDING EMAIL LINK TO RESET PASSWORD, ALSO FRONTEND IS NOT LOADING A NEW PAGE WHERE AFTER THE RESET LINK is clicked opens a new page
+3. `SC-3.3` CAPTCHA - Reference [CAPTCHA.md](../CAPTCHA.md)
+4. `SC-3.4` optional user-enabled 2FA - Reference [2FA.md](../2FA.md)
+5. `SC-3.5` serve frontend interfaces for all the above - reference [SECURITY_FRONTEND_INTERFACES.md](../SECURITY_FRONTEND_INTERFACES.md) and [typescript-code-standards.md](../../../skills/typescript/typescript-code-standards.md)
 ### Branch Naming For Security Work
 
 ## [SC-4] Product

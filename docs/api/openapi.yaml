@@ -986,7 +986,7 @@ paths:
     post:
       tags: [Reviews]
       operationId: createReview
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Create a product review.
       security:
         - bearerAuth: []
@@ -1091,7 +1091,9 @@ components:
       name: q
       in: query
       required: false
-      description: Full-text product search term.
+      description: >
+        Case-insensitive substring search across product name, description, brand,
+        and category.name.
       schema:
         type: string
     CategoryIdQuery:
@@ -1802,7 +1804,7 @@ components:
           type: string
     CreateReviewRequest:
       type: object
-      required: [productId, rating, comment]
+      required: [productId, rating]
       properties:
         productId:
           type: string
@@ -1813,13 +1815,16 @@ components:
           maximum: 5
         comment:
           type: string
+          maxLength: 255
+          description: Optional review text. Star-only ratings may omit this or send an empty string.
     Review:
       type: object
       required: [id, productId, rating, comment, createdAt]
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
+          description: Numeric review identifier serialized as a string.
         productId:
           type: string
           pattern: '^[0-9]+$'

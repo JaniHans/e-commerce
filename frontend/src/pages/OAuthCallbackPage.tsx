@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router";
+import {readAccessTokenClaims} from "../auth/accessTokenClaims.ts";
 import {authApi} from "../auth/api.ts";
 import type {LoginResponse} from "../auth/types.ts";
 import {useAuth} from "../context/useAuth.ts";
@@ -30,13 +31,18 @@ function OAuthCallbackPage() {
                     throw new Error("Refresh response did not include an access token");
                 }
 
+                const claims = readAccessTokenClaims(response.accessToken);
+                if (!claims) {
+                    throw new Error("Access token claims could not be read");
+                }
+
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
                 const session: LoginResponse = {
-                    // OAuth refresh currently returns tokens only, so this placeholder satisfies LoginResponse.
-                    id: "oauth",
+                    id: claims.id,
                     accessToken: response.accessToken,
                     tokenType: response.tokenType,
                     expiresIn: response.expiresIn,
+                    authority: claims.authority,
                     success: true,
                     message: response.message,
                     kind: "login",

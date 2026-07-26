@@ -1,0 +1,6 @@
+name,description,price,stockQuantity,brand,weightGrams,lengthMm,widthMm,heightMm,categoryId,imageKey
+"Cap","Santa hat beeswax ornament with dried botanical inclusions. Warm honey-yellow tone, red-and-white twisted hanging cord. Handcrafted seasonal decoration.",6.91,35,Profumo,45,55,45,65,2,decorations/cap.jpg
+"Gingerbread","Gingerbread-man beeswax ornament with embedded dried petals and herbs. Warm honey-yellow tone, molded face and buttons. Handcrafted seasonal decoration.",5.91,35,Profumo,41,55,45,75,2,decorations/gingerbread.jpg
+"Gingerwoman","Gingerwoman beeswax ornament with a flared skirt silhouette and embedded dried botanicals. Warm amber-yellow tone. Handcrafted seasonal decoration.",5.91,35,Profumo,43,55,50,75,2,decorations/gingerwoman.jpg
+"Snowflake","Six-point snowflake beeswax ornament in a natural honey-yellow tone. Matte wax with a red-and-white twisted hanging cord. Handcrafted seasonal decoration.",7.91,35,Profumo,48,75,75,15,2,decorations/snowflake.jpg
+"Snowman","Snowman beeswax ornament with top hat, scarf, and cinnamon bark accents. Warm honey-yellow tone, red-and-white twisted hanging cord. Handcrafted seasonal decoration.",7.91,35,Profumo,52,55,45,85,2,decorations/snowman.jpg

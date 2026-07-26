@@ -34,3 +34,4 @@ postgres_data/
 # Coverage
 coverage/
 /backend/src/main/resources/application.properties
+/.cursor/

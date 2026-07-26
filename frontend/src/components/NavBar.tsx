@@ -11,6 +11,8 @@ import { Link, useNavigate } from "react-router";
 import { authApi } from "../auth/api.ts";
 import { useAuth } from "../context/useAuth.ts";
 
+const ADMIN_AUTHORITY = "ADMIN";
+
 /**
  * Renders the top navigation bar and handles session logout.
  *
@@ -20,6 +22,7 @@ function NavBar() {
     const { authenticatedSession, logout } = useAuth();
     const navigate = useNavigate();
     const isAuthenticated = authenticatedSession !== null;
+    const isAdmin = authenticatedSession?.authority === ADMIN_AUTHORITY;
     const greetingName = authenticatedSession?.displayName?.trim();
 
     /**
@@ -37,7 +40,7 @@ function NavBar() {
     return (
         <header className="sticky top-0 z-50 border-b border-amber-100 bg-[#fffaf0]/95 shadow-sm backdrop-blur">
             <nav className="mx-auto flex min-h-[76px] max-w-7xl items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
-                <div className="flex min-w-0 flex-1 items-center gap-5">
+                <div className="flex shrink-0 items-center gap-2">
                     <Link to="/" className="flex shrink-0 items-center" aria-label="Profumo home">
                         <svg className="h-14 w-40 sm:h-16 sm:w-48" viewBox="0 0 320 200" fill="none" aria-hidden="true">
                             <g fill="#d2b78f" stroke="#2f2a24" strokeWidth="2.2" strokeLinejoin="round">
@@ -66,15 +69,38 @@ function NavBar() {
                             <text x="183" y="134" fill="#050505" fontFamily="'Bodoni 72', 'Bodoni MT', Didot, 'Times New Roman', serif" fontSize="118" fontStyle="italic" fontWeight="700" letterSpacing="-8">A</text>
                         </svg>
                     </Link>
+                    {isAdmin && (
+                        <Link
+                            to="/admin"
+                            className="rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
+                        >
+                            Admin
+                        </Link>
+                    )}
                     <Link
                         to="/product"
-                        className="rounded-md px-3 py-2 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
+                        className="rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
                     >
                         Products
                     </Link>
                 </div>
 
-                <form className="hidden flex-[1.4] items-center md:flex" role="search">
+                <form
+                    className="hidden flex-[1.4] items-center md:flex"
+                    role="search"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        const data = new FormData(form);
+                        const q = String(data.get("search") ?? "").trim();
+                        const params = new URLSearchParams();
+                        if (q) {
+                            params.set("q", q);
+                        }
+                        const query = params.toString();
+                        navigate(query ? `/product?${query}` : "/product");
+                    }}
+                >
                     <label htmlFor="site-search" className="sr-only">Search products</label>
                     <div className="flex h-11 w-full items-center rounded-full border border-amber-200 bg-white px-4 shadow-inner">
                         <svg className="h-4 w-4 text-amber-700" viewBox="0 0 24 24" fill="none" aria-hidden="true">

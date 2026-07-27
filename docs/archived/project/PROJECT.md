@@ -498,8 +498,8 @@ Demonstrate your platforms's functionality
 Explain your code and design choices
 Discuss any challenges you faced and how you overcame them
 
-
 ## Testing points for i-love-shopping (3/3)
+//! TODO
 
 # integrator
 You've built your e-commerce platform, run tests, debugged mysterious errors, configured environments, wrestled with databases and finally, it works! Your customers can browse products, fill their carts and actually complete purchases without 404s. Awesome, let's keep adding cool features - personalized recommendations? mobile app? AI?

@@ -86,13 +86,15 @@ cd backend
 cd ..
 ```
 
-**Full Docker flow:** PostgreSQL and backend in Docker. Compose injects every key from root `.env` into the backend container at runtime.
+**Full Docker flow:** PostgreSQL, backend, and frontend in Docker (three containers). Compose injects root `.env` into the backend; `VITE_*` keys go to the frontend container.
 
 ```powershell
 docker compose up --build
 ```
 
-Frontend stays local:
+Frontend is then at `http://localhost:5173`.
+
+**Frontend on the host instead** (when only postgres/backend run in Docker):
 
 ```powershell
 cd frontend

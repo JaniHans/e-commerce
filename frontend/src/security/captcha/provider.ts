@@ -23,7 +23,6 @@ class GoogleRecaptchaProvider implements CaptchaProvider {
         if (!this.siteKey || this.siteKey === LOCAL_PLACEHOLDER_SITE_KEY) {
             return undefined;
         }
-        console.log(this.siteKey)
         await loadGoogleRecaptchaScript(this.siteKey);
 
         const grecaptcha = window.grecaptcha;

@@ -37,5 +37,18 @@ services:
       postgres:
         condition: service_healthy
 
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: i-love-shopping-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
+      VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY}
+    depends_on:
+      - backend
+
 volumes:
   postgres_data:

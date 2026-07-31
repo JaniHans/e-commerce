@@ -23,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
  * Verifies that app-level 2FA gates the OAuth login handoff exactly like the password flow:
@@ -81,6 +82,32 @@ class OAuth2LoginSuccessHandlerTest {
         assertThat(response.getCookie("refresh").isHttpOnly()).isTrue();
         assertThat(response.getRedirectedUrl()).isEqualTo("http://localhost:5173/oauth/callback");
         verify(twoFactorChallengeService, never()).createLoginChallenge(any());
+    }
+
+    @Test
+    void successRedirectIncludesOidcGivenNameAndEmailForFrontendGreeting() throws Exception {
+        UUID userId = UUID.randomUUID();
+        User user = userWithId(userId);
+        user.setUsername("shopper");
+
+        OidcUser oidcUser = mock(OidcUser.class);
+        when(oidcUser.getGivenName()).thenReturn("Ada");
+        when(oidcUser.getEmail()).thenReturn("ada@example.test");
+
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn(oidcUser);
+        when(oAuthAccountService.resolveInternalUser(authentication)).thenReturn(user);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
+        when(refreshTokenService.issueInitialRefreshToken(userId))
+                .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl())
+                .isEqualTo("http://localhost:5173/oauth/callback?firstName=Ada&email=ada@example.test&username=shopper");
     }
 
     @Test

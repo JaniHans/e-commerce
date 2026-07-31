@@ -83,6 +83,8 @@ public class RefreshTokenService {
         }
         // revoke old token and continue to create a new one
         refreshToken.setRevoked(true);
+        //!TODO save revoked token - was not saved before
+        refreshTokenRepository.save(refreshToken);
 
         RefreshToken newRefreshToken = new RefreshToken();
 

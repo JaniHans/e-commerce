@@ -28,7 +28,7 @@ import java.util.Arrays;
 @Configuration
 @EnableWebSecurity
 @AllArgsConstructor
-@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class, CartProperties.class})
 public class SecurityConfig {
 
 
@@ -52,6 +52,7 @@ public class SecurityConfig {
                             "/api/auth/password/forgot",
                             "/api/auth/password/reset",
                             "/api/cart",
+                            "/api/cart/**",
                             "/api/checkout",
                             "/oauth2/**",
                             "/login/oauth2/**"

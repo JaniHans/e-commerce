@@ -2,9 +2,12 @@
  * Public product detail page with metric and imperial dimensions.
  */
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import { useAuth } from "../../context/useAuth.ts";
+import { cartApi } from "../../cart/api.ts";
+import { isCartError } from "../../cart/types.ts";
 import { productApi } from "../../product/api.ts";
 import { isProductError, type ProductDetailResponse } from "../../product/types.ts";
 import ProductImage from "./components/ProductImage.tsx";
@@ -14,9 +17,15 @@ import ProductImage from "./components/ProductImage.tsx";
  */
 function ProductDetailPage() {
     const { productId } = useParams<{ productId: string }>();
+    const navigate = useNavigate();
+    const { authenticatedSession } = useAuth();
+    const accessToken = authenticatedSession?.accessToken;
+
     const [product, setProduct] = useState<ProductDetailResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [adding, setAdding] = useState(false);
+    const [addError, setAddError] = useState<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -49,6 +58,24 @@ function ProductDetailPage() {
             cancelled = true;
         };
     }, [productId]);
+
+    async function handleAddToCart(): Promise<void> {
+        if (!product) {
+            return;
+        }
+        setAdding(true);
+        setAddError(null);
+        const result = await cartApi.addItem(
+            { productId: String(product.id), quantity: 1 },
+            accessToken,
+        );
+        setAdding(false);
+        if (isCartError(result)) {
+            setAddError(result.message);
+            return;
+        }
+        void navigate("/cart");
+    }
 
     const priceLabel = product
         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(product.price)
@@ -131,13 +158,21 @@ function ProductDetailPage() {
                                 )}
                             </dl>
 
+                            {addError && (
+                                <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                                    {addError}
+                                </div>
+                            )}
+
                             <div className="mt-8 flex flex-wrap gap-3">
-                                <Link
-                                    to="/cart"
-                                    className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
+                                <button
+                                    type="button"
+                                    disabled={adding}
+                                    onClick={() => void handleAddToCart()}
+                                    className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:opacity-50"
                                 >
-                                    Add to cart
-                                </Link>
+                                    {adding ? "Adding…" : "Add to cart"}
+                                </button>
                                 <Link
                                     to="/product"
                                     className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"

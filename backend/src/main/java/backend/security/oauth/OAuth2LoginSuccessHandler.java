@@ -14,8 +14,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -75,7 +77,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             authCookieService.addCookieForTheBrowser(refreshToken, response);
 
             // 5. React will call /api/auth/refresh from this route to recover the normal access-token session.
-            response.sendRedirect(oAuthLoginProperties.getSuccessRedirectUrl());
+            //    OIDC given_name / email and app username ride along as query params for the navbar greeting only.
+            response.sendRedirect(buildSuccessRedirectUrl(authentication, user));
         } catch (AuthenticationException exception) {
             failureHandler.onAuthenticationFailure(request, response, exception);
         } catch (RuntimeException exception) {
@@ -83,6 +86,29 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                     request,
                     response,
                     new AuthenticationServiceException("OAuth login failed", exception));
+        }
+    }
+
+    /**
+     * Appends optional display-name hints from OIDC ({@code given_name}, email) and the app username.
+     * The frontend picks {@code firstName ?? username ?? email} for Welcome; these are not auth credentials.
+     */
+    private String buildSuccessRedirectUrl(Authentication authentication, User user) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromUriString(oAuthLoginProperties.getSuccessRedirectUrl());
+
+        if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
+            addQueryParamIfPresent(builder, "firstName", oidcUser.getGivenName());
+            addQueryParamIfPresent(builder, "email", oidcUser.getEmail());
+        }
+        addQueryParamIfPresent(builder, "username", user.getUsername());
+
+        return builder.encode().build().toUriString();
+    }
+
+    private static void addQueryParamIfPresent(UriComponentsBuilder builder, String name, String value) {
+        if (value != null && !value.isBlank()) {
+            builder.queryParam(name, value.trim());
         }
     }
 }

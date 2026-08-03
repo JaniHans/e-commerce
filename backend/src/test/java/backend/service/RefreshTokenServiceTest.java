@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -98,9 +99,11 @@ class RefreshTokenServiceTest {
         RefreshTokenRotationDto rotation = refreshTokenService.rotateRefreshToken(rawToken);
 
         ArgumentCaptor<RefreshToken> tokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
-        verify(refreshTokenRepository).save(tokenCaptor.capture());
-        RefreshToken newToken = tokenCaptor.getValue();
+        verify(refreshTokenRepository, times(2)).save(tokenCaptor.capture());
+        RefreshToken savedRevokedToken = tokenCaptor.getAllValues().get(0);
+        RefreshToken newToken = tokenCaptor.getAllValues().get(1);
 
+        assertThat(savedRevokedToken).isSameAs(oldToken);
         assertThat(oldToken.isRevoked()).isTrue();
         assertThat(newToken.getFamilyId()).isEqualTo(familyId);
         assertThat(newToken.getUser()).isSameAs(user);

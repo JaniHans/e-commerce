@@ -1,9 +1,30 @@
 import {useEffect, useRef, useState} from "react";
-import {useNavigate} from "react-router";
+import {useNavigate, useSearchParams} from "react-router";
 import {readAccessTokenClaims} from "../auth/accessTokenClaims.ts";
 import {authApi} from "../auth/api.ts";
 import type {LoginResponse} from "../auth/types.ts";
 import {useAuth} from "../context/useAuth.ts";
+
+/**
+ * Picks a short greeting label from OAuth handoff query params.
+ * Preference: OIDC given_name → app username → email.
+ */
+function resolveOAuthDisplayName(
+    firstName: string | null,
+    username: string | null,
+    email: string | null,
+): string | undefined {
+    const trimmedFirstName = firstName?.trim();
+    if (trimmedFirstName) {
+        return trimmedFirstName;
+    }
+    const trimmedUsername = username?.trim();
+    if (trimmedUsername) {
+        return trimmedUsername;
+    }
+    const trimmedEmail = email?.trim();
+    return trimmedEmail || undefined;
+}
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");
@@ -13,6 +34,7 @@ function OAuthCallbackPage() {
     const auth = useAuth();
     // Imperative redirect after OAuth is converted into the app's normal session model.
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
 
     useEffect(() => {
         // Runs after Google redirects back to React; backend cookies are already set at this point.
@@ -36,6 +58,12 @@ function OAuthCallbackPage() {
                     throw new Error("Access token claims could not be read");
                 }
 
+                const displayName = resolveOAuthDisplayName(
+                    searchParams.get("firstName"),
+                    searchParams.get("username"),
+                    searchParams.get("email"),
+                );
+
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
                 const session: LoginResponse = {
                     id: claims.id,
@@ -46,6 +74,7 @@ function OAuthCallbackPage() {
                     success: true,
                     message: response.message,
                     kind: "login",
+                    displayName,
                 };
 
                 auth.login(session);
@@ -57,7 +86,7 @@ function OAuthCallbackPage() {
         }
 
         completeOAuthLogin()
-    }, [auth, navigate]);
+    }, [auth, navigate, searchParams]);
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-6 text-stone-900">

@@ -74,10 +74,10 @@ openssl rand -base64 32
 
 Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
 
-**Guest cart** (defaults are fine for local development):
+**Guest cart** (required — copy from `.env.example`):
 
-- `CART_GUEST_COOKIE_NAME` — HttpOnly cookie that identifies an anonymous cart (default `cart_guest`)
-- `CART_GUEST_TTL_DAYS` — cookie and guest cart `expires_at` lifetime in days (default `30`)
+- `CART_GUEST_COOKIE_NAME` — HttpOnly cookie that identifies an anonymous cart
+- `CART_GUEST_TTL_DAYS` — cookie and guest cart `expires_at` lifetime in days
 
 Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the cookie (or `X-Cart-Guest` header for non-browser clients). When a user logs in with a guest cookie still present, guest lines merge into the user cart (same `product_id` quantities are summed) and the guest cookie is cleared. Frontend does not need extra `VITE_*` keys for the cart cookie.
 

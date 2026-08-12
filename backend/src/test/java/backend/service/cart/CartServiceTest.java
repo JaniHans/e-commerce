@@ -66,8 +66,8 @@ class CartServiceTest {
     @BeforeEach
     void setUp() {
         cartProperties = new CartProperties();
-        cartProperties.setGuestCookieName("cart_guest");
-        cartProperties.setGuestTtlDays(30);
+        cartProperties.setGuestCookieName("test-guest-cart");
+        cartProperties.setGuestTtlDays(14);
         cartService = new CartService(
                 cartRepository,
                 cartItemRepository,

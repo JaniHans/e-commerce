@@ -10,6 +10,11 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Guest cart cookie name and TTL for anonymous shopping carts.
+ * <p>
+ * Bound from {@code app.cart.*} (see {@code application.properties}), typically via
+ * {@code CART_GUEST_COOKIE_NAME} and {@code CART_GUEST_TTL_DAYS}. No cookie name is
+ * hardcoded in services — inject this bean instead.
+ * </p>
  */
 @Getter
 @Setter
@@ -19,10 +24,10 @@ public class CartProperties {
 
     /** HttpOnly cookie name that carries the guest cart token. */
     @NotBlank
-    private String guestCookieName = "cart_guest";
+    private String guestCookieName;
 
     /** How many days a guest cart cookie / {@code expires_at} remains valid. */
     @NotNull
     @Min(1)
-    private Integer guestTtlDays = 30;
+    private Integer guestTtlDays;
 }

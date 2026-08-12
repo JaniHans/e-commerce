@@ -21,11 +21,11 @@
 ## feature/db-design-cart/SC-7.0
 
 - [x] The database schema includes tables and relationships to support the shopping cart functionality, including guest carts and persistent carts for logged-in users.
-- [?] The shopping cart displays product information for each item, including name, price, and a thumbnail image.
-- [] Users can add, remove, and update quantities of items in the cart with real-time total calculations.
-- [] A guest cart is implemented for non-registered users, saving their selections temporarily.
-- [] A persistent cart is implemented for logged-in users, retaining items across sessions.
-- [] apply ## feature/testing/SC-13.0
+- [x] The shopping cart displays product information for each item, including name, price, and a thumbnail image.
+- [x] Users can add, remove, and update quantities of items in the cart with real-time total calculations.
+- [x] A guest cart is implemented for non-registered users, saving their selections temporarily.
+- [x] A persistent cart is implemented for logged-in users, retaining items across sessions.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/checkout/SC-9.0
 

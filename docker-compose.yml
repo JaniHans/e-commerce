@@ -33,8 +33,8 @@ services:
       # Host = Docker service name. Keep POSTGRES_USER=postgres so it matches the service DNS.
       SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_USER}:${DB_PORT}/${POSTGRES_DB}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      CART_GUEST_COOKIE_NAME: ${CART_GUEST_COOKIE_NAME:-cart_guest}
-      CART_GUEST_TTL_DAYS: ${CART_GUEST_TTL_DAYS:-30}
+      CART_GUEST_COOKIE_NAME: ${CART_GUEST_COOKIE_NAME}
+      CART_GUEST_TTL_DAYS: ${CART_GUEST_TTL_DAYS}
     depends_on:
       postgres:
         condition: service_healthy

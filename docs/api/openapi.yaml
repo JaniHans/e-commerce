@@ -665,12 +665,12 @@ paths:
       summary: Get the current cart (guest or authenticated).
       description: >
         Returns the caller's shopping cart. Authenticated callers (Bearer JWT) use
-        their persistent cart. Anonymous callers use the HttpOnly `cart_guest`
-        cookie (or `X-Cart-Guest` header). When both JWT and a guest cookie are
-        present, guest lines are merged into the user cart and the guest cookie
-        is cleared. A missing guest identity creates a new guest cart and sets
-        the cookie. HttpOnly=true, Secure=false for local HTTP (same as refresh);
-        SameSite=Lax.
+        their persistent cart. Anonymous callers use the HttpOnly guest cart cookie
+        named by `CART_GUEST_COOKIE_NAME` (see `.env.example`), or `X-Cart-Guest`
+        header. When both JWT and a guest cookie are present, guest lines are merged
+        into the user cart and the guest cookie is cleared. A missing guest identity
+        creates a new guest cart and sets the cookie. HttpOnly=true, Secure=false for
+        local HTTP (same as refresh); SameSite=Lax.
       security:
         - bearerAuth: []
         - cartGuestCookie: []
@@ -683,7 +683,7 @@ paths:
           description: Cart returned.
           headers:
             Set-Cookie:
-              description: Guest cart cookie named `cart_guest` when a guest cart is created or refreshed.
+              description: Guest cart cookie (name from CART_GUEST_COOKIE_NAME) when a guest cart is created or refreshed.
               schema:
                 type: string
           content:
@@ -1057,7 +1057,8 @@ components:
       name: cart_guest
       description: >
         Guest cart UUID token (HttpOnly). Optional when Bearer JWT is present.
-        Cookie name is configurable via CART_GUEST_COOKIE_NAME.
+        Example cookie name matches `.env.example` (`CART_GUEST_COOKIE_NAME`);
+        the running app uses whatever that env var is set to.
   parameters:
     RefreshCookie:
       name: refresh
@@ -1104,7 +1105,9 @@ components:
       name: cart_guest
       in: cookie
       required: false
-      description: Guest cart UUID token transported as an HttpOnly cookie.
+      description: >
+        Guest cart UUID token as HttpOnly cookie. Parameter name shown is the
+        `.env.example` value of `CART_GUEST_COOKIE_NAME`.
       schema:
         type: string
         format: uuid

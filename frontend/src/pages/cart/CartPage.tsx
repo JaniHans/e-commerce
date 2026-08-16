@@ -186,12 +186,20 @@ function CartPage() {
                             <p className="text-lg font-semibold text-stone-950">
                                 Subtotal: {subtotalLabel}
                             </p>
-                            <Link
-                                to="/product"
-                                className="rounded-md border border-amber-200 bg-white px-5 py-3 text-center text-sm font-semibold text-stone-800 transition hover:bg-amber-50"
-                            >
-                                Continue browsing
-                            </Link>
+                            <div className="flex flex-col gap-3 sm:flex-row">
+                                <Link
+                                    to="/product"
+                                    className="rounded-md border border-amber-200 bg-white px-5 py-3 text-center text-sm font-semibold text-stone-800 transition hover:bg-amber-50"
+                                >
+                                    Continue browsing
+                                </Link>
+                                <Link
+                                    to="/checkout"
+                                    className="rounded-md bg-stone-900 px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
+                                >
+                                    Checkout
+                                </Link>
+                            </div>
                         </div>
                     </section>
                 )}

@@ -5,6 +5,7 @@
 - Adhere to security principes found on security.md
 - While making an implementation plan for each branch, consider the project as a whole. Scan the requirements at `C:\Users\ThinkpadT580\Desktop\i-love-shopping1\docs\archived\project\PROJECT.md`.
 - Each feature will be on that branch name found in the chapter title.
+- Avoid hardcoded property values , mark them in the .env.example and add @configuration java files for new properties or api key values
 - Commit and push only to the target branch after testing is done and the entire project builds.
 - Update the `.env.example`, and for frontend also `env.local`; for backend only runs, update backend env examples.
 - Update Docker files accordingly to support a full build from Docker which also needs to build without errors. Otherwise repeat the cycle of tasks required in the branch.
@@ -32,13 +33,13 @@
 
 ## feature/checkout/SC-8.0
 
-- [] The system handles out-of-stock scenarios gracefully when users attempt to add items to the cart.
-- [] The system implements a single-page checkout process.
-- [] The checkout page collects basic information, address input, and payment selection.
-- [] For logged-in users, known information is pre-filled in the checkout form.
-- [] The system validates entered shipping address for accuracy.
-- [] An order summary is provided during checkout, displaying all items, quantities, and costs.
-- [] apply ## feature/testing/SC-13.0
+- [x] The system handles out-of-stock scenarios gracefully when users attempt to add items to the cart.
+- [x] The system implements a single-page checkout process.
+- [x] The checkout page collects basic information, address input, and payment selection.
+- [x] For logged-in users, known information is pre-filled in the checkout form.
+- [x] The system validates entered shipping address for accuracy.
+- [x] An order summary is provided during checkout, displaying all items, quantities, and costs.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/checkout-validation/SC-8.1
 

@@ -30,7 +30,8 @@ public class ProductMapper {
                 categoryName,
                 product.getRatingAvg(),
                 product.getRatingCount(),
-                productImageStorageService.buildPublicUrl(product.getImageObjectKey())
+                productImageStorageService.buildPublicUrl(product.getImageObjectKey()),
+                product.getStockQuantity() > 0
         );
     }
 

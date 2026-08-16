@@ -9,8 +9,10 @@ info:
     password recovery, two-factor authentication (login verify and account
     enrollment), public product catalog browsing (products, categories, facets),
     admin product management (create, bulk create, partial update, soft delete),
-    and shopping carts (guest cookie or optional JWT, add/update/remove, subtotal).
-    Each product has one image: admin write payloads use `imageKey` (S3 object key);
+    shopping carts (guest cookie or optional JWT, add/update/remove, subtotal,
+    stock conflict 409), and checkout (GET session prefill, POST order with
+    Google Address Validation, pending payment). Each product has one image: admin
+    write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
     Google OAuth login is handled by Spring Security filters at
@@ -690,6 +692,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Cart"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
   /api/cart/items:
     post:
       tags: [Cart]
@@ -728,6 +732,8 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
   /api/cart/items/{cartItemId}:
     patch:
       tags: [Cart]
@@ -762,6 +768,8 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
     delete:
       tags: [Cart]
       operationId: removeCartItem
@@ -784,13 +792,57 @@ paths:
         "404":
           $ref: "#/components/responses/NotFoundProblem"
   /api/checkout:
+    get:
+      tags: [Checkout]
+      operationId: getCheckoutSession
+      x-implementation-status: implemented
+      summary: Load checkout session (cart, shipping methods, prefill).
+      description: >
+        Returns the current cart, configured shipping methods, allowed countries,
+        and checkout prefill. Authenticated callers receive `User.email` always;
+        profile name and shipping address are filled only when those rows exist.
+        An empty profile yields empty name and address fields (not 404). GET does
+        not create a draft order and does not write Profile or address-book rows.
+        Security matches the cart: optional JWT and/or guest cart cookie.
+        Responses use Cache-Control: no-store.
+      security:
+        - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
+      responses:
+        "200":
+          description: Checkout session returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
     post:
       tags: [Checkout]
       operationId: createCheckout
-      x-implementation-status: planned
-      summary: Validate cart and create an order.
+      x-implementation-status: implemented
+      summary: Validate cart and create a pending order.
+      description: >
+        Creates `customer_order` (status pending), PII snapshot tables, order
+        lines, and a pending payment after syntactic checks and Google Address
+        Validation. Does not collect PAN/CVV. Does not decrement stock. Does not
+        write Profile or `app_user.address`. Empty cart returns 400. Stock
+        conflict returns 409. Address rejection returns 422. Google outage
+        returns 503 (never a silent accept). HTTP 402 is reserved for SC-9.x
+        payment capture and is not returned in SC-8.0.
       security:
         - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
       requestBody:
         required: true
         content:
@@ -814,8 +866,8 @@ paths:
           $ref: "#/components/responses/ConflictProblem"
         "422":
           $ref: "#/components/responses/UnprocessableContentProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
   /api/orders:
     get:
       tags: [Orders]
@@ -1117,7 +1169,8 @@ components:
       required: true
       schema:
         type: string
-        format: uuid
+        pattern: '^[0-9]+$'
+        description: Numeric order identifier (BigInteger serialized as a string).
     AddressId:
       name: addressId
       in: path
@@ -1235,6 +1288,12 @@ components:
             $ref: "#/components/schemas/ProblemDetail"
     NotImplementedProblem:
       description: Placeholder endpoint is documented but not implemented yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    ServiceUnavailableProblem:
+      description: An upstream dependency is unavailable. Checkout does not accept the address in this case.
       content:
         application/problem+json:
           schema:
@@ -1451,7 +1510,7 @@ components:
             type: string
     ProductSummaryResponse:
       type: object
-      required: [id, name, price, brand, ratingAvg, ratingCount]
+      required: [id, name, price, brand, ratingAvg, ratingCount, inStock]
       properties:
         id:
           type: string
@@ -1488,6 +1547,9 @@ components:
             - string
             - "null"
           format: uri
+        inStock:
+          type: boolean
+          description: True when stockQuantity is greater than zero. Catalog cards use this to disable add-to-cart without exposing the numeric stock.
     ProductDetailResponse:
       type: object
       required: [id, name, description, price, stockQuantity, brand, ratingAvg, ratingCount, dimensions]
@@ -1793,34 +1855,158 @@ components:
           minimum: 1
     CheckoutRequest:
       type: object
-      required: [shippingAddressId, paymentMethod]
+      required: [email, firstName, lastName, phone, shippingAddress, shippingMethod, paymentMethod]
       properties:
-        shippingAddressId:
+        email:
           type: string
-          format: uuid
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddressInput"
+        shippingMethod:
+          type: string
+          enum: [standard, express]
         paymentMethod:
           type: string
           enum: [card, paypal, manual]
+          description: Method name only. PAN/CVV are never accepted by this API (PCI DSS).
+    ShippingAddressInput:
+      type: object
+      required: [street, city, postalCode, country]
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        state:
+          type:
+            - string
+            - "null"
+        postalCode:
+          type: string
+        country:
+          type: string
+          minLength: 2
+          maxLength: 2
+          description: ISO 3166-1 alpha-2 code from the checkout allow-list.
+    CheckoutSession:
+      type: object
+      required: [cart, shippingMethods, allowedCountries, prefill]
+      properties:
+        cart:
+          $ref: "#/components/schemas/Cart"
+        shippingMethods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShippingMethod"
+        allowedCountries:
+          type: array
+          items:
+            type: string
+        prefill:
+          $ref: "#/components/schemas/CheckoutPrefill"
+    ShippingMethod:
+      type: object
+      required: [code, label, amount]
+      properties:
+        code:
+          type: string
+          enum: [standard, express]
+        label:
+          type: string
+        amount:
+          type: number
+          format: double
+          minimum: 0
+    CheckoutPrefill:
+      type: object
+      required: [email, firstName, lastName, phone, shippingAddress]
+      properties:
+        email:
+          type: string
+          description: User.email for authenticated callers; empty string for guests or missing email.
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddress"
+    ShippingAddress:
+      type: object
+      required: [street, city, postalCode, country]
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        state:
+          type:
+            - string
+            - "null"
+        postalCode:
+          type: string
+        country:
+          type: string
     Order:
       type: object
-      required: [id, status, items, total, createdAt]
+      required: [id, status, items, subtotal, shippingAmount, total, shippingAddress, paymentMethod, paymentStatus, createdAt]
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
+          description: Numeric order identifier (BigInteger serialized as a string).
         status:
           type: string
           enum: [pending, paid, shipped, delivered, cancelled]
         items:
           type: array
           items:
-            $ref: "#/components/schemas/CartItem"
+            $ref: "#/components/schemas/OrderLine"
+        subtotal:
+          type: number
+          format: double
+        shippingAmount:
+          type: number
+          format: double
         total:
           type: number
           format: double
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddress"
+        paymentMethod:
+          type: string
+          enum: [card, paypal, manual]
+        paymentStatus:
+          type: string
+          enum: [pending, succeeded, failed]
         createdAt:
           type: string
           format: date-time
+    OrderLine:
+      type: object
+      required: [productId, productName, quantity, unitPrice, lineTotal]
+      properties:
+        productId:
+          type: string
+          pattern: '^[0-9]+$'
+        productName:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        unitPrice:
+          type: number
+          format: double
+        lineTotal:
+          type: number
+          format: double
     OrderListResponse:
       type: object
       required: [items, page, size, totalItems, totalPages]

@@ -141,11 +141,11 @@ function ProductCard({ product }: ProductCardProps) {
                 )}
                 <button
                     type="button"
-                    disabled={adding}
+                    disabled={adding || product.inStock === false}
                     onClick={() => void addToCart(id)}
                     className="w-full rounded-md bg-stone-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:opacity-50"
                 >
-                    {buttonLabel}
+                    {product.inStock === false ? "Out of stock" : buttonLabel}
                 </button>
             </div>
         </div>

@@ -97,6 +97,41 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getLocalizedMessage());
     }
 
+    @ExceptionHandler(InsufficientStockException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail insufficientStock(InsufficientStockException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Insufficient stock");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(EmptyCartException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ProblemDetail emptyCart(EmptyCartException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
+        problemDetail.setTitle("Cart is empty");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(AddressValidationRejectedException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ProblemDetail addressRejected(AddressValidationRejectedException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_ENTITY, ex.getLocalizedMessage());
+        problemDetail.setTitle("Address validation failed");
+        problemDetail.setProperty("errors", ex.getErrors());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(AddressValidationUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail addressUnavailable(AddressValidationUnavailableException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, "Address validation service unavailable");
+        problemDetail.setTitle("Address validation unavailable");
+        return problemDetail;
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ProblemDetail resourceNotFound(ResourceNotFoundException ex) {

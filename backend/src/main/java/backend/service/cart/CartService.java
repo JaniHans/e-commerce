@@ -14,13 +14,11 @@ import backend.repository.CartItemRepository;
 import backend.repository.CartRepository;
 import backend.repository.ProductRepository;
 import backend.repository.UserRepository;
+import backend.security.AuthenticatedUserIdResolver;
 import backend.service.product.ProductImageStorageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +44,7 @@ public class CartService {
     private final ProductImageStorageService productImageStorageService;
     private final CartGuestCookieService cartGuestCookieService;
     private final CartProperties cartProperties;
+    private final AuthenticatedUserIdResolver authenticatedUserIdResolver;
 
     public CartService(
             CartRepository cartRepository,
@@ -54,7 +53,8 @@ public class CartService {
             UserRepository userRepository,
             ProductImageStorageService productImageStorageService,
             CartGuestCookieService cartGuestCookieService,
-            CartProperties cartProperties) {
+            CartProperties cartProperties,
+            AuthenticatedUserIdResolver authenticatedUserIdResolver) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
@@ -62,6 +62,7 @@ public class CartService {
         this.productImageStorageService = productImageStorageService;
         this.cartGuestCookieService = cartGuestCookieService;
         this.cartProperties = cartProperties;
+        this.authenticatedUserIdResolver = authenticatedUserIdResolver;
     }
 
     @Transactional
@@ -85,6 +86,9 @@ public class CartService {
 
         Instant now = Instant.now();
         Optional<CartItem> existing = cartItemRepository.findByCart_IdAndProduct_Id(cart.getId(), productId);
+        long nextQuantity = existing.map(item -> item.getQuantity() + body.quantity())
+                .orElse(body.quantity().longValue());
+        StockQuantityGuard.requireAvailable(product, nextQuantity);
         if (existing.isPresent()) {
             CartItem item = existing.get();
             item.setQuantity(item.getQuantity() + body.quantity());
@@ -117,6 +121,9 @@ public class CartService {
         Cart cart = resolution.cart();
         CartItem item = cartItemRepository.findByIdAndCart_Id(cartItemId, cart.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
+        if (item.getProduct() != null) {
+            StockQuantityGuard.requireAvailable(item.getProduct(), body.quantity());
+        }
 
         Instant now = Instant.now();
         item.setQuantity(body.quantity());
@@ -146,8 +153,28 @@ public class CartService {
         cartRepository.save(cart);
     }
 
+    /**
+     * Resolves the caller's cart without wrapping it as a response DTO.
+     */
+    @Transactional
+    public Cart requireCart(HttpServletRequest request, HttpServletResponse response) {
+        return resolveCart(request, response).cart();
+    }
+
+    /**
+     * Removes every line after a successful checkout. Does not delete the cart row.
+     */
+    @Transactional
+    public void clearLineItems(Cart cart) {
+        Instant now = Instant.now();
+        cart.getCartItems().clear();
+        cart.setUpdatedAt(now);
+        touchGuestExpiry(cart, now);
+        cartRepository.save(cart);
+    }
+
     private CartResolution resolveCart(HttpServletRequest request, HttpServletResponse response) {
-        Optional<UUID> userId = currentUserId();
+        Optional<UUID> userId = authenticatedUserIdResolver.findCurrentUserId();
         Optional<UUID> guestToken = cartGuestCookieService.resolveGuestToken(request);
 
         if (userId.isPresent()) {
@@ -199,13 +226,16 @@ public class CartService {
                     .findFirst();
             if (existing.isPresent()) {
                 CartItem userItem = existing.get();
-                userItem.setQuantity(userItem.getQuantity() + guestItem.getQuantity());
+                long combined = userItem.getQuantity() + guestItem.getQuantity();
+                StockQuantityGuard.requireAvailable(product, combined);
+                userItem.setQuantity(combined);
                 userItem.setUpdatedAt(now);
                 if (product.getDeletedAt() == null) {
                     userItem.setUnitPriceAtPurchase(product.getPrice());
                     userItem.setName(product.getName());
                 }
             } else {
+                StockQuantityGuard.requireAvailable(product, guestItem.getQuantity());
                 CartItem moved = new CartItem();
                 moved.setCart(userCart);
                 moved.setProduct(product);
@@ -251,28 +281,7 @@ public class CartService {
         }
     }
 
-    private Optional<UUID> currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null) {
-            return Optional.empty();
-        }
-        String subject = null;
-        if (authentication instanceof org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken jwtAuth) {
-            subject = jwtAuth.getToken().getSubject();
-        } else if (authentication.isAuthenticated() && authentication.getPrincipal() instanceof Jwt jwt) {
-            subject = jwt.getSubject();
-        }
-        if (subject == null || subject.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(UUID.fromString(subject));
-        } catch (IllegalArgumentException ex) {
-            return Optional.empty();
-        }
-    }
-
-    private CartResponse toResponse(Cart cart) {
+    public CartResponse toResponse(Cart cart) {
         List<CartItemResponse> items = cart.getCartItems().stream()
                 .map(this::toItemResponse)
                 .toList();

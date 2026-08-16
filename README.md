@@ -81,6 +81,22 @@ Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
 
 Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the cookie (or `X-Cart-Guest` header for non-browser clients). When a user logs in with a guest cookie still present, guest lines merge into the user cart (same `product_id` quantities are summed) and the guest cookie is cleared. Frontend does not need extra `VITE_*` keys for the cart cookie.
 
+**Checkout shipping** (required — copy from `.env.example`):
+
+- `CHECKOUT_ALLOWED_COUNTRIES` — comma-separated ISO 3166-1 alpha-2 codes (example: `EE,FI,LV,LT,DE`)
+- `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — shipping prices in EUR added to the merchandise subtotal
+
+**Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
+
+- `ADDRESS_VALIDATION_ENABLED` — `false` for local/CI (syntactic checks only); `true` to call Google before writing an order
+- `GOOGLE_ADDRESS_VALIDATION_API_KEY` — Maps API key (separate from the OAuth client secret). Unused when validation is disabled
+- `ADDRESS_VALIDATION_BASE_URL` — defaults to Google `v1:validateAddress`; override in tests
+- Frontend does not need a `VITE_*` key; the API key stays on the backend
+
+If Google is unreachable while validation is enabled, checkout returns HTTP 503 and does not create an order.
+
+At-rest encryption of order details, shipping snapshots, and payment provider references is **not** part of this checkout setup (SC-11.0). Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that branch.
+
 ### 2. Start PostgreSQL and Backend
 
 **Local development (recommended):** PostgreSQL in Docker, backend on the host (reads `backend/.env`).

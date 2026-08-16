@@ -1,11 +1,13 @@
 package backend.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
@@ -15,7 +17,6 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.sql.Timestamp;
 import java.time.Instant;
 
 @Entity
@@ -23,8 +24,10 @@ import java.time.Instant;
 @Setter
 @Table(name = "order_item")
 public class OrderItem {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO) // what this means and why
+    @SequenceGenerator(name = "order_item_id_generator", sequenceName = "order_item_seq", allocationSize = 50)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "order_item_id_generator")
     private BigInteger id;
 
     @NotEmpty
@@ -34,18 +37,23 @@ public class OrderItem {
     @Min(1)
     private long quantity;
 
+    @Column(name = "created_at")
     private Instant createdAt;
+
+    @Column(name = "updated_at")
     private Instant updatedAt;
+
+    @Column(name = "discount_applied")
     private boolean discountApplied;
+
+    @Column(name = "unit_price_at_purchase")
     private BigDecimal unitPriceAtPurchase;
 
     @ManyToOne
     @JoinColumn(name = "order_id")
     private Order order;
 
-    @ManyToOne // valid unidirectional relationship with product
-    @JoinColumn(name = "product_id") // "product_id" --> name of the column, actual value stored is indeed product.id because we reference the product entity
+    @ManyToOne
+    @JoinColumn(name = "product_id")
     private Product product;
-
-
 }

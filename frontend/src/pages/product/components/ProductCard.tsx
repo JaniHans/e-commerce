@@ -1,11 +1,14 @@
 /**
  * Product summary card linking to the product detail page.
  *
- * Includes an interactive 1–5 star control under the image. Guests are sent to login;
- * authenticated users POST to `/api/reviews`. Duplicate ratings surface as a conflict.
+ * Includes an interactive 1–5 star control under the image and an Add to cart
+ * button below the price. Guests are sent to login for ratings; authenticated
+ * users POST to `/api/reviews`. Duplicate ratings surface as a conflict.
+ * Adding to the cart stays on the catalog page.
  */
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useAddToCart } from "../../../cart/useAddToCart.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import type { ProductSummaryResponse } from "../../../product/types.ts";
 import { productIdString } from "../../../product/types.ts";
@@ -24,6 +27,12 @@ function ProductCard({ product }: ProductCardProps) {
     const id = productIdString(product.id);
     const navigate = useNavigate();
     const { authenticatedSession } = useAuth();
+    const {
+        adding,
+        errorMessage: cartError,
+        buttonLabel,
+        addToCart,
+    } = useAddToCart();
 
     const [ratingAvg, setRatingAvg] = useState(product.ratingAvg);
     const [ratingCount, setRatingCount] = useState(product.ratingCount);
@@ -117,6 +126,28 @@ function ProductCard({ product }: ProductCardProps) {
                     </span>
                 </div>
             </Link>
+
+            <div
+                className="px-4 pb-4"
+                onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }}
+            >
+                {cartError && (
+                    <p className="mb-2 text-xs text-red-600" role="alert">
+                        {cartError}
+                    </p>
+                )}
+                <button
+                    type="button"
+                    disabled={adding}
+                    onClick={() => void addToCart(id)}
+                    className="w-full rounded-md bg-stone-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:opacity-50"
+                >
+                    {buttonLabel}
+                </button>
+            </div>
         </div>
     );
 }

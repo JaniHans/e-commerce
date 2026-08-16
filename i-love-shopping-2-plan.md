@@ -1,14 +1,15 @@
 ### FUNCTIONAL REQUIREMENTS
 
 ### IMPORTANT
-
+- Load the skills for java-spring-boot.md , java.md and typescript-code-standards.md
+- Adhere to security principes found on security.md
 - While making an implementation plan for each branch, consider the project as a whole. Scan the requirements at `C:\Users\ThinkpadT580\Desktop\i-love-shopping1\docs\archived\project\PROJECT.md`.
 - Each feature will be on that branch name found in the chapter title.
 - Commit and push only to the target branch after testing is done and the entire project builds.
 - Update the `.env.example`, and for frontend also `env.local`; for backend only runs, update backend env examples.
 - Update Docker files accordingly to support a full build from Docker which also needs to build without errors. Otherwise repeat the cycle of tasks required in the branch.
 - Update README for any additional `.env.example` values; explain those values and how to set them up in an external environment if needed, describing with links or setup like we did for reCAPTCHA or Google OAuth.
-- Adhere to the security requirements required for this project from official sources. This is an important part of the security. Payments and card details handling is a very highly sensitive matter.
+-Payments and card details handling is a very highly sensitive matter. Comply to PCI DSS principles
 - Update `openapi.yml` each time endpoints are used.
 - Ask permission if you change anything in the security config or database design.
 - **Each time a branch is done:** check that branch section for **WHAT** is done, and mark items like this:
@@ -25,9 +26,11 @@
 - [x] Users can add, remove, and update quantities of items in the cart with real-time total calculations.
 - [x] A guest cart is implemented for non-registered users, saving their selections temporarily.
 - [x] A persistent cart is implemented for logged-in users, retaining items across sessions.
+- [x] - Add to Cart button should be on the products browsing page under each product card  below the price
+- [x] - We should not automatically navigate to cart page when we add a product to a cart whether its from the /product page or from the product/{productId} page
 - [x] apply ## feature/testing/SC-13.0
 
-## feature/checkout/SC-9.0
+## feature/checkout/SC-8.0
 
 - [] The system handles out-of-stock scenarios gracefully when users attempt to add items to the cart.
 - [] The system implements a single-page checkout process.
@@ -37,14 +40,14 @@
 - [] An order summary is provided during checkout, displaying all items, quantities, and costs.
 - [] apply ## feature/testing/SC-13.0
 
-## feature/checkout-validation/SC-9.1
+## feature/checkout-validation/SC-8.1
 
 - [] The system sends an email confirmation to the user after a successful order placement.
 - [] The checkout process handles and displays appropriate error messages for invalid inputs or failed transactions.
 - [] Verify specific error messages for: missing required fields, invalid formats (email, phone, address), payment validation, and network errors.
 - [] apply ## feature/testing/SC-13.0
 
-## feature/payments-infrastructure/SC-10.0
+## feature/payments-infrastructure/SC-9.0
 
 - [] The payment system integrates with Stripe, PayPal or other similar simulation sandbox APIs.
 - [] The payment form uses the payment provider's secure form elements instead of handling card details directly.
@@ -52,7 +55,7 @@
 - [] Student can explain the concept of PCI DSS compliance and why sensitive payment data should not be stored on application servers.
 - [] apply ## feature/testing/SC-13.0
 
-## feature/payments-validations/SC-10.1
+## feature/payments-validations/SC-9.1
 
 - [] The order system updates status appropriately upon receiving callbacks from payment provider (successful or failed payments).
 - [] The payment system publishes status updates to a message queue.
@@ -63,7 +66,7 @@
 - [] Multiple simultaneous payments for the same product should not result in overselling inventory.
 - [] apply ## feature/testing/SC-13.0
 
-## feature/order-filtering/SC-11.0
+## feature/order-filtering/SC-10.0
 
 - [] The order filtering system allows users to sort by date and order status.
 - [] The order details page displays full order information including status updates.
@@ -72,7 +75,7 @@
 - [] All sensitive data stored in database is encrypted at rest for order and payment data.
 - [] apply ## feature/testing/SC-13.0
 
-## feature/security-payments-orders/SC-12.0
+## feature/security-payments-orders/SC-11.0
 
 - [] Check encryption implementation for: order details, shipping addresses, and payment transaction records.
 - [] Student can explain their approach to testing cart functionality, checkout flows, and payment integration.

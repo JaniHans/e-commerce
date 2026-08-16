@@ -1,15 +1,16 @@
 /**
  * Adds one unit of a product to the current guest or authenticated cart.
  *
- * Callers stay on the current page. Success is a short `added` flag so catalog
- * cards and the product detail page share the same feedback without navigating.
+ * Callers stay on the current page. After a successful add the button shows
+ * "Added" for 2000 ms, then returns to "Add to cart".
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/useAuth.ts";
 import { cartApi } from "./api.ts";
 import { isCartError } from "./types.ts";
 
 const ADD_QUANTITY = 1;
+const ADDED_LABEL_MS = 2000;
 
 export type UseAddToCartResult = {
     adding: boolean;
@@ -18,6 +19,16 @@ export type UseAddToCartResult = {
     buttonLabel: string;
     addToCart: (productId: string) => Promise<void>;
 };
+
+/**
+ * Clears a pending "Added" label timer if one is running.
+ */
+function clearAddedTimer(timerRef: { current: number | null }): void {
+    if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+    }
+}
 
 /**
  * Posts quantity 1 to POST /api/cart/items without navigating to /cart.
@@ -34,8 +45,14 @@ export function useAddToCart(): UseAddToCartResult {
     const [adding, setAdding] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [added, setAdded] = useState(false);
+    const addedTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => clearAddedTimer(addedTimerRef);
+    }, []);
 
     const addToCart = useCallback(async (productId: string): Promise<void> => {
+        clearAddedTimer(addedTimerRef);
         setAdding(true);
         setErrorMessage(null);
         setAdded(false);
@@ -49,6 +66,10 @@ export function useAddToCart(): UseAddToCartResult {
             return;
         }
         setAdded(true);
+        addedTimerRef.current = window.setTimeout(() => {
+            setAdded(false);
+            addedTimerRef.current = null;
+        }, ADDED_LABEL_MS);
     }, [accessToken]);
 
     const buttonLabel = adding ? "Adding…" : added ? "Added" : "Add to cart";

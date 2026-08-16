@@ -46,7 +46,7 @@ class CartGuestCookieServiceTest {
     void resolveGuestTokenReadsConfiguredCookieName() {
         UUID token = UUID.randomUUID();
         HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getHeader(CartGuestCookieService.GUEST_TOKEN_HEADER)).thenReturn(null);
+        when(request.getHeader(cartProperties.getGuestCookieName())).thenReturn(null);
         when(request.getCookies()).thenReturn(new Cookie[]{
                 new Cookie("unrelated_cookie", UUID.randomUUID().toString()),
                 new Cookie("custom_guest_cart", token.toString())

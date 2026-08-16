@@ -22,7 +22,6 @@ import java.util.UUID;
 @Service
 public class CartGuestCookieService {
 
-    public static final String GUEST_TOKEN_HEADER = "X-Cart-Guest";
 
     private final CartProperties cartProperties;
 
@@ -31,7 +30,7 @@ public class CartGuestCookieService {
     }
 
     public Optional<UUID> resolveGuestToken(HttpServletRequest request) {
-        String header = request.getHeader(GUEST_TOKEN_HEADER);
+        String header = request.getHeader(cartProperties.getGuestCookieName());
         if (header != null && !header.isBlank()) {
             return parseUuid(header.trim());
         }

@@ -17,6 +17,7 @@ import backend.repository.UserRepository;
 import backend.service.product.ProductImageStorageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,6 +35,7 @@ import java.util.UUID;
 /**
  * Resolves guest or persistent carts, mutates line items, and computes totals.
  */
+@Slf4j
 @Service
 public class CartService {
 
@@ -152,6 +154,7 @@ public class CartService {
             Cart userCart = cartRepository.findByUser_Id(userId.get())
                     .orElseGet(() -> createUserCart(userId.get()));
             if (guestToken.isPresent()) {
+
                 mergeGuestIntoUserCart(userCart, guestToken.get());
                 cartGuestCookieService.clearGuestCookie(response);
             }
@@ -238,6 +241,7 @@ public class CartService {
         cart.setCreatedAt(now);
         cart.setUpdatedAt(now);
         cart.setExpiresAt(now.plusSeconds(DurationDays.seconds(cartProperties.getGuestTtlDays())));
+        log.info("Guest token with id: {}, written into the CART table ", guestToken);
         return cartRepository.save(cart);
     }
 

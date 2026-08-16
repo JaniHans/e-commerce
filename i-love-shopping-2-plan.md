@@ -26,8 +26,8 @@
 - [x] Users can add, remove, and update quantities of items in the cart with real-time total calculations.
 - [x] A guest cart is implemented for non-registered users, saving their selections temporarily.
 - [x] A persistent cart is implemented for logged-in users, retaining items across sessions.
-- [x] - Add to Cart button should be on the products browsing page under each product card  below the price
-- [x] - We should not automatically navigate to cart page when we add a product to a cart whether its from the /product page or from the product/{productId} page
+- [ ] - Add to Cart button should be on the products browsing page under each product card  below the price
+
 - [x] apply ## feature/testing/SC-13.0
 
 ## feature/checkout/SC-8.0
@@ -49,7 +49,7 @@
 
 ## feature/payments-infrastructure/SC-9.0
 
-- [] The payment system integrates with Stripe, PayPal or other similar simulation sandbox APIs.
+- [] The payment system integrates with Stripe simulation sandbox APIs.
 - [] The payment form uses the payment provider's secure form elements instead of handling card details directly.
 - [] The card validation system checks number format, expiry date, and CVV before form submission.
 - [] Student can explain the concept of PCI DSS compliance and why sensitive payment data should not be stored on application servers.

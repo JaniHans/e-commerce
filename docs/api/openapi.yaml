@@ -8,7 +8,8 @@ info:
     planned project-wide e-commerce API. Implemented areas include authentication,
     password recovery, two-factor authentication (login verify and account
     enrollment), public product catalog browsing (products, categories, facets),
-    and admin product management (create, bulk create, partial update, soft delete).
+    admin product management (create, bulk create, partial update, soft delete),
+    and shopping carts (guest cookie or optional JWT, add/update/remove, subtotal).
     Each product has one image: admin write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
@@ -660,29 +661,51 @@ paths:
     get:
       tags: [Cart]
       operationId: getCart
-      x-implementation-status: planned
-      summary: Get the current user's cart.
+      x-implementation-status: implemented
+      summary: Get the current cart (guest or authenticated).
+      description: >
+        Returns the caller's shopping cart. Authenticated callers (Bearer JWT) use
+        their persistent cart. Anonymous callers use the HttpOnly guest cart cookie
+        named by `CART_GUEST_COOKIE_NAME` (see `.env.example`), or `X-Cart-Guest`
+        header. When both JWT and a guest cookie are present, guest lines are merged
+        into the user cart and the guest cookie is cleared. A missing guest identity
+        creates a new guest cart and sets the cookie. HttpOnly=true, Secure=false for
+        local HTTP (same as refresh); SameSite=Lax.
       security:
         - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
       responses:
         "200":
           description: Cart returned.
+          headers:
+            Set-Cookie:
+              description: Guest cart cookie (name from CART_GUEST_COOKIE_NAME) when a guest cart is created or refreshed.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Cart"
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
   /api/cart/items:
     post:
       tags: [Cart]
       operationId: addCartItem
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Add a product to the cart.
+      description: >
+        Adds a product line or increases quantity when the same product already
+        exists. Guest and authenticated resolution matches `getCart`.
       security:
         - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
       requestBody:
         required: true
         content:
@@ -692,30 +715,36 @@ paths:
       responses:
         "201":
           description: Cart item added.
+          headers:
+            Set-Cookie:
+              description: Guest cart cookie when a guest cart is created or refreshed.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Cart"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "409":
-          $ref: "#/components/responses/ConflictProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
   /api/cart/items/{cartItemId}:
     patch:
       tags: [Cart]
       operationId: updateCartItemQuantity
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Change cart item quantity.
+      description: >
+        Updates quantity for a line that belongs to the caller's cart. Unknown or
+        foreign item ids return 404 (IDOR-safe).
       security:
         - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/CartItemId"
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
       requestBody:
         required: true
         content:
@@ -731,32 +760,29 @@ paths:
                 $ref: "#/components/schemas/Cart"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "409":
-          $ref: "#/components/responses/ConflictProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
     delete:
       tags: [Cart]
       operationId: removeCartItem
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Remove one item from the cart.
+      description: >
+        Removes a line that belongs to the caller's cart. Unknown or foreign
+        item ids return 404 (IDOR-safe).
       security:
         - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/CartItemId"
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
       responses:
         "204":
           description: Cart item removed; response body is empty.
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
   /api/checkout:
     post:
       tags: [Checkout]
@@ -1025,6 +1051,14 @@ components:
       in: cookie
       name: refresh
       description: Opaque refresh token transported as a cookie.
+    cartGuestCookie:
+      type: apiKey
+      in: cookie
+      name: cart_guest
+      description: >
+        Guest cart UUID token (HttpOnly). Optional when Bearer JWT is present.
+        Example cookie name matches `.env.example` (`CART_GUEST_COOKIE_NAME`);
+        the running app uses whatever that env var is set to.
   parameters:
     RefreshCookie:
       name: refresh
@@ -1052,6 +1086,28 @@ components:
       name: cartItemId
       in: path
       required: true
+      description: Numeric cart line identifier (BigInteger serialized as string).
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    CartGuestHeader:
+      name: X-Cart-Guest
+      in: header
+      required: false
+      description: >
+        Optional guest cart UUID when the HttpOnly cookie cannot be sent
+        (e.g. non-browser clients). Takes precedence over the cookie when both
+        are present.
+      schema:
+        type: string
+        format: uuid
+    CartGuestCookie:
+      name: cart_guest
+      in: cookie
+      required: false
+      description: >
+        Guest cart UUID token as HttpOnly cookie. Parameter name shown is the
+        `.env.example` value of `CART_GUEST_COOKIE_NAME`.
       schema:
         type: string
         format: uuid
@@ -1682,7 +1738,8 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
+          description: Numeric cart identifier (BigInteger serialized as string).
         items:
           type: array
           items:
@@ -1696,7 +1753,8 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          pattern: '^[0-9]+$'
+          description: Numeric cart line identifier (BigInteger serialized as string).
         productId:
           type: string
           pattern: '^[0-9]+$'
@@ -1711,6 +1769,11 @@ components:
         lineTotal:
           type: number
           format: double
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Ready-to-use product thumbnail URL, or null when no image.
     AddCartItemRequest:
       type: object
       required: [productId, quantity]

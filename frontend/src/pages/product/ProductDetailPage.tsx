@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import { useAddToCart } from "../../cart/useAddToCart.ts";
 import { productApi } from "../../product/api.ts";
 import { isProductError, type ProductDetailResponse } from "../../product/types.ts";
 import ProductImage from "./components/ProductImage.tsx";
@@ -14,6 +15,8 @@ import ProductImage from "./components/ProductImage.tsx";
  */
 function ProductDetailPage() {
     const { productId } = useParams<{ productId: string }>();
+    const { adding, errorMessage: addError, buttonLabel, addToCart } = useAddToCart();
+
     const [product, setProduct] = useState<ProductDetailResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -131,13 +134,25 @@ function ProductDetailPage() {
                                 )}
                             </dl>
 
+                            {addError && (
+                                <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                                    {addError}
+                                </div>
+                            )}
+
                             <div className="mt-8 flex flex-wrap gap-3">
-                                <Link
-                                    to="/cart"
-                                    className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700"
+                                <button
+                                    type="button"
+                                    disabled={adding}
+                                    onClick={() => {
+                                        if (product) {
+                                            void addToCart(String(product.id));
+                                        }
+                                    }}
+                                    className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:opacity-50"
                                 >
-                                    Add to cart
-                                </Link>
+                                    {buttonLabel}
+                                </button>
                                 <Link
                                     to="/product"
                                     className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"

@@ -21,7 +21,7 @@ public class LoginResponse {
     private String authority;
 
     /**
-     * Single backend source of truth signalling that the password step succeeded but a
+     * Single backend source of truth signaling that the password step succeeded but a
      * second factor is still required. When {@code true} no access token or refresh cookie
      * is issued and {@link #challengeId} carries the server-minted correlator instead.
      */

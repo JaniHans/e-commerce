@@ -75,7 +75,8 @@ class CartServiceTest {
                 userRepository,
                 productImageStorageService,
                 cartGuestCookieService,
-                cartProperties
+                cartProperties,
+                new backend.security.AuthenticatedUserIdResolver()
         );
         SecurityContextHolder.clearContext();
     }
@@ -279,6 +280,71 @@ class CartServiceTest {
         assertThat(result.subtotal()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
+    @Test
+    void addItemRejectsQuantityAboveStock() {
+        UUID guestToken = UUID.randomUUID();
+        Cart cart = guestCart(BigInteger.ONE, guestToken);
+        Product product = product(BigInteger.TEN, "Mug", "9.50", null);
+        product.setStockQuantity(1);
+
+        when(cartGuestCookieService.resolveGuestToken(request)).thenReturn(Optional.of(guestToken));
+        when(cartRepository.findByGuestToken(guestToken)).thenReturn(Optional.of(cart));
+        when(productRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(product));
+        when(cartItemRepository.findByCart_IdAndProduct_Id(BigInteger.ONE, BigInteger.TEN))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cartService.addItem(new AddCartItemRequest("10", 2), request, response))
+                .isInstanceOf(backend.exception.InsufficientStockException.class)
+                .hasMessageContaining("exceeds available stock");
+        verify(cartRepository, never()).save(any());
+    }
+
+    @Test
+    void updateQuantityRejectsQuantityAboveStock() {
+        UUID guestToken = UUID.randomUUID();
+        Cart cart = guestCart(BigInteger.ONE, guestToken);
+        Product product = product(BigInteger.TEN, "Mug", "5.00", null);
+        product.setStockQuantity(2);
+        CartItem item = cartItem(BigInteger.valueOf(5), cart, product, 1);
+
+        when(cartGuestCookieService.resolveGuestToken(request)).thenReturn(Optional.of(guestToken));
+        when(cartRepository.findByGuestToken(guestToken)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByIdAndCart_Id(BigInteger.valueOf(5), BigInteger.ONE))
+                .thenReturn(Optional.of(item));
+
+        assertThatThrownBy(() -> cartService.updateItemQuantity(
+                BigInteger.valueOf(5),
+                new UpdateCartItemRequest(3),
+                request,
+                response
+        )).isInstanceOf(backend.exception.InsufficientStockException.class);
+        verify(cartRepository, never()).save(any());
+    }
+
+    @Test
+    void mergeGuestIntoUserCartRejectsCombinedQuantityAboveStock() {
+        UUID userId = UUID.randomUUID();
+        UUID guestToken = UUID.randomUUID();
+        authenticate(userId);
+
+        User user = new User();
+        user.setId(userId);
+        Cart userCart = userCart(BigInteger.ONE, user);
+        Cart guestCartEntity = guestCart(BigInteger.TWO, guestToken);
+        Product shared = product(BigInteger.TEN, "Mug", "4.00", null);
+        shared.setStockQuantity(3);
+        cartItem(BigInteger.valueOf(20), userCart, shared, 2);
+        cartItem(BigInteger.valueOf(21), guestCartEntity, shared, 2);
+
+        when(cartGuestCookieService.resolveGuestToken(request)).thenReturn(Optional.of(guestToken));
+        when(cartRepository.findByUser_Id(userId)).thenReturn(Optional.of(userCart));
+        when(cartRepository.findByGuestToken(guestToken)).thenReturn(Optional.of(guestCartEntity));
+
+        assertThatThrownBy(() -> cartService.getCart(request, response))
+                .isInstanceOf(backend.exception.InsufficientStockException.class);
+        verify(cartRepository, never()).delete(guestCartEntity);
+    }
+
     private void authenticate(UUID userId) {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
@@ -317,6 +383,7 @@ class CartServiceTest {
         product.setName(name);
         product.setPrice(new BigDecimal(price));
         product.setImageObjectKey(imageKey);
+        product.setStockQuantity(100);
         return product;
     }
 

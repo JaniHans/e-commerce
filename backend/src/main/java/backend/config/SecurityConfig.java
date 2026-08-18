@@ -54,6 +54,7 @@ public class SecurityConfig {
                             "/api/cart",
                             "/api/cart/**",
                             "/api/checkout",
+                            "/api/checkout/**",
                             "/oauth2/**",
                             "/login/oauth2/**"
                     ).permitAll();

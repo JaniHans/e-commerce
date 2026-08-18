@@ -53,6 +53,7 @@ function ProductDetailPage() {
         };
     }, [productId]);
 
+    const outOfStock = product != null && product.stockQuantity === 0;
     const priceLabel = product
         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(product.price)
         : "";
@@ -143,7 +144,7 @@ function ProductDetailPage() {
                             <div className="mt-8 flex flex-wrap gap-3">
                                 <button
                                     type="button"
-                                    disabled={adding}
+                                    disabled={adding || outOfStock}
                                     onClick={() => {
                                         if (product) {
                                             void addToCart(String(product.id));
@@ -151,7 +152,7 @@ function ProductDetailPage() {
                                     }}
                                     className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:opacity-50"
                                 >
-                                    {buttonLabel}
+                                    {outOfStock ? "Out of stock" : buttonLabel}
                                 </button>
                                 <Link
                                     to="/product"

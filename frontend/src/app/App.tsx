@@ -3,6 +3,8 @@ import {Route, Routes} from "react-router";
 import LoginPage from "../pages/LoginPage.tsx";
 import RegisterPage from "../pages/RegisterPage.tsx";
 import CartPage from "../pages/cart/CartPage.tsx";
+import CheckoutPage from "../pages/checkout/CheckoutPage.tsx";
+import CheckoutConfirmationPage from "../pages/checkout/CheckoutConfirmationPage.tsx";
 import MarketSchedule from "../pages/market/MarketSchedule.tsx";
 import ProductCatalogPage from "../pages/product/ProductCatalogPage.tsx";
 import ProductDetailPage from "../pages/product/ProductDetailPage.tsx";
@@ -40,6 +42,8 @@ function App() {
             <Route path="/2fa/setup" element={<PrivateRoute><TwoFactorSetupPage/></PrivateRoute>}></Route>
             <Route path="/account/security" element={<PrivateRoute><AccountSecurityPage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
+            <Route path="/checkout" element={<CheckoutPage/>}></Route>
+            <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage/>}></Route>
             <Route path="/market" element={<MarketSchedule/>}></Route>
             <Route path="/product" element={<ProductCatalogPage/>}></Route>
             <Route path="/product/:productId" element={<ProductDetailPage/>}></Route>

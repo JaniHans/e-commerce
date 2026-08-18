@@ -12,6 +12,7 @@ public record ProductSummaryResponse(
         String categoryName,
         BigDecimal ratingAvg,
         int ratingCount,
-        String imageUrl
+        String imageUrl,
+        boolean inStock
 ) {
 }

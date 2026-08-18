@@ -137,6 +137,23 @@ class CartControllerTest {
                 .andExpect(jsonPath("$.detail").value("Product not found"));
     }
 
+    @Test
+    void addItemWithInsufficientStockReturnsConflict() throws Exception {
+        when(cartService.addItem(any(AddCartItemRequest.class), any(), any()))
+                .thenThrow(new backend.exception.InsufficientStockException("Requested quantity exceeds available stock"));
+
+        mockMvc.perform(post("/api/cart/items")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": "10",
+                                  "quantity": 9
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Insufficient stock"));
+    }
+
     private static CartResponse sampleCart() {
         return new CartResponse(
                 BigInteger.ONE,

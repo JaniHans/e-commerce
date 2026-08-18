@@ -29,6 +29,7 @@ export type ProductSummaryResponse = {
     ratingAvg: number;
     ratingCount: number;
     imageUrl: string | null;
+    inStock: boolean;
 };
 
 export type MetricDimensionsDto = {

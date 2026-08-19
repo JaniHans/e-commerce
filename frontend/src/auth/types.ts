@@ -105,6 +105,8 @@ export type ErrorResponse = {
     message: string;
     kind: "error";
     errors?: Record<string, string>;
+    /** RFC 9457 ProblemDetail `code` (e.g. INSUFFICIENT_FUNDS), not the HTTP status. */
+    problemCode?: string;
 };
 
 export type NetworkErrorResponse = {

@@ -167,14 +167,31 @@ class CheckoutControllerTest {
     }
 
     @Test
-    void stripeOutageReturnsServiceUnavailable() throws Exception {
+    void insufficientFundsReturnsMappedCode() throws Exception {
+        when(checkoutService.confirmPayment(any(), any(), any()))
+                .thenThrow(new backend.exception.PaymentAuthorizationFailedException(
+                        backend.service.payment.PaymentDeclineMapper.INSUFFICIENT_FUNDS,
+                        "Your card has insufficient funds"));
+
+        mockMvc.perform(post("/api/checkout/42/payments/confirm"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_FUNDS"))
+                .andExpect(jsonPath("$.detail").value("Your card has insufficient funds"));
+    }
+
+    @Test
+    void stripeTimeoutReturnsGatewayTimeout() throws Exception {
         when(checkoutService.placeOrder(any(CheckoutRequest.class), any(), any()))
-                .thenThrow(new backend.exception.PaymentProviderUnavailableException("Payment service unavailable"));
+                .thenThrow(new backend.exception.PaymentProviderUnavailableException(
+                        backend.service.payment.PaymentDeclineMapper.GATEWAY_TIMEOUT,
+                        "Payment gateway timed out. Please try again",
+                        null));
 
         mockMvc.perform(post("/api/checkout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validBody()))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("GATEWAY_TIMEOUT"));
     }
 
     private static String validBody() {

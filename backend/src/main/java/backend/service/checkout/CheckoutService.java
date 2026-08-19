@@ -11,22 +11,25 @@ import backend.entity.Cart;
 import backend.entity.Order;
 import backend.entity.Payment;
 import backend.entity.User;
-import backend.event.OrderPlacedEvent;
 import backend.exception.EmptyCartException;
 import backend.exception.PaymentAuthorizationFailedException;
 import backend.exception.ResourceNotFoundException;
 import backend.exception.UnsupportedPaymentMethodException;
+import backend.messaging.PaymentStatusMessage;
+import backend.messaging.PaymentStatusPublisher;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.inventory.InventoryStockService;
+import backend.service.payment.OrderPaymentSettlementService;
+import backend.service.payment.PaymentDeclineMapper;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +51,7 @@ public class CheckoutService {
 
     static final String CARD_METHOD = "card";
     static final String STRIPE_SUCCEEDED = "succeeded";
+    static final String STRIPE_CANCELED = "canceled";
 
     private final CartService cartService;
     private final UserRepository userRepository;
@@ -57,8 +61,10 @@ public class CheckoutService {
     private final CheckoutProperties checkoutProperties;
     private final StripeProperties stripeProperties;
     private final AuthenticatedUserIdResolver authenticatedUserIdResolver;
-    private final ApplicationEventPublisher eventPublisher;
     private final StripePaymentClient stripePaymentClient;
+    private final InventoryStockService inventoryStockService;
+    private final OrderPaymentSettlementService orderPaymentSettlementService;
+    private final PaymentStatusPublisher paymentStatusPublisher;
 
     public CheckoutService(
             CartService cartService,
@@ -69,8 +75,10 @@ public class CheckoutService {
             CheckoutProperties checkoutProperties,
             StripeProperties stripeProperties,
             AuthenticatedUserIdResolver authenticatedUserIdResolver,
-            ApplicationEventPublisher eventPublisher,
-            StripePaymentClient stripePaymentClient) {
+            StripePaymentClient stripePaymentClient,
+            InventoryStockService inventoryStockService,
+            OrderPaymentSettlementService orderPaymentSettlementService,
+            PaymentStatusPublisher paymentStatusPublisher) {
         this.cartService = cartService;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
@@ -79,8 +87,10 @@ public class CheckoutService {
         this.checkoutProperties = checkoutProperties;
         this.stripeProperties = stripeProperties;
         this.authenticatedUserIdResolver = authenticatedUserIdResolver;
-        this.eventPublisher = eventPublisher;
         this.stripePaymentClient = stripePaymentClient;
+        this.inventoryStockService = inventoryStockService;
+        this.orderPaymentSettlementService = orderPaymentSettlementService;
+        this.paymentStatusPublisher = paymentStatusPublisher;
     }
 
     /**
@@ -100,9 +110,8 @@ public class CheckoutService {
     }
 
     /**
-     * Validates the cart and address, writes a pending order, then creates a Stripe PaymentIntent.
-     * The cart is cleared only after Stripe accepts the intent. Confirmation email waits for
-     * {@link #confirmPayment(BigInteger, HttpServletRequest, HttpServletResponse)}.
+     * Validates the cart and address, writes a pending order, holds stock, then creates a Stripe
+     * PaymentIntent. The cart is cleared only after Stripe accepts the intent.
      */
     @Transactional
     public OrderResponse placeOrder(
@@ -123,6 +132,7 @@ public class CheckoutService {
         Order order = checkoutOrderFactory.create(cart, normalized, user, shippingAmount, total);
         Order saved = orderRepository.save(order);
         orderRepository.flush();
+        inventoryStockService.decrementForCartItems(cart.getCartItems());
         StripePaymentIntent intent = stripePaymentClient.createPaymentIntent(saved.getId(), total);
         Payment payment = saved.getPayment();
         payment.setProviderReference(intent.id());
@@ -135,8 +145,9 @@ public class CheckoutService {
 
     /**
      * Marks the order paid only when Stripe retrieve reports {@code succeeded}.
+     * Failed terminal states restore stock via the shared settlement service.
      */
-    @Transactional
+    @Transactional(noRollbackFor = PaymentAuthorizationFailedException.class)
     public OrderResponse confirmPayment(
             BigInteger orderId,
             HttpServletRequest request,
@@ -152,18 +163,46 @@ public class CheckoutService {
                 && CheckoutOrderFactory.PAYMENT_SUCCEEDED.equals(payment.getStatus())) {
             return CheckoutOrderMapper.toResponse(order);
         }
-        StripePaymentIntent intent = stripePaymentClient.retrievePaymentIntent(payment.getProviderReference());
-        if (!STRIPE_SUCCEEDED.equals(intent.status())) {
-            throw new PaymentAuthorizationFailedException("Payment was not completed");
+        if (CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
+                && CheckoutOrderFactory.PAYMENT_FAILED.equals(payment.getStatus())) {
+            throw new PaymentAuthorizationFailedException(
+                    PaymentDeclineMapper.PAYMENT_FAILED,
+                    PaymentDeclineMapper.userMessage(PaymentDeclineMapper.PAYMENT_FAILED));
         }
-        Instant now = Instant.now();
-        payment.setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
-        payment.setUpdatedAt(now);
-        order.setStatus(CheckoutOrderFactory.ORDER_PAID);
-        order.setUpdatedAt(now);
-        log.info("Payment confirmed [orderId={}, paymentIntentId={}]", order.getId(), intent.id());
-        eventPublisher.publishEvent(new OrderPlacedEvent(order.getId(), order.getStatus()));
-        return CheckoutOrderMapper.toResponse(order);
+        StripePaymentIntent intent = stripePaymentClient.retrievePaymentIntent(payment.getProviderReference());
+        if (STRIPE_SUCCEEDED.equals(intent.status())) {
+            PaymentStatusMessage message = new PaymentStatusMessage(
+                    "confirm:" + intent.id(),
+                    order.getId(),
+                    intent.id(),
+                    PaymentStatusMessage.SUCCEEDED,
+                    null);
+            orderPaymentSettlementService.settle(message);
+            paymentStatusPublisher.publish(message);
+            Order paid = orderRepository.findById(order.getId()).orElse(order);
+            log.info("Payment confirmed [orderId={}, paymentIntentId={}]", paid.getId(), intent.id());
+            return CheckoutOrderMapper.toResponse(paid);
+        }
+        if (isTerminalFailure(intent)) {
+            String code = PaymentDeclineMapper.toCode(intent.declineCode());
+            PaymentStatusMessage message = new PaymentStatusMessage(
+                    "confirm:" + intent.id(),
+                    order.getId(),
+                    intent.id(),
+                    PaymentStatusMessage.FAILED,
+                    code);
+            orderPaymentSettlementService.settle(message);
+            paymentStatusPublisher.publish(message);
+            throw new PaymentAuthorizationFailedException(code, PaymentDeclineMapper.userMessage(code));
+        }
+        throw new PaymentAuthorizationFailedException("Payment was not completed");
+    }
+
+    private static boolean isTerminalFailure(StripePaymentIntent intent) {
+        if (STRIPE_CANCELED.equals(intent.status())) {
+            return true;
+        }
+        return intent.declineCode() != null && !intent.declineCode().isBlank();
     }
 
     private static void requireNonEmpty(Cart cart) {

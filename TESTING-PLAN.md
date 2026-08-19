@@ -1,26 +1,23 @@
-# TESTING-PLAN — SC-9.0 payments infrastructure
+# TESTING-PLAN — SC-9.1 payments validations
 
-Follows [skills/testing/testing.md](skills/testing/testing.md): API-first MockMvc coverage, then focused Mockito unit tests. Stripe HTTP is never called in CI — `StripePaymentClient` is mocked. This branch does not add Testcontainers or frontend Vitest/Playwright (those are not in the current suite).
+Follows [skills/testing/testing.md](skills/testing/testing.md): API-first MockMvc coverage, then focused Mockito unit tests. Stripe HTTP stays mocked. First Testcontainers PostgreSQL test covers concurrent stock decrement. RabbitMQ Testcontainers is not required; the publisher is mocked or no-op when `app.payments.queue.enabled=false`.
 
-## Requirements gap (FUNCTIONAL-REQUIREMENTS + SC-9.0)
+## Requirements gap (FUNCTIONAL-REQUIREMENTS + SC-9.1)
 
 Covered by this branch:
 
-- Stripe sandbox PaymentIntent create + retrieve (mocked client).
-- Payment Element path does not accept PAN/CVV on `CheckoutRequest`.
-- Client-side field errors for missing/invalid email, phone, address; payment complete check; network error copy in `checkout/api.ts`.
-- Order confirmation email after payment `succeeded` (`!prod` logging bean, `prod` SMTP bean).
-- HTTP 402 when Stripe retrieve is not `succeeded`; 503 when Stripe create/retrieve fails.
-- Out-of-stock on add/update/merge and at order creation (HTTP 409, stock not decremented).
-- Single-page checkout API: `GET`/`POST /api/checkout`, `POST /api/checkout/{orderId}/payments/confirm`.
+- Structured logging (`logback-spring.xml`, `X-Correlation-Id`, PCI-safe request summary).
+- Stock hold on `placeOrder` (pessimistic lock + guarded UPDATE); restore on first `pending → cancelled`.
+- Concurrent oversell prevention (`InventoryOversellTest`, stock=1 → one success, one 409, remaining 0).
+- Stripe webhook signature verification; duplicate `event.id` returns 200 without a second publish.
+- Decline mapping: `INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`; Stripe timeout → `GATEWAY_TIMEOUT` 503.
+- Payment status queue publisher/consumer/DLQ topology; settlement is idempotent for confirm and consume.
+- Success and failed-payment emails (AFTER_COMMIT listeners; `!prod` logs, `prod` SMTP).
+- Frontend maps Stripe.js `decline_code` and backend `code` to the same copy.
 
-Not in this branch (SC-9.1 / later):
+Not in this branch (later):
 
-- Stripe webhooks, Stripe CLI, message queue.
-- Dedicated emails for failed payments.
-- Insufficient funds / expired card / gateway timeout matrix as automated Stripe test-card cases.
-- Stock decrement / overselling.
-- Order list/filter/cancel and `GET /api/orders/{id}` (SC-10.0).
+- Order list/filter/cancel UI (SC-10.0).
 - AES-GCM at rest (SC-11.0).
 - Frontend automated tests (not present in the repo yet).
 
@@ -28,28 +25,37 @@ Not in this branch (SC-9.1 / later):
 
 | Class | What is asserted |
 | --- | --- |
-| `CartServiceTest` | Line totals; merge sums; stock 409 on add/update/merge; no save on stock failure |
-| `StockQuantityGuardTest` | Quantity above stock throws; equal stock is allowed |
-| `OrderTotalsTest` | `subtotal + shipping = total` |
-| `CheckoutServiceTest` | Guest pending order + Stripe PaymentIntent + cart clear and **no** email event; Stripe create failure leaves cart; non-card 422; empty cart 400; Google reject; stock 409; logged-in without profile; country allow-list; GET `paymentCurrency`; confirm `succeeded` → paid + event; confirm idempotent; confirm non-succeeded → 402 |
+| `PaymentDeclineMapperTest` | Stripe decline codes map to stable ProblemDetail codes and user messages |
+| `StripeExceptionMapperTest` | `ApiConnectionException` → 503 `GATEWAY_TIMEOUT`; `CardException` → 402 `INSUFFICIENT_FUNDS` |
+| `OrderPaymentSettlementServiceTest` | Paid/failed applied once; stock restore and email events only on first transition |
+| `InventoryStockServiceTest` | Guarded decrement 0 rows → 409; decrement/restore use sorted product ids |
+| `StripeWebhookServiceTest` | Invalid signature rejected; succeeded event published; duplicate event id skips publish |
+| `PaymentStatusConsumerTest` | Consumer delegates to settlement |
+| `OrderPaymentFailedEmailListenerTest` | Cancelled event sends failed email; paid event does not |
+| `CorrelationIdFilterTest` | Header echo, generated id, overlong header rejected |
+| `CheckoutServiceTest` | Place order decrements stock; confirm succeeded publishes status; decline with `insufficient_funds` settles failed |
 | `StripePaymentClientImplTest` | Euro amounts convert to Stripe minor units |
 | `OrderConfirmationEmailServiceProfileTest` | `!prod` logging bean; `prod` SMTP bean |
-| `OrderConfirmationEmailListenerTest` | Paid event sends mail; pending event does not |
-| `AddressVerdictEvaluatorTest` | PREMISE/SUB_PREMISE accept; incomplete or ROUTE reject |
-| `NoOpFieldEncryptorTest` / `EncryptedStringConverterTest` | Identity round-trip |
+| `OrderConfirmationEmailListenerTest` | Paid event sends confirmation mail |
 
 ## Execution — API (MockMvc)
 
 | Class | What is asserted |
 | --- | --- |
-| `CartControllerTest` | GET/POST/PATCH/DELETE cart; validation 400; unknown product 404; insufficient stock 409 |
-| `CheckoutControllerTest` | GET session 200 + `paymentCurrency` + `Cache-Control: no-store`; POST 201 with `paymentClientSecret`; confirm 200 without secret; 402; Stripe 503; empty cart 400; stock 409; address 422 with `errors`; invalid body 400 |
+| `StripeWebhookControllerTest` | POST webhook 400 without/invalid signature; 200 with signature |
+| `CheckoutControllerTest` | Confirm 402 with `INSUFFICIENT_FUNDS`; place order 503 with `GATEWAY_TIMEOUT`; existing 201/409/422 paths |
 
-`ADDRESS_VALIDATION_ENABLED=false` and Stripe placeholder keys are set in `src/test/resources/application-test.properties`. Current checkout tests inject a mock `StripePaymentClient` (no real Stripe key in CI).
+## Execution — integration
+
+| Class | What is asserted |
+| --- | --- |
+| `InventoryOversellTest` | Testcontainers PostgreSQL; two parallel decrements with `stock=1`; one success, one `InsufficientStockException`; final `stock_quantity=0` |
+
+`ADDRESS_VALIDATION_ENABLED=false`, Stripe placeholders, and `app.payments.queue.enabled=false` are set in `src/test/resources/application-test.properties`. Rabbit auto-configuration is excluded on the test profile.
 
 ## Coverage target
 
-Aim for 80% on checkout/payment types (`CheckoutService`, `StripePaymentClientImpl` amount conversion, order confirmation listener). Critical user flow “place order then confirm payment” is covered at service + controller layers.
+Aim for 80% on checkout/payment/inventory types (`CheckoutService`, `OrderPaymentSettlementService`, `InventoryStockService`, `StripeWebhookService`, decline mapping). Critical user flow “place order, Stripe confirm, webhook/confirm settlement” is covered at service + controller layers.
 
 ## Run
 
@@ -60,4 +66,4 @@ cd ..\frontend
 npm run build
 ```
 
-Docker: `docker compose up --build` must still start postgres, backend, and frontend with Stripe and order-confirmation env vars from `.env.example`.
+Docker: `docker compose up --build` must start postgres, rabbitmq, backend, and frontend with Stripe, webhook, RabbitMQ, and logging env vars from `.env.example`.

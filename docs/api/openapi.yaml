@@ -10,9 +10,10 @@ info:
     enrollment), public product catalog browsing (products, categories, facets),
     admin product management (create, bulk create, partial update, soft delete),
     shopping carts (guest cookie or optional JWT, add/update/remove, subtotal,
-    stock conflict 409), and checkout (GET session prefill, POST pending order
-    with Stripe PaymentIntent, POST payment confirm after Stripe.js, Google
-    Address Validation). Each product has one image: admin
+    stock conflict 409), checkout (GET session prefill, POST pending order
+    with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
+    Stripe webhooks (`POST /api/payments/webhooks/stripe`), and Google
+    Address Validation. Each product has one image: admin
     write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
@@ -45,6 +46,8 @@ tags:
     description: Shopping cart operations.
   - name: Checkout
     description: Checkout and payment-start operations.
+  - name: Payments
+    description: Stripe webhook callbacks authenticated by Stripe-Signature.
   - name: Orders
     description: Customer order history and order detail operations.
   - name: Profile
@@ -832,12 +835,17 @@ paths:
       description: >
         Creates `customer_order` (status pending), PII snapshot tables, order
         lines, and a pending Stripe PaymentIntent after syntactic checks and
-        Google Address Validation. Returns `paymentClientSecret` for Stripe.js.
-        Does not collect PAN/CVV. Does not decrement stock. Does not
-        write Profile or `app_user.address`. Empty cart returns 400. Stock
-        conflict returns 409. Address rejection returns 422. Google or Stripe
-        outage returns 503 (never a silent accept). HTTP 402 is returned from
-        payment confirm when Stripe has not marked the intent succeeded.
+        Google Address Validation. Decrements `product.stock_quantity` in the
+        same transaction (sorted product ids, pessimistic lock, guarded UPDATE)
+        before Stripe create. Concurrent checkout for the last unit returns 409
+        and leaves stock unchanged for the losing request. Stripe create failure
+        rolls back the hold. Returns `paymentClientSecret` for Stripe.js.
+        Does not collect PAN/CVV. Does not write Profile or `app_user.address`.
+        Empty cart returns 400. Stock conflict returns 409. Address rejection
+        returns 422. Google or Stripe outage returns 503 (never a silent accept).
+        HTTP 402 is returned from payment confirm when Stripe has not marked
+        the intent succeeded. ProblemDetail may include `code` such as
+        `INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`, or `GATEWAY_TIMEOUT`.
       security:
         - bearerAuth: []
         - cartGuestCookie: []
@@ -878,10 +886,14 @@ paths:
       summary: Confirm a Stripe PaymentIntent and mark the order paid.
       description: >
         Retrieves the PaymentIntent from Stripe using the stored provider
-        reference. Marks payment succeeded and order paid only when Stripe
-        status is `succeeded`. Publishes `OrderPlacedEvent` for the confirmation
-        email. Idempotent when the order is already paid. Does not accept card
+        reference. Applies the same idempotent settlement as the webhook
+        consumer: paid on `succeeded`; cancelled + stock restore on terminal
+        failure. Publishes a payment-status message after settlement.
+        Idempotent when the order is already paid. Does not accept card
         details. Guest or optional JWT, matching cart security.
+        Failed confirms return 402 with ProblemDetail `code`
+        (`INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`). Stripe
+        timeouts return 503 with `GATEWAY_TIMEOUT`.
       security:
         - bearerAuth: []
         - cartGuestCookie: []
@@ -905,6 +917,40 @@ paths:
           $ref: "#/components/responses/NotFoundProblem"
         "503":
           $ref: "#/components/responses/ServiceUnavailableProblem"
+  /api/payments/webhooks/stripe:
+    post:
+      tags: [Payments]
+      operationId: handleStripeWebhook
+      x-implementation-status: implemented
+      summary: Receive Stripe PaymentIntent webhooks.
+      description: >
+        Verifies `Stripe-Signature` with the server-side webhook secret.
+        Persists `event.id` for idempotency, then publishes a payment-status
+        message (`succeeded` or `failed`). Duplicate events return 200 without
+        a second publish. Invalid signatures return 400. Publish failure
+        returns 500 so Stripe retries. Does not log the raw body. Authentication
+        is the Stripe signature, not a shop JWT.
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Event accepted (including duplicates and ignored types).
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorProblem"
   /api/orders:
     get:
       tags: [Orders]
@@ -2153,4 +2199,10 @@ components:
         instance:
           type: string
           format: uri-reference
+        code:
+          type: string
+          description: >
+            Stable application error code for payment failures
+            (`INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`,
+            `GATEWAY_TIMEOUT`). Never a card PAN or Stripe customer PII.
       additionalProperties: true

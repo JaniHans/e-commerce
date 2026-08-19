@@ -147,15 +147,28 @@ public class GlobalExceptionHandler {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.PAYMENT_REQUIRED, ex.getLocalizedMessage());
         problemDetail.setTitle("Payment required");
+        problemDetail.setProperty("code", ex.getCode());
         return problemDetail;
     }
 
     @ExceptionHandler(PaymentProviderUnavailableException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     public ProblemDetail paymentProviderUnavailable(PaymentProviderUnavailableException ex) {
+        log.error("Payment provider unavailable [code={}]", ex.getCode(), ex);
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-                HttpStatus.SERVICE_UNAVAILABLE, "Payment service unavailable");
+                HttpStatus.SERVICE_UNAVAILABLE, ex.getLocalizedMessage());
         problemDetail.setTitle("Payment service unavailable");
+        problemDetail.setProperty("code", ex.getCode());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(InvalidStripeWebhookException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ProblemDetail invalidStripeWebhook(InvalidStripeWebhookException ex) {
+        log.warn("Stripe webhook rejected: {}", ex.getLocalizedMessage());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Invalid webhook signature");
+        problemDetail.setTitle("Invalid webhook signature");
         return problemDetail;
     }
 
@@ -169,5 +182,15 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ProblemDetail badRequest(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getLocalizedMessage());
+    }
+
+    @ExceptionHandler(Exception.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ProblemDetail unhandled(Exception ex) {
+        log.error("Unhandled runtime error", ex);
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+        problemDetail.setTitle("Internal server error");
+        return problemDetail;
     }
 }

@@ -12,6 +12,7 @@ import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
 import { checkoutApi } from "../../checkout/api.ts";
+import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
 import { isCheckoutError, type CheckoutSession, type ShippingMethod } from "../../checkout/types.ts";
 import {
     validateCheckoutForm,
@@ -235,10 +236,15 @@ function CheckoutForm({
         const submitResult = await elements.submit();
         if (submitResult.error) {
             setSubmitting(false);
+            const message = paymentErrorMessage(
+                submitResult.error.decline_code,
+                undefined,
+                submitResult.error.message ?? "Enter a valid card number, expiry date, and CVC",
+            );
             setFieldErrors({
-                payment: submitResult.error.message ?? "Enter a valid card number, expiry date, and CVC",
+                payment: message,
             });
-            onBannerError(submitResult.error.message ?? "Payment validation failed");
+            onBannerError(message);
             return;
         }
 
@@ -265,7 +271,7 @@ function CheckoutForm({
             if (placed.errors) {
                 setFieldErrors(placed.errors);
             }
-            onBannerError(placed.message);
+            onBannerError(paymentErrorMessage(undefined, placed.problemCode, placed.message));
             return;
         }
         const clientSecret = placed.paymentClientSecret;
@@ -285,17 +291,22 @@ function CheckoutForm({
         });
         if (confirmed.error) {
             setSubmitting(false);
+            const message = paymentErrorMessage(
+                confirmed.error.decline_code,
+                undefined,
+                confirmed.error.message ?? "Payment could not be completed",
+            );
             setFieldErrors({
-                payment: confirmed.error.message ?? "Payment could not be completed",
+                payment: message,
             });
-            onBannerError(confirmed.error.message ?? "Payment could not be completed");
+            onBannerError(message);
             return;
         }
 
         const paid = await checkoutApi.confirmPayment(placed.id, accessToken);
         setSubmitting(false);
         if (isCheckoutError(paid)) {
-            onBannerError(paid.message);
+            onBannerError(paymentErrorMessage(undefined, paid.problemCode, paid.message));
             return;
         }
         navigate("/checkout/confirmation", { state: { order: paid } });

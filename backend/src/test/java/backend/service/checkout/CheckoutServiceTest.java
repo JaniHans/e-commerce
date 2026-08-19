@@ -20,19 +20,23 @@ import backend.entity.Order;
 import backend.entity.Payment;
 import backend.entity.Product;
 import backend.entity.User;
-import backend.event.OrderPlacedEvent;
 import backend.exception.AddressValidationRejectedException;
 import backend.exception.EmptyCartException;
 import backend.exception.InsufficientStockException;
 import backend.exception.PaymentAuthorizationFailedException;
 import backend.exception.PaymentProviderUnavailableException;
 import backend.exception.UnsupportedPaymentMethodException;
+import backend.messaging.PaymentStatusMessage;
+import backend.messaging.PaymentStatusPublisher;
 import backend.repository.GuestUserRepository;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.inventory.InventoryStockService;
+import backend.service.payment.OrderPaymentSettlementService;
+import backend.service.payment.PaymentDeclineMapper;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,7 +56,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -71,9 +74,13 @@ class CheckoutServiceTest {
     @Mock
     private AddressValidationService addressValidationService;
     @Mock
-    private ApplicationEventPublisher eventPublisher;
-    @Mock
     private StripePaymentClient stripePaymentClient;
+    @Mock
+    private InventoryStockService inventoryStockService;
+    @Mock
+    private OrderPaymentSettlementService orderPaymentSettlementService;
+    @Mock
+    private PaymentStatusPublisher paymentStatusPublisher;
     @Mock
     private HttpServletRequest request;
     @Mock
@@ -101,8 +108,10 @@ class CheckoutServiceTest {
                 checkoutProperties,
                 stripeProperties,
                 new AuthenticatedUserIdResolver(),
-                eventPublisher,
-                stripePaymentClient
+                stripePaymentClient,
+                inventoryStockService,
+                orderPaymentSettlementService,
+                paymentStatusPublisher
         );
         SecurityContextHolder.clearContext();
     }
@@ -138,7 +147,8 @@ class CheckoutServiceTest {
         verify(orderRepository).save(orderCaptor.capture());
         assertThat(orderCaptor.getValue().getPayment().getProviderReference()).isEqualTo("pi_test");
         verify(cartService).clearLineItems(cart);
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(inventoryStockService).decrementForCartItems(cart.getCartItems());
+        verify(orderPaymentSettlementService, never()).settle(any());
     }
 
     @Test
@@ -157,7 +167,7 @@ class CheckoutServiceTest {
         assertThatThrownBy(() -> checkoutService.placeOrder(validRequest(), request, response))
                 .isInstanceOf(PaymentProviderUnavailableException.class);
         verify(cartService, never()).clearLineItems(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
     }
 
     @Test
@@ -189,7 +199,7 @@ class CheckoutServiceTest {
                 .isInstanceOf(EmptyCartException.class);
         verify(orderRepository, never()).save(any());
         verify(addressValidationService, never()).validate(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
     }
 
     @Test
@@ -204,7 +214,7 @@ class CheckoutServiceTest {
                 .isInstanceOf(AddressValidationRejectedException.class);
         verify(orderRepository, never()).save(any());
         verify(cartService, never()).clearLineItems(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
     }
 
     @Test
@@ -295,15 +305,21 @@ class CheckoutServiceTest {
         when(orderRepository.findById(BigInteger.valueOf(42))).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_test"))
                 .thenReturn(new StripePaymentIntent("pi_test", null, "succeeded"));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class))).thenAnswer(invocation -> {
+            order.setStatus(CheckoutOrderFactory.ORDER_PAID);
+            order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+            return OrderPaymentSettlementService.Outcome.APPLIED_PAID;
+        });
 
         OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(42), request, response);
 
         assertThat(result.status()).isEqualTo("paid");
         assertThat(result.paymentStatus()).isEqualTo("succeeded");
         assertThat(result.paymentClientSecret()).isNull();
-        ArgumentCaptor<OrderPlacedEvent> eventCaptor = ArgumentCaptor.forClass(OrderPlacedEvent.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().status()).isEqualTo("paid");
+        ArgumentCaptor<PaymentStatusMessage> messageCaptor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
+        verify(orderPaymentSettlementService).settle(messageCaptor.capture());
+        verify(paymentStatusPublisher).publish(messageCaptor.getValue());
+        assertThat(messageCaptor.getValue().status()).isEqualTo(PaymentStatusMessage.SUCCEEDED);
     }
 
     @Test
@@ -317,7 +333,8 @@ class CheckoutServiceTest {
 
         assertThat(result.status()).isEqualTo("paid");
         verify(stripePaymentClient, never()).retrievePaymentIntent(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
+        verify(paymentStatusPublisher, never()).publish(any());
     }
 
     @Test
@@ -330,7 +347,23 @@ class CheckoutServiceTest {
         assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.TWO, request, response))
                 .isInstanceOf(PaymentAuthorizationFailedException.class);
         assertThat(order.getStatus()).isEqualTo("pending");
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
+        verify(paymentStatusPublisher, never()).publish(any());
+    }
+
+    @Test
+    void confirmPaymentSettlesFailedOnInsufficientFunds() {
+        Order order = pendingGuestOrder(BigInteger.TEN, "pi_declined");
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(stripePaymentClient.retrievePaymentIntent("pi_declined"))
+                .thenReturn(new StripePaymentIntent("pi_declined", null, "requires_payment_method", "insufficient_funds"));
+
+        assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.TEN, request, response))
+                .isInstanceOf(PaymentAuthorizationFailedException.class)
+                .satisfies(thrown -> assertThat(((PaymentAuthorizationFailedException) thrown).getCode())
+                        .isEqualTo(PaymentDeclineMapper.INSUFFICIENT_FUNDS));
+        verify(orderPaymentSettlementService).settle(any(PaymentStatusMessage.class));
+        verify(paymentStatusPublisher).publish(any(PaymentStatusMessage.class));
     }
 
     private static CheckoutRequest validRequest() {

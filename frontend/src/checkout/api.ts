@@ -14,6 +14,7 @@ import type {
     OrderLine,
 } from "./types.ts";
 import { checkoutIdString } from "./types.ts";
+import { paymentErrorMessage } from "./paymentErrors.ts";
 
 function optionalBearer(accessToken?: string): { headers?: { Authorization: string } } {
     if (!accessToken) {
@@ -82,15 +83,21 @@ class CheckoutApi {
                 title?: string;
                 detail?: string;
                 errors?: Record<string, string>;
+                code?: string;
             };
             const fieldMessages = problem?.errors ? Object.values(problem.errors).join(" ") : "";
+            const problemCode = typeof problem?.code === "string" ? problem.code : undefined;
+            const mappedPayment = problemCode
+                ? paymentErrorMessage(null, problemCode, problem?.detail)
+                : "";
             return {
                 success: false,
                 code: error.response.status,
                 title: problem?.title ?? fallbackTitle,
-                message: fieldMessages || problem?.detail || "The server could not process the request",
+                message: fieldMessages || mappedPayment || problem?.detail || "The server could not process the request",
                 kind: "error",
                 errors: problem?.errors,
+                problemCode,
             };
         }
         return {

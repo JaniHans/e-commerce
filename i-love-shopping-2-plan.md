@@ -54,15 +54,16 @@
 
 ## feature/payments-validations/SC-9.1
 
-- [] internal logging for entire project critical actions but also for running the application so we can quickly decipher through logs what is wrong if runtime something is failing
-- [] The order system updates status appropriately upon receiving callbacks from payment provider (successful or failed payments).
-- [] The payment system publishes status updates to a message queue.
-- [] The notification system sends appropriate emails for both successful and failed payment scenarios.
-- [] The payment system responds to specific failure scenarios.
-- [] System must handle: insufficient funds error, invalid card number error, expired card error, and payment gateway timeout.
-- [] The inventory system prevents overselling during concurrent payments.
-- [] Multiple simultaneous payments for the same product should not result in overselling inventory.
-- [] apply ## feature/testing/SC-13.0
+- [x] internal logging for entire project critical actions,
+- [x] logging for running the application so we can quickly decipher through logs what is wrong if runtime something is failing
+- [x] The order system updates status appropriately upon receiving callbacks from payment provider (successful or failed payments).
+- [x] The payment system publishes status updates to a message queue.
+- [x] The notification system sends appropriate emails for both successful and failed payment scenarios.
+- [x] The payment system responds to specific failure scenarios.
+- [x] System must handle: insufficient funds error, invalid card number error, expired card error, and payment gateway timeout.
+- [x] The inventory system prevents overselling during concurrent payments.
+- [x] Multiple simultaneous payments for the same product should not result in overselling inventory.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/order-filtering/SC-10.0
 

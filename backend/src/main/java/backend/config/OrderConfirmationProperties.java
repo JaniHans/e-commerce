@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * From/subject for the post-payment order confirmation email.
+ * From/subject for post-payment order emails.
  */
 @Getter
 @Setter
@@ -20,4 +20,7 @@ public class OrderConfirmationProperties {
 
     @NotBlank
     private String emailSubject;
+
+    @NotBlank
+    private String paymentFailedEmailSubject;
 }

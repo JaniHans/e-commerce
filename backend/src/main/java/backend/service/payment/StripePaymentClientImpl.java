@@ -1,10 +1,10 @@
 package backend.service.payment;
 
 import backend.config.StripeProperties;
-import backend.exception.PaymentProviderUnavailableException;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.model.StripeError;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.PaymentIntentCreateParams;
 import lombok.extern.slf4j.Slf4j;
@@ -15,8 +15,8 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 
 /**
- * Stripe Java SDK adapter. Only PaymentIntent id, status, and client secret
- * leave this class — never card details.
+ * Stripe Java SDK adapter. Only PaymentIntent id, status, client secret,
+ * and decline code leave this class — never card details.
  */
 @Slf4j
 @Service
@@ -27,9 +27,9 @@ public class StripePaymentClientImpl implements StripePaymentClient {
     private final StripeClient stripeClient;
     private final StripeProperties stripeProperties;
 
-    public StripePaymentClientImpl(StripeProperties stripeProperties) {
+    public StripePaymentClientImpl(StripeClient stripeClient, StripeProperties stripeProperties) {
+        this.stripeClient = stripeClient;
         this.stripeProperties = stripeProperties;
-        this.stripeClient = new StripeClient(stripeProperties.getSecretKey());
     }
 
     @Override
@@ -45,34 +45,56 @@ public class StripePaymentClientImpl implements StripePaymentClient {
                                     .setEnabled(true)
                                     .build())
                     .build();
-            RequestOptions options = RequestOptions.builder()
-                    .setIdempotencyKey("order-" + orderId)
-                    .build();
+            RequestOptions options = requestOptions("order-" + orderId);
             PaymentIntent paymentIntent = stripeClient.v1().paymentIntents().create(params, options);
             log.info("Created Stripe PaymentIntent for orderId={} paymentIntentId={}",
                     orderId, paymentIntent.getId());
-            return new StripePaymentIntent(
-                    paymentIntent.getId(),
-                    paymentIntent.getClientSecret(),
-                    paymentIntent.getStatus());
+            return toIntent(paymentIntent, paymentIntent.getClientSecret());
         } catch (StripeException exception) {
             log.error("Stripe PaymentIntent create failed for orderId={}", orderId, exception);
-            throw new PaymentProviderUnavailableException("Payment service unavailable", exception);
+            throw StripeExceptionMapper.map(exception);
         }
     }
 
     @Override
     public StripePaymentIntent retrievePaymentIntent(String paymentIntentId) {
         try {
-            PaymentIntent paymentIntent = stripeClient.v1().paymentIntents().retrieve(paymentIntentId);
-            return new StripePaymentIntent(
-                    paymentIntent.getId(),
-                    null,
-                    paymentIntent.getStatus());
+            PaymentIntent paymentIntent = stripeClient.v1().paymentIntents()
+                    .retrieve(paymentIntentId, requestOptions(null));
+            return toIntent(paymentIntent, null);
         } catch (StripeException exception) {
             log.error("Stripe PaymentIntent retrieve failed for paymentIntentId={}", paymentIntentId, exception);
-            throw new PaymentProviderUnavailableException("Payment service unavailable", exception);
+            throw StripeExceptionMapper.map(exception);
         }
+    }
+
+    private RequestOptions requestOptions(String idempotencyKey) {
+        RequestOptions.RequestOptionsBuilder builder = RequestOptions.builder()
+                .setConnectTimeout((int) stripeProperties.getConnectTimeout().toMillis())
+                .setReadTimeout((int) stripeProperties.getReadTimeout().toMillis());
+        if (idempotencyKey != null) {
+            builder.setIdempotencyKey(idempotencyKey);
+        }
+        return builder.build();
+    }
+
+    private static StripePaymentIntent toIntent(PaymentIntent paymentIntent, String clientSecret) {
+        return new StripePaymentIntent(
+                paymentIntent.getId(),
+                clientSecret,
+                paymentIntent.getStatus(),
+                declineCode(paymentIntent));
+    }
+
+    static String declineCode(PaymentIntent paymentIntent) {
+        StripeError error = paymentIntent.getLastPaymentError();
+        if (error == null) {
+            return null;
+        }
+        if (error.getDeclineCode() != null && !error.getDeclineCode().isBlank()) {
+            return error.getDeclineCode();
+        }
+        return error.getCode();
     }
 
     static long toMinorUnits(BigDecimal amount) {

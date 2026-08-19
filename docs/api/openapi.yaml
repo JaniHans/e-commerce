@@ -14,8 +14,10 @@ info:
     with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
     Stripe webhooks (`POST /api/payments/webhooks/stripe`), JWT order history
     (`GET /api/orders`, `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/cancel`),
-    and Google Address Validation. Each product has one image: admin
-    write payloads use `imageKey` (S3 object key);
+    and Google Address Validation. Contact details, shipping address snapshots, and
+    payment `provider_reference` are encrypted at rest; the API returns decrypted
+    shipping addresses and never exposes the PaymentIntent id. Each product has one
+    image: admin write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
     Google OAuth login is handled by Spring Security filters at
@@ -46,14 +48,19 @@ tags:
   - name: Cart
     description: Shopping cart operations.
   - name: Checkout
-    description: Checkout and payment-start operations.
+    description: >
+      Checkout and payment-start operations. Contact, shipping address, and
+      `provider_reference` are stored encrypted at rest; responses return decrypted
+      shipping addresses and never include the PaymentIntent id.
   - name: Payments
     description: Stripe webhook callbacks authenticated by Stripe-Signature.
   - name: Orders
     description: >
       Authenticated customer's order history, detail, and pending-only cancel.
       Filters use `customer_order.status` and `created_at` only. Guest orders
-      are not listed here.
+      are not listed here. Contact, shipping address, and `provider_reference`
+      are encrypted at rest; list/detail return decrypted shipping addresses
+      and never include the PaymentIntent id.
   - name: Profile
     description: Customer profile and address operations.
   - name: Reviews
@@ -2154,8 +2161,10 @@ components:
           type: boolean
           description: True only while `status` is `pending`.
       description: >
-        Public order payload. Stripe PaymentIntent id (`providerReference`) and
-        card PAN/expiry/CVC are never included.
+        Public order payload. Contact, shipping address, and `provider_reference`
+        are encrypted at rest. The API returns the decrypted shipping address.
+        Stripe PaymentIntent id (`providerReference`) and card PAN/expiry/CVC are
+        never included.
     OrderStatusUpdate:
       type: object
       required: [status, occurredAt]

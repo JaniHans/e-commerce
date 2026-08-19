@@ -1,8 +1,7 @@
 package backend.entity;
 
-import backend.security.crypto.EncryptedStringConverter;
+import backend.security.crypto.EncryptedStringUserType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Type;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -41,19 +41,19 @@ public class OrderCustomerDetails {
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "email", nullable = false, length = 1024)
     private String email;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "first_name", nullable = false, length = 1024)
     private String firstName;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "last_name", nullable = false, length = 1024)
     private String lastName;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "phone", nullable = false, length = 1024)
     private String phone;
 }

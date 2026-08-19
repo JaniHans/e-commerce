@@ -71,14 +71,14 @@
 - [x] The order details page displays full order information including status updates.
 - [x] The order cancellation system allows cancellations for unprocessed orders.
 - [x] The inventory system updates stock levels when orders are placed or cancelled.
-- [?] All sensitive data stored in database is encrypted at rest for order and payment data.
+- [x] All sensitive data stored in database is encrypted at rest for order and payment data.
 - [x] apply ## feature/testing/SC-13.0
 
 ## feature/security-payments-orders/SC-11.0
 
-- [] Check encryption implementation for: order details, shipping addresses, and payment transaction records.
-- [] Student can explain their approach to testing cart functionality, checkout flows, and payment integration.
-- [] apply ## feature/testing/SC-13.0
+- [x] Check encryption implementation for: order details, shipping addresses, and payment transaction records.
+- [x] Student can explain their approach to testing cart functionality, checkout flows, and payment integration.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/testing/SC-13.0
 
@@ -89,8 +89,8 @@ Automated tests exist for:
 - Unit tests (cart functionality, order calculations)
 - Critical User Flow tests (registration, checkout process)
 
-## feature/extras/SC-14.0
-
+## feature/extras/SC-12.0
+- [] Ensure the quality of the following , no bugs , errors and logical holes
 - [] Shopping cart implementation quality, user experience, and data persistence across guest/logged-in scenarios.
 - [] Checkout process flow, error handling, and user guidance throughout the payment journey.
 - [] Payment integration security, transaction handling, and proper response to various payment scenarios.
@@ -98,6 +98,6 @@ Automated tests exist for:
 - [] Project application is containerized using Docker.
 - [] The project uses Docker to containerize the application and its dependencies. Host prerequisites are limited to Docker and payment simulation CLI — all other dependencies are managed within containers.
 
-## feature/docs/SC-15.0
+## feature/docs/SC-14.0
 
 - [] The README file contains updated project overview, entity relationship diagram, setup instructions, and usage guide for the commerce functionality.

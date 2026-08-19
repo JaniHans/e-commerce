@@ -4,9 +4,11 @@ import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
 /**
- * JPA converter for PII string columns that will be encrypted at rest in SC-11.0.
+ * JPA converter for encrypted string columns.
  * <p>
- * In SC-8.0 {@link NoOpFieldEncryptor} makes this an identity mapping.
+ * Entities use {@link EncryptedStringUserType} so Hibernate dirty-checks plaintext.
+ * This converter remains for tests and any non-entity mapping that needs the same
+ * {@link CryptoSupport} round-trip.
  * </p>
  */
 @Converter(autoApply = false)

@@ -27,8 +27,7 @@
 - [x] Users can add, remove, and update quantities of items in the cart with real-time total calculations.
 - [x] A guest cart is implemented for non-registered users, saving their selections temporarily.
 - [x] A persistent cart is implemented for logged-in users, retaining items across sessions.
-- [ ] - Add to Cart button should be on the products browsing page under each product card  below the price
-
+- [x] - Add to Cart button should be on the products browsing page under each product card  below the price
 - [x] apply ## feature/testing/SC-13.0
 
 ## feature/checkout/SC-8.0
@@ -41,23 +40,21 @@
 - [x] An order summary is provided during checkout, displaying all items, quantities, and costs.
 - [x] apply ## feature/testing/SC-13.0
 
-## feature/checkout-validation/SC-8.1
-
-- [] The system sends an email confirmation to the user after a successful order placement.
-- [] The checkout process handles and displays appropriate error messages for invalid inputs or failed transactions.
-- [] Verify specific error messages for: missing required fields, invalid formats (email, phone, address), payment validation, and network errors.
-- [] apply ## feature/testing/SC-13.0
 
 ## feature/payments-infrastructure/SC-9.0
 
-- [] The payment system integrates with Stripe simulation sandbox APIs.
-- [] The payment form uses the payment provider's secure form elements instead of handling card details directly.
-- [] The card validation system checks number format, expiry date, and CVV before form submission.
-- [] Student can explain the concept of PCI DSS compliance and why sensitive payment data should not be stored on application servers.
-- [] apply ## feature/testing/SC-13.0
+- [x] The payment system integrates with Stripe simulation sandbox APIs.
+- [x] The payment form uses the payment provider's secure form elements instead of handling card details directly.
+- [x] The card validation system checks number format, expiry date, and CVV before form submission.
+- [x] Student can explain the concept of PCI DSS compliance and why sensitive payment data should not be stored on application servers.
+- [x] The system sends an email confirmation to the user after a successful order placement.
+- [x] The checkout process handles and displays appropriate error messages for invalid inputs or failed transactions.
+- [x] Verify specific error messages for: missing required fields, invalid formats (email, phone, address), payment validation, and network errors.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/payments-validations/SC-9.1
 
+- [] internal logging for entire project critical actions but also for running the application so we can quickly decipher through logs what is wrong if runtime something is failing
 - [] The order system updates status appropriately upon receiving callbacks from payment provider (successful or failed payments).
 - [] The payment system publishes status updates to a message queue.
 - [] The notification system sends appropriate emails for both successful and failed payment scenarios.

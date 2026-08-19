@@ -59,7 +59,8 @@ class CheckoutControllerTest {
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.prefill.email").value("shopper@example.test"))
                 .andExpect(jsonPath("$.prefill.firstName").value(""))
-                .andExpect(jsonPath("$.shippingMethods[0].code").value("standard"));
+                .andExpect(jsonPath("$.shippingMethods[0].code").value("standard"))
+                .andExpect(jsonPath("$.paymentCurrency").value("eur"));
     }
 
     @Test
@@ -74,7 +75,8 @@ class CheckoutControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.status").value("pending"))
                 .andExpect(jsonPath("$.paymentStatus").value("pending"))
-                .andExpect(jsonPath("$.total").value(23.90));
+                .andExpect(jsonPath("$.total").value(23.90))
+                .andExpect(jsonPath("$.paymentClientSecret").value("secret_test"));
     }
 
     @Test
@@ -143,6 +145,38 @@ class CheckoutControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void confirmPaymentReturnsOkWithoutClientSecret() throws Exception {
+        when(checkoutService.confirmPayment(any(), any(), any())).thenReturn(samplePaidOrder());
+
+        mockMvc.perform(post("/api/checkout/42/payments/confirm"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("paid"))
+                .andExpect(jsonPath("$.paymentStatus").value("succeeded"))
+                .andExpect(jsonPath("$.paymentClientSecret").doesNotExist());
+    }
+
+    @Test
+    void paymentDeclineReturnsPaymentRequired() throws Exception {
+        when(checkoutService.confirmPayment(any(), any(), any()))
+                .thenThrow(new backend.exception.PaymentAuthorizationFailedException("Payment was not completed"));
+
+        mockMvc.perform(post("/api/checkout/42/payments/confirm"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.detail").value("Payment was not completed"));
+    }
+
+    @Test
+    void stripeOutageReturnsServiceUnavailable() throws Exception {
+        when(checkoutService.placeOrder(any(CheckoutRequest.class), any(), any()))
+                .thenThrow(new backend.exception.PaymentProviderUnavailableException("Payment service unavailable"));
+
+        mockMvc.perform(post("/api/checkout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody()))
+                .andExpect(status().isServiceUnavailable());
+    }
+
     private static String validBody() {
         return """
                 {
@@ -179,7 +213,8 @@ class CheckoutControllerTest {
                 ),
                 List.of(new ShippingMethodResponse("standard", "Standard", new BigDecimal("4.90"))),
                 List.of("EE", "FI"),
-                new CheckoutPrefill("shopper@example.test", "", "", "", new ShippingAddressResponse("", "", "", "", ""))
+                new CheckoutPrefill("shopper@example.test", "", "", "", new ShippingAddressResponse("", "", "", "", "")),
+                "eur"
         );
     }
 
@@ -200,7 +235,30 @@ class CheckoutControllerTest {
                 new ShippingAddressResponse("Narva mnt 1", "Tallinn", null, "10117", "EE"),
                 "card",
                 "pending",
-                Instant.parse("2026-08-16T12:00:00Z")
+                Instant.parse("2026-08-16T12:00:00Z"),
+                "secret_test"
+        );
+    }
+
+    private static OrderResponse samplePaidOrder() {
+        return new OrderResponse(
+                BigInteger.valueOf(42),
+                "paid",
+                List.of(new OrderItemResponse(
+                        BigInteger.TEN,
+                        "Mug",
+                        2,
+                        new BigDecimal("9.50"),
+                        new BigDecimal("19.00")
+                )),
+                new BigDecimal("19.00"),
+                new BigDecimal("4.90"),
+                new BigDecimal("23.90"),
+                new ShippingAddressResponse("Narva mnt 1", "Tallinn", null, "10117", "EE"),
+                "stripe",
+                "succeeded",
+                Instant.parse("2026-08-16T12:00:00Z"),
+                null
         );
     }
 }

@@ -10,8 +10,9 @@ info:
     enrollment), public product catalog browsing (products, categories, facets),
     admin product management (create, bulk create, partial update, soft delete),
     shopping carts (guest cookie or optional JWT, add/update/remove, subtotal,
-    stock conflict 409), and checkout (GET session prefill, POST order with
-    Google Address Validation, pending payment). Each product has one image: admin
+    stock conflict 409), and checkout (GET session prefill, POST pending order
+    with Stripe PaymentIntent, POST payment confirm after Stripe.js, Google
+    Address Validation). Each product has one image: admin
     write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
@@ -799,7 +800,7 @@ paths:
       summary: Load checkout session (cart, shipping methods, prefill).
       description: >
         Returns the current cart, configured shipping methods, allowed countries,
-        and checkout prefill. Authenticated callers receive `User.email` always;
+        checkout prefill, and the Stripe charge currency. Authenticated callers receive `User.email` always;
         profile name and shipping address are filled only when those rows exist.
         An empty profile yields empty name and address fields (not 404). GET does
         not create a draft order and does not write Profile or address-book rows.
@@ -830,12 +831,13 @@ paths:
       summary: Validate cart and create a pending order.
       description: >
         Creates `customer_order` (status pending), PII snapshot tables, order
-        lines, and a pending payment after syntactic checks and Google Address
-        Validation. Does not collect PAN/CVV. Does not decrement stock. Does not
+        lines, and a pending Stripe PaymentIntent after syntactic checks and
+        Google Address Validation. Returns `paymentClientSecret` for Stripe.js.
+        Does not collect PAN/CVV. Does not decrement stock. Does not
         write Profile or `app_user.address`. Empty cart returns 400. Stock
-        conflict returns 409. Address rejection returns 422. Google outage
-        returns 503 (never a silent accept). HTTP 402 is reserved for SC-9.x
-        payment capture and is not returned in SC-8.0.
+        conflict returns 409. Address rejection returns 422. Google or Stripe
+        outage returns 503 (never a silent accept). HTTP 402 is returned from
+        payment confirm when Stripe has not marked the intent succeeded.
       security:
         - bearerAuth: []
         - cartGuestCookie: []
@@ -866,6 +868,41 @@ paths:
           $ref: "#/components/responses/ConflictProblem"
         "422":
           $ref: "#/components/responses/UnprocessableContentProblem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
+  /api/checkout/{orderId}/payments/confirm:
+    post:
+      tags: [Checkout]
+      operationId: confirmCheckoutPayment
+      x-implementation-status: implemented
+      summary: Confirm a Stripe PaymentIntent and mark the order paid.
+      description: >
+        Retrieves the PaymentIntent from Stripe using the stored provider
+        reference. Marks payment succeeded and order paid only when Stripe
+        status is `succeeded`. Publishes `OrderPlacedEvent` for the confirmation
+        email. Idempotent when the order is already paid. Does not accept card
+        details. Guest or optional JWT, matching cart security.
+      security:
+        - bearerAuth: []
+        - cartGuestCookie: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/CartGuestHeader"
+        - $ref: "#/components/parameters/CartGuestCookie"
+      responses:
+        "200":
+          description: Order paid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "402":
+          $ref: "#/components/responses/PaymentRequiredProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
         "503":
           $ref: "#/components/responses/ServiceUnavailableProblem"
   /api/orders:
@@ -1874,7 +1911,7 @@ components:
         paymentMethod:
           type: string
           enum: [card, paypal, manual]
-          description: Method name only. PAN/CVV are never accepted by this API (PCI DSS).
+          description: Method name only. PAN/CVV are never accepted by this API (PCI DSS). SC-9.0 charges card via Stripe; paypal and manual return 422.
     ShippingAddressInput:
       type: object
       required: [street, city, postalCode, country]
@@ -1896,7 +1933,7 @@ components:
           description: ISO 3166-1 alpha-2 code from the checkout allow-list.
     CheckoutSession:
       type: object
-      required: [cart, shippingMethods, allowedCountries, prefill]
+      required: [cart, shippingMethods, allowedCountries, prefill, paymentCurrency]
       properties:
         cart:
           $ref: "#/components/schemas/Cart"
@@ -1910,6 +1947,11 @@ components:
             type: string
         prefill:
           $ref: "#/components/schemas/CheckoutPrefill"
+        paymentCurrency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: ISO 4217 lowercase currency used by Stripe PaymentIntents.
     ShippingMethod:
       type: object
       required: [code, label, amount]
@@ -1982,13 +2024,19 @@ components:
           $ref: "#/components/schemas/ShippingAddress"
         paymentMethod:
           type: string
-          enum: [card, paypal, manual]
+          enum: [card, paypal, manual, stripe]
+          description: Stored provider after checkout is `stripe` for card payments.
         paymentStatus:
           type: string
           enum: [pending, succeeded, failed]
         createdAt:
           type: string
           format: date-time
+        paymentClientSecret:
+          type: string
+          description: >
+            Present on POST /api/checkout 201 only. Used by Stripe.js confirmPayment.
+            Never persisted. Omitted from payment confirm responses.
     OrderLine:
       type: object
       required: [productId, productName, quantity, unitPrice, lineTotal]

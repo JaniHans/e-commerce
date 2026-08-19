@@ -16,31 +16,50 @@ export type CheckoutFormValues = {
     paymentMethod: string;
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_PATTERN = /^[+0-9][0-9\s().-]{6,31}$/;
+
 /**
  * @param values current form
- * @returns error message, or null when the form looks complete
+ * @returns field-name to message map; empty when the contact/shipping form looks complete
  */
-export function validateCheckoutForm(values: CheckoutFormValues): string | null {
-    if (!values.email.trim() || values.email.trim().length < 7) {
-        return "Provide a valid email before placing the order";
+export function validateCheckoutForm(values: CheckoutFormValues): Record<string, string> {
+    const errors: Record<string, string> = {};
+    const email = values.email.trim();
+    if (!email) {
+        errors.email = "Email is required";
+    } else if (!EMAIL_PATTERN.test(email)) {
+        errors.email = "Enter a valid email address";
     }
-    if (!values.firstName.trim() || !values.lastName.trim()) {
-        return "First name and last name are required";
+    if (!values.firstName.trim()) {
+        errors.firstName = "First name is required";
     }
-    if (!values.phone.trim()) {
-        return "Phone number is required";
+    if (!values.lastName.trim()) {
+        errors.lastName = "Last name is required";
     }
-    if (!values.street.trim() || !values.city.trim() || !values.postalCode.trim()) {
-        return "Street, city, and postal code are required";
+    const phone = values.phone.trim();
+    if (!phone) {
+        errors.phone = "Phone number is required";
+    } else if (!PHONE_PATTERN.test(phone)) {
+        errors.phone = "Enter a valid phone number";
+    }
+    if (!values.street.trim()) {
+        errors.street = "Street is required";
+    }
+    if (!values.city.trim()) {
+        errors.city = "City is required";
+    }
+    if (!values.postalCode.trim()) {
+        errors.postalCode = "Postal code is required";
     }
     if (!values.country.trim() || values.country.trim().length !== 2) {
-        return "Select a shipping country";
+        errors.country = "Select a shipping country";
     }
     if (values.shippingMethod !== "standard" && values.shippingMethod !== "express") {
-        return "Select a shipping method";
+        errors.shippingMethod = "Select a shipping method";
     }
-    if (values.paymentMethod !== "card" && values.paymentMethod !== "paypal" && values.paymentMethod !== "manual") {
-        return "Select a payment method";
+    if (values.paymentMethod !== "card") {
+        errors.paymentMethod = "Select card payment";
     }
-    return null;
+    return errors;
 }

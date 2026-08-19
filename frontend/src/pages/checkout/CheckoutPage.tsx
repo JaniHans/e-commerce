@@ -11,6 +11,8 @@ import { loadStripe, type StripePaymentElementChangeEvent } from "@stripe/stripe
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
+import { cartApi } from "../../cart/api.ts";
+import { isCartError } from "../../cart/types.ts";
 import { checkoutApi } from "../../checkout/api.ts";
 import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
 import { isCheckoutError, type CheckoutSession, type ShippingMethod } from "../../checkout/types.ts";
@@ -198,6 +200,7 @@ function CheckoutForm({
     const [submitting, setSubmitting] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [cardComplete, setCardComplete] = useState(false);
+    const [pendingPayment, setPendingPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
 
     function update<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]): void {
         setForm((current) => ({ ...current, [key]: value }));
@@ -233,83 +236,96 @@ function CheckoutForm({
         setFieldErrors({});
         onBannerError(null);
 
-        const submitResult = await elements.submit();
-        if (submitResult.error) {
-            setSubmitting(false);
-            const message = paymentErrorMessage(
-                submitResult.error.decline_code,
-                undefined,
-                submitResult.error.message ?? "Enter a valid card number, expiry date, and CVC",
-            );
-            setFieldErrors({
-                payment: message,
-            });
-            onBannerError(message);
-            return;
-        }
-
-        const placed = await checkoutApi.placeOrder(
-            {
-                email: form.email.trim(),
-                firstName: form.firstName.trim(),
-                lastName: form.lastName.trim(),
-                phone: form.phone.trim(),
-                shippingAddress: {
-                    street: form.street.trim(),
-                    city: form.city.trim(),
-                    state: form.state.trim() || null,
-                    postalCode: form.postalCode.trim(),
-                    country: form.country.trim().toUpperCase(),
-                },
-                shippingMethod: form.shippingMethod,
-                paymentMethod: "card",
-            },
-            accessToken,
-        );
-        if (isCheckoutError(placed)) {
-            setSubmitting(false);
-            if (placed.errors) {
-                setFieldErrors(placed.errors);
+        try {
+            const submitResult = await elements.submit();
+            if (submitResult.error) {
+                const message = paymentErrorMessage(
+                    submitResult.error.decline_code,
+                    undefined,
+                    submitResult.error.message ?? "Enter a valid card number, expiry date, and CVC",
+                );
+                setFieldErrors({
+                    payment: message,
+                });
+                onBannerError(message);
+                return;
             }
-            onBannerError(paymentErrorMessage(undefined, placed.problemCode, placed.message));
-            return;
-        }
-        const clientSecret = placed.paymentClientSecret;
-        if (!clientSecret) {
-            setSubmitting(false);
-            onBannerError("Payment could not be started. Please try again.");
-            return;
-        }
 
-        const confirmed = await stripe.confirmPayment({
-            elements,
-            clientSecret,
-            confirmParams: {
-                return_url: `${window.location.origin}/checkout/confirmation`,
-            },
-            redirect: "if_required",
-        });
-        if (confirmed.error) {
-            setSubmitting(false);
+            let orderId = pendingPayment?.orderId;
+            let clientSecret = pendingPayment?.clientSecret;
+            if (!orderId || !clientSecret) {
+                const placed = await checkoutApi.placeOrder(
+                    {
+                        email: form.email.trim(),
+                        firstName: form.firstName.trim(),
+                        lastName: form.lastName.trim(),
+                        phone: form.phone.trim(),
+                        shippingAddress: {
+                            street: form.street.trim(),
+                            city: form.city.trim(),
+                            state: form.state.trim() || null,
+                            postalCode: form.postalCode.trim(),
+                            country: form.country.trim().toUpperCase(),
+                        },
+                        shippingMethod: form.shippingMethod,
+                        paymentMethod: "card",
+                    },
+                    accessToken,
+                );
+                if (isCheckoutError(placed)) {
+                    if (placed.errors) {
+                        setFieldErrors(placed.errors);
+                    }
+                    onBannerError(paymentErrorMessage(undefined, placed.problemCode, placed.message));
+                    return;
+                }
+                clientSecret = placed.paymentClientSecret ?? undefined;
+                if (!clientSecret) {
+                    onBannerError("Payment could not be started. Please try again.");
+                    return;
+                }
+                orderId = placed.id;
+                setPendingPayment({ orderId, clientSecret });
+            }
+
+            const confirmed = await stripe.confirmPayment({
+                elements,
+                clientSecret,
+                confirmParams: {
+                    return_url: `${window.location.origin}/checkout/confirmation?orderId=${encodeURIComponent(orderId)}`,
+                },
+                redirect: "if_required",
+            });
+            const paid = await checkoutApi.confirmPayment(orderId, accessToken);
+            if (!isCheckoutError(paid)) {
+                setPendingPayment(null);
+                navigate("/checkout/confirmation", { state: { order: paid } });
+                return;
+            }
             const message = paymentErrorMessage(
-                confirmed.error.decline_code,
-                undefined,
-                confirmed.error.message ?? "Payment could not be completed",
+                confirmed.error?.decline_code,
+                paid.problemCode,
+                paid.message ?? confirmed.error?.message ?? "Payment could not be completed",
             );
             setFieldErrors({
                 payment: message,
             });
             onBannerError(message);
-            return;
+            if (paid.problemCode === "PAYMENT_FAILED") {
+                setPendingPayment(null);
+                for (const item of session.cart.items) {
+                    const restored = await cartApi.addItem(
+                        { productId: item.productId, quantity: item.quantity },
+                        accessToken,
+                    );
+                    if (isCartError(restored)) {
+                        break;
+                    }
+                }
+            }
+        } finally {
+            setSubmitting(false);
         }
-
-        const paid = await checkoutApi.confirmPayment(placed.id, accessToken);
-        setSubmitting(false);
-        if (isCheckoutError(paid)) {
-            onBannerError(paymentErrorMessage(undefined, paid.problemCode, paid.message));
-            return;
-        }
-        navigate("/checkout/confirmation", { state: { order: paid } });
     }
 
     const currency = session.paymentCurrency;

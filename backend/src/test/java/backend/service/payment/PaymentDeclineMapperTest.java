@@ -31,5 +31,9 @@ class PaymentDeclineMapperTest {
                 .isEqualTo("Your card has expired");
         assertThat(PaymentDeclineMapper.userMessage(PaymentDeclineMapper.GATEWAY_TIMEOUT))
                 .isEqualTo("Payment gateway timed out. Please try again");
+        assertThat(PaymentDeclineMapper.userMessage(PaymentDeclineMapper.PAYMENT_INCOMPLETE))
+                .isEqualTo("Payment was not completed");
+        assertThat(PaymentDeclineMapper.userMessage(PaymentDeclineMapper.PAYMENT_FAILED))
+                .isEqualTo("Payment was not completed");
     }
 }

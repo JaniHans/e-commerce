@@ -18,7 +18,8 @@ import java.util.TreeMap;
  * Holds and releases {@code product.stock_quantity} during checkout.
  * <p>
  * Decrement runs in the place-order transaction before Stripe create.
- * Restore runs only on the first {@code pending → cancelled} payment failure.
+ * Restore runs on {@code pending → cancelled}. Decrement again if a cancelled
+ * order later settles as paid.
  * </p>
  */
 @Slf4j
@@ -43,6 +44,16 @@ public class InventoryStockService {
     }
 
     /**
+     * Holds units again when a cancelled order later settles as paid.
+     *
+     * @param items order lines captured at checkout
+     */
+    @Transactional
+    public void decrementForOrderItems(List<OrderItem> items) {
+        decrement(aggregateOrder(items));
+    }
+
+    /**
      * Returns held units after a failed or cancelled payment.
      *
      * @param items order lines captured at checkout
@@ -55,13 +66,15 @@ public class InventoryStockService {
     @Transactional
     public void decrement(List<StockLine> lines) {
         for (StockLine line : sorted(lines)) {
-            productRepository.findByIdForUpdate(line.productId())
+            Product product = productRepository.findByIdForUpdate(line.productId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
             int updated = productRepository.decrementIfAvailable(line.productId(), line.quantity());
             if (updated == 0) {
                 throw new InsufficientStockException("Requested quantity exceeds available stock");
             }
-            log.info("Stock decremented [productId={}, qty={}]", line.productId(), line.quantity());
+            product.setStockQuantity(product.getStockQuantity() - line.quantity());
+            log.info("Stock decremented [productId={}, qty={}, stockAfter={}]",
+                    line.productId(), line.quantity(), product.getStockQuantity());
         }
     }
 
@@ -71,8 +84,9 @@ public class InventoryStockService {
             Product product = productRepository.findByIdForUpdate(line.productId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
             productRepository.incrementStock(line.productId(), line.quantity());
+            product.setStockQuantity(product.getStockQuantity() + line.quantity());
             log.info("Stock restored [productId={}, qty={}, stockAfter={}]",
-                    line.productId(), line.quantity(), product.getStockQuantity() + line.quantity());
+                    line.productId(), line.quantity(), product.getStockQuantity());
         }
     }
 

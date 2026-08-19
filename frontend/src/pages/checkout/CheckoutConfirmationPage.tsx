@@ -1,12 +1,16 @@
 /**
- * Order confirmation shown from POST /api/checkout 201 router state.
+ * Order confirmation after pay-now or Stripe 3DS return_url.
  *
- * Refresh cannot reload the order yet (GET /api/orders/{id} is SC-10.0).
+ * Query `orderId` is used when Stripe redirects (no router state). GET /api/orders/{id} is SC-10.0.
  */
-import { Link, useLocation } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
-import type { Order } from "../../checkout/types.ts";
+import { useAuth } from "../../context/useAuth.ts";
+import { checkoutApi } from "../../checkout/api.ts";
+import { isCheckoutError, type Order } from "../../checkout/types.ts";
+import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
 
 function money(amount: number, currency = "EUR"): string {
     return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
@@ -14,14 +18,68 @@ function money(amount: number, currency = "EUR"): string {
 
 function CheckoutConfirmationPage() {
     const location = useLocation();
-    const order = (location.state as { order?: Order } | null)?.order;
+    const [searchParams] = useSearchParams();
+    const { authenticatedSession } = useAuth();
+    const accessToken = authenticatedSession?.accessToken;
+    const stateOrder = (location.state as { order?: Order } | null)?.order;
+    const queryOrderId = searchParams.get("orderId");
+    const redirectStatus = searchParams.get("redirect_status");
+
+    const [order, setOrder] = useState<Order | undefined>(stateOrder);
+    const [loading, setLoading] = useState(!stateOrder && Boolean(queryOrderId));
+    const [error, setError] = useState<string | null>(
+        redirectStatus === "failed" ? "Payment was not completed" : null,
+    );
+
+    useEffect(() => {
+        if (stateOrder || !queryOrderId) {
+            return;
+        }
+        let cancelled = false;
+
+        async function confirmFromRedirect(): Promise<void> {
+            setLoading(true);
+            const result = await checkoutApi.confirmPayment(queryOrderId as string, accessToken);
+            if (cancelled) {
+                return;
+            }
+            if (isCheckoutError(result)) {
+                setError(paymentErrorMessage(undefined, result.problemCode, result.message));
+                setOrder(undefined);
+                setLoading(false);
+                return;
+            }
+            setOrder(result);
+            setError(null);
+            setLoading(false);
+        }
+
+        void confirmFromRedirect();
+        return () => {
+            cancelled = true;
+        };
+    }, [accessToken, queryOrderId, stateOrder]);
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Order confirmed</h1>
-                {!order && (
+                {loading && <p className="mt-10 text-sm text-stone-600">Confirming payment…</p>}
+                {error && !loading && (
+                    <div className="mt-8 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        {error}
+                        <div>
+                            <Link
+                                to="/checkout"
+                                className="mt-4 inline-block rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white"
+                            >
+                                Back to checkout
+                            </Link>
+                        </div>
+                    </div>
+                )}
+                {!loading && !order && !error && (
                     <div className="mt-8 rounded-md border border-amber-100 bg-white px-6 py-8 shadow-sm">
                         <p className="text-sm text-stone-700">
                             This confirmation is only available right after checkout. Refresh is not supported yet.

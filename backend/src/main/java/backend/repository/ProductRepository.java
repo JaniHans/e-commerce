@@ -20,7 +20,7 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
     @Query("SELECT p FROM Product p WHERE p.id = :id")
     Optional<Product> findByIdForUpdate(@Param("id") BigInteger id);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE Product p
             SET p.stockQuantity = p.stockQuantity - :qty
@@ -28,7 +28,7 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
             """)
     int decrementIfAvailable(@Param("id") BigInteger id, @Param("qty") long qty);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE Product p
             SET p.stockQuantity = p.stockQuantity + :qty

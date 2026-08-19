@@ -1,6 +1,5 @@
 package backend.messaging;
 
-import backend.config.PaymentQueueProperties;
 import backend.service.payment.OrderPaymentSettlementService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;

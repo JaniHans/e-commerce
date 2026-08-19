@@ -10,6 +10,7 @@ const PAYMENT_MESSAGES: Record<string, string> = {
     expired_card: "Your card has expired",
     EXPIRED_CARD: "Your card has expired",
     GATEWAY_TIMEOUT: "Payment gateway timed out. Please try again",
+    PAYMENT_INCOMPLETE: "Payment was not completed",
 };
 
 /**

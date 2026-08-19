@@ -1,6 +1,7 @@
 package backend.service.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import backend.entity.Payment;
 import backend.entity.Product;
 import backend.event.OrderPaymentFailedEvent;
 import backend.event.OrderPlacedEvent;
+import backend.exception.InsufficientStockException;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
 import backend.service.checkout.CheckoutOrderFactory;
@@ -56,12 +58,25 @@ class OrderPaymentSettlementServiceTest {
     }
 
     @Test
-    void failedRestoresStockOnce() {
+    void retryableFailedDoesNotCancelOrRestoreStock() {
         Order order = pendingOrder();
         when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
 
-        OrderPaymentSettlementService.Outcome first = settlementService.settle(failed());
-        OrderPaymentSettlementService.Outcome second = settlementService.settle(failed());
+        OrderPaymentSettlementService.Outcome outcome = settlementService.settle(failed());
+
+        assertThat(outcome).isEqualTo(OrderPaymentSettlementService.Outcome.IGNORED_RETRYABLE);
+        assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_PENDING);
+        verify(inventoryStockService, never()).restoreForOrderItems(any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void canceledRestoresStockOnce() {
+        Order order = pendingOrder();
+        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+
+        OrderPaymentSettlementService.Outcome first = settlementService.settle(canceled());
+        OrderPaymentSettlementService.Outcome second = settlementService.settle(canceled());
 
         assertThat(first).isEqualTo(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
         assertThat(second).isEqualTo(OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL);
@@ -73,6 +88,35 @@ class OrderPaymentSettlementServiceTest {
         assertThat(eventCaptor.getValue().status()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);
     }
 
+    @Test
+    void succeededAfterCanceledReholdsStockAndMarksPaid() {
+        Order order = pendingOrder();
+        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+
+        settlementService.settle(canceled());
+        OrderPaymentSettlementService.Outcome paid = settlementService.settle(succeeded());
+
+        assertThat(paid).isEqualTo(OrderPaymentSettlementService.Outcome.APPLIED_PAID);
+        assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_PAID);
+        verify(inventoryStockService).decrementForOrderItems(order.getOrderItems());
+        verify(eventPublisher).publishEvent(any(OrderPlacedEvent.class));
+    }
+
+    @Test
+    void succeededAfterCanceledDoesNotMarkPaidWhenReholdFails() {
+        Order order = pendingOrder();
+        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        org.mockito.Mockito.doThrow(new InsufficientStockException("Requested quantity exceeds available stock"))
+                .when(inventoryStockService)
+                .decrementForOrderItems(any());
+
+        settlementService.settle(canceled());
+        assertThatThrownBy(() -> settlementService.settle(succeeded()))
+                .isInstanceOf(InsufficientStockException.class);
+        assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);
+        verify(eventPublisher, never()).publishEvent(any(OrderPlacedEvent.class));
+    }
+
     private static PaymentStatusMessage succeeded() {
         return new PaymentStatusMessage("evt_1", BigInteger.TEN, "pi_1", PaymentStatusMessage.SUCCEEDED, null);
     }
@@ -80,6 +124,10 @@ class OrderPaymentSettlementServiceTest {
     private static PaymentStatusMessage failed() {
         return new PaymentStatusMessage(
                 "evt_2", BigInteger.TEN, "pi_1", PaymentStatusMessage.FAILED, PaymentDeclineMapper.INSUFFICIENT_FUNDS);
+    }
+
+    private static PaymentStatusMessage canceled() {
+        return new PaymentStatusMessage("evt_3", BigInteger.TEN, "pi_1", PaymentStatusMessage.CANCELED, null);
     }
 
     private static Order pendingOrder() {

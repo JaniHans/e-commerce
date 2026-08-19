@@ -7,8 +7,11 @@ import backend.dto.cart.CartResponse;
 import backend.dto.cart.UpdateCartItemRequest;
 import backend.entity.Cart;
 import backend.entity.CartItem;
+import backend.entity.Order;
+import backend.entity.OrderItem;
 import backend.entity.Product;
 import backend.entity.User;
+import backend.exception.InsufficientStockException;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.CartItemRepository;
 import backend.repository.CartRepository;
@@ -159,6 +162,113 @@ public class CartService {
     @Transactional
     public Cart requireCart(HttpServletRequest request, HttpServletResponse response) {
         return resolveCart(request, response).cart();
+    }
+
+    /**
+     * Locks the caller's cart row and reloads line items so a second checkout
+     * cannot snapshot the same lines after the first hold commits.
+     */
+    @Transactional
+    public Cart requireLockedCart(HttpServletRequest request, HttpServletResponse response) {
+        Cart cart = resolveCart(request, response).cart();
+        if (cart.getId() == null) {
+            return cart;
+        }
+        Cart locked = cartRepository.findByIdForUpdate(cart.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
+        initializeCartGraph(locked);
+        return locked;
+    }
+
+    /**
+     * Puts order lines back on the owner's cart after a terminal payment cancel.
+     * Guest restore needs the browser request (cookie). Webhook/expiry skip guests.
+     */
+    @Transactional
+    public void restoreOrderItems(
+            Order order,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (order == null || order.getOrderItems() == null || order.getOrderItems().isEmpty()) {
+            return;
+        }
+        Cart cart = resolveRestoreCart(order, request, response);
+        if (cart == null) {
+            log.info("Cart restore skipped [orderId={}]", order.getId());
+            return;
+        }
+        Instant now = Instant.now();
+        for (OrderItem line : order.getOrderItems()) {
+            Product product = line.getProduct();
+            if (product == null || product.getId() == null || product.getDeletedAt() != null) {
+                continue;
+            }
+            Optional<CartItem> existing = cartItemRepository.findByCart_IdAndProduct_Id(cart.getId(), product.getId());
+            long addQty = line.getQuantity();
+            if (addQty <= 0) {
+                continue;
+            }
+            long nextQuantity = existing.map(item -> item.getQuantity() + addQty).orElse(addQty);
+            try {
+                StockQuantityGuard.requireAvailable(product, nextQuantity);
+            } catch (InsufficientStockException exception) {
+                log.warn("Cart line restore skipped; stock [orderId={}, productId={}]",
+                        order.getId(), product.getId());
+                continue;
+            }
+            if (existing.isPresent()) {
+                CartItem item = existing.get();
+                item.setQuantity(nextQuantity);
+                item.setUpdatedAt(now);
+                if (product.getPrice() != null) {
+                    item.setUnitPriceAtPurchase(product.getPrice());
+                }
+                if (product.getName() != null) {
+                    item.setName(product.getName());
+                }
+            } else {
+                CartItem item = new CartItem();
+                item.setCart(cart);
+                item.setProduct(product);
+                item.setName(line.getName() != null ? line.getName() : product.getName());
+                item.setQuantity(addQty);
+                item.setUnitPriceAtPurchase(
+                        product.getPrice() != null ? product.getPrice() : line.getUnitPriceAtPurchase());
+                item.setCreatedAt(now);
+                item.setUpdatedAt(now);
+                cart.getCartItems().add(item);
+            }
+        }
+        cart.setUpdatedAt(now);
+        touchGuestExpiry(cart, now);
+        cartRepository.save(cart);
+        log.info("Cart restored after cancelled payment [orderId={}, cartId={}]", order.getId(), cart.getId());
+    }
+
+    private Cart resolveRestoreCart(
+            Order order,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (order.getUser() != null && order.getUser().getId() != null) {
+            return cartRepository.findByUser_Id(order.getUser().getId())
+                    .orElseGet(() -> createUserCart(order.getUser().getId()));
+        }
+        if (request != null && response != null) {
+            return requireCart(request, response);
+        }
+        return null;
+    }
+
+    private static void initializeCartGraph(Cart cart) {
+        List<CartItem> items = cart.getCartItems();
+        if (items == null) {
+            return;
+        }
+        for (CartItem item : items) {
+            if (item.getProduct() != null) {
+                item.getProduct().getId();
+            }
+        }
     }
 
     /**

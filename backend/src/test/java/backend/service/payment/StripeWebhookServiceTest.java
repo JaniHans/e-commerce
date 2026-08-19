@@ -12,6 +12,7 @@ import backend.exception.InvalidStripeWebhookException;
 import backend.messaging.PaymentStatusMessage;
 import backend.messaging.PaymentStatusPublisher;
 import backend.repository.ProcessedStripeEventRepository;
+import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.model.Event;
 import com.stripe.model.EventDataObjectDeserializer;
 import com.stripe.model.PaymentIntent;
@@ -35,6 +36,12 @@ class StripeWebhookServiceTest {
     private ProcessedStripeEventRepository processedStripeEventRepository;
     @Mock
     private PaymentStatusPublisher paymentStatusPublisher;
+    @Mock
+    private OrderPaymentSettlementService orderPaymentSettlementService;
+    @Mock
+    private backend.repository.OrderRepository orderRepository;
+    @Mock
+    private backend.service.cart.CartService cartService;
 
     @InjectMocks
     private StripeWebhookService stripeWebhookService;
@@ -47,44 +54,96 @@ class StripeWebhookServiceTest {
         assertThatThrownBy(() -> stripeWebhookService.handle("{}", "bad"))
                 .isInstanceOf(InvalidStripeWebhookException.class);
         verify(paymentStatusPublisher, never()).publish(any());
+        verify(orderPaymentSettlementService, never()).settle(any());
     }
 
     @Test
-    void validSucceededEventIsPersistedAndPublished() {
-        Event event = event("evt_1", StripeWebhookService.PAYMENT_INTENT_SUCCEEDED, paymentIntent("42", null));
+    void validSucceededEventIsSettledPersistedAndPublished() {
+        Event event = event("evt_1", StripeWebhookService.PAYMENT_INTENT_SUCCEEDED, paymentIntent("42", null), true);
         when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
         when(processedStripeEventRepository.findByEventId("evt_1")).thenReturn(Optional.empty());
         when(processedStripeEventRepository.saveAndFlush(any(ProcessedStripeEvent.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_PAID);
 
         boolean published = stripeWebhookService.handle("payload", "sig");
 
         assertThat(published).isTrue();
         ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
-        verify(paymentStatusPublisher).publish(captor.capture());
+        verify(orderPaymentSettlementService).settle(captor.capture());
+        verify(paymentStatusPublisher).publish(captor.getValue());
         assertThat(captor.getValue().orderId()).isEqualByComparingTo(BigInteger.valueOf(42));
         assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.SUCCEEDED);
     }
 
     @Test
-    void duplicateEventDoesNotPublishAgain() {
-        Event event = event("evt_dup", StripeWebhookService.PAYMENT_INTENT_FAILED, paymentIntent("7", "insufficient_funds"));
+    void duplicateEventStillSettlesButDoesNotPublishAgain() {
+        Event event = event(
+                "evt_dup", StripeWebhookService.PAYMENT_INTENT_FAILED, paymentIntent("7", "insufficient_funds"), true);
         when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
         when(processedStripeEventRepository.findByEventId("evt_dup")).thenReturn(Optional.of(new ProcessedStripeEvent()));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.IGNORED_RETRYABLE);
 
         boolean published = stripeWebhookService.handle("payload", "sig");
 
         assertThat(published).isFalse();
+        verify(orderPaymentSettlementService).settle(any(PaymentStatusMessage.class));
         verify(paymentStatusPublisher, never()).publish(any());
     }
 
-    private static Event event(String id, String type, PaymentIntent paymentIntent) {
+    @Test
+    void emptyTypedObjectFallsBackToUnsafeDeserialize() {
+        Event event = event("evt_unsafe", StripeWebhookService.PAYMENT_INTENT_CANCELED, paymentIntent("9", null), false);
+        when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
+        when(processedStripeEventRepository.findByEventId("evt_unsafe")).thenReturn(Optional.empty());
+        when(processedStripeEventRepository.saveAndFlush(any(ProcessedStripeEvent.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_PAID);
+
+        boolean published = stripeWebhookService.handle("payload", "sig");
+
+        assertThat(published).isTrue();
+        ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
+        verify(orderPaymentSettlementService).settle(captor.capture());
+        assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.CANCELED);
+    }
+
+    @Test
+    void unsafeDeserializeFailureIsRetryableServerError() throws Exception {
+        Event event = Mockito.mock(Event.class);
+        EventDataObjectDeserializer deserializer = Mockito.mock(EventDataObjectDeserializer.class);
+        when(event.getId()).thenReturn("evt_bad");
+        when(event.getType()).thenReturn(StripeWebhookService.PAYMENT_INTENT_SUCCEEDED);
+        when(event.getDataObjectDeserializer()).thenReturn(deserializer);
+        when(deserializer.getObject()).thenReturn(Optional.empty());
+        when(deserializer.deserializeUnsafe())
+                .thenThrow(new EventDataObjectDeserializationException("no snapshot", "{}"));
+        when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
+
+        assertThatThrownBy(() -> stripeWebhookService.handle("payload", "sig"))
+                .isInstanceOf(IllegalStateException.class);
+        verify(orderPaymentSettlementService, never()).settle(any());
+    }
+
+    private static Event event(String id, String type, PaymentIntent paymentIntent, boolean typedObjectPresent) {
         Event event = Mockito.mock(Event.class);
         EventDataObjectDeserializer deserializer = Mockito.mock(EventDataObjectDeserializer.class);
         when(event.getId()).thenReturn(id);
         when(event.getType()).thenReturn(type);
         when(event.getDataObjectDeserializer()).thenReturn(deserializer);
-        when(deserializer.getObject()).thenReturn(Optional.of(paymentIntent));
+        if (typedObjectPresent) {
+            when(deserializer.getObject()).thenReturn(Optional.of(paymentIntent));
+        } else {
+            when(deserializer.getObject()).thenReturn(Optional.empty());
+            try {
+                when(deserializer.deserializeUnsafe()).thenReturn(paymentIntent);
+            } catch (EventDataObjectDeserializationException exception) {
+                throw new IllegalStateException(exception);
+            }
+        }
         return event;
     }
 

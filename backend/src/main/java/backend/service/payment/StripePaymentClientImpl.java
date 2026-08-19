@@ -6,6 +6,7 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.StripeError;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.PaymentIntentCancelParams;
 import com.stripe.param.PaymentIntentCreateParams;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -64,6 +65,31 @@ public class StripePaymentClientImpl implements StripePaymentClient {
             return toIntent(paymentIntent, null);
         } catch (StripeException exception) {
             log.error("Stripe PaymentIntent retrieve failed for paymentIntentId={}", paymentIntentId, exception);
+            throw StripeExceptionMapper.map(exception);
+        }
+    }
+
+    @Override
+    public void cancelPaymentIntent(String paymentIntentId) {
+        try {
+            PaymentIntentCancelParams params = PaymentIntentCancelParams.builder().build();
+            stripeClient.v1().paymentIntents().cancel(
+                    paymentIntentId, params, requestOptions("cancel-" + paymentIntentId));
+            log.info("Canceled Stripe PaymentIntent paymentIntentId={}", paymentIntentId);
+        } catch (StripeException exception) {
+            StripePaymentIntent current;
+            try {
+                current = retrievePaymentIntent(paymentIntentId);
+            } catch (RuntimeException retrieveFailed) {
+                log.error("Stripe PaymentIntent cancel failed for paymentIntentId={}", paymentIntentId, exception);
+                throw StripeExceptionMapper.map(exception);
+            }
+            if ("canceled".equals(current.status()) || "succeeded".equals(current.status())) {
+                log.info("Stripe PaymentIntent already terminal paymentIntentId={} status={}",
+                        paymentIntentId, current.status());
+                return;
+            }
+            log.error("Stripe PaymentIntent cancel failed for paymentIntentId={}", paymentIntentId, exception);
             throw StripeExceptionMapper.map(exception);
         }
     }

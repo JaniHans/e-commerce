@@ -11,7 +11,7 @@ import java.math.BigInteger;
  * @param eventId          Stripe event id, or a confirm-path correlator
  * @param orderId          shop order id
  * @param paymentIntentId  Stripe PaymentIntent id
- * @param status           {@code succeeded} or {@code failed}
+ * @param status           {@code succeeded}, {@code failed} (retryable decline), or {@code canceled}
  * @param failureCode      mapped decline code, or {@code null} on success
  */
 public record PaymentStatusMessage(
@@ -23,4 +23,5 @@ public record PaymentStatusMessage(
 ) {
     public static final String SUCCEEDED = "succeeded";
     public static final String FAILED = "failed";
+    public static final String CANCELED = "canceled";
 }

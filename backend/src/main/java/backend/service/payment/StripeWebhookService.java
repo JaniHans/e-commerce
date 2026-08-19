@@ -1,11 +1,17 @@
 package backend.service.payment;
 
+import backend.entity.Order;
 import backend.entity.ProcessedStripeEvent;
 import backend.exception.InvalidStripeWebhookException;
+import backend.messaging.AfterCommitPaymentStatus;
 import backend.messaging.PaymentStatusMessage;
 import backend.messaging.PaymentStatusPublisher;
+import backend.repository.OrderRepository;
 import backend.repository.ProcessedStripeEventRepository;
+import backend.service.cart.CartService;
+import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.model.Event;
+import com.stripe.model.EventDataObjectDeserializer;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.StripeObject;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +25,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Verifies Stripe webhooks, records event ids, and publishes payment status.
- * Does not apply settlement — that is the consumer's job (and confirm's shared service).
+ * Verifies Stripe webhooks, applies settlement, records event ids, and publishes status.
+ * <p>
+ * Settlement runs in this request so a disabled or failed queue cannot leave stock held
+ * after Stripe already accepted the event (HTTP 200).
+ * </p>
  */
 @Slf4j
 @Service
@@ -33,20 +42,29 @@ public class StripeWebhookService {
     private final StripeWebhookVerifier stripeWebhookVerifier;
     private final ProcessedStripeEventRepository processedStripeEventRepository;
     private final PaymentStatusPublisher paymentStatusPublisher;
+    private final OrderPaymentSettlementService orderPaymentSettlementService;
+    private final OrderRepository orderRepository;
+    private final CartService cartService;
 
     public StripeWebhookService(
             StripeWebhookVerifier stripeWebhookVerifier,
             ProcessedStripeEventRepository processedStripeEventRepository,
-            PaymentStatusPublisher paymentStatusPublisher) {
+            PaymentStatusPublisher paymentStatusPublisher,
+            OrderPaymentSettlementService orderPaymentSettlementService,
+            OrderRepository orderRepository,
+            CartService cartService) {
         this.stripeWebhookVerifier = stripeWebhookVerifier;
         this.processedStripeEventRepository = processedStripeEventRepository;
         this.paymentStatusPublisher = paymentStatusPublisher;
+        this.orderPaymentSettlementService = orderPaymentSettlementService;
+        this.orderRepository = orderRepository;
+        this.cartService = cartService;
     }
 
     /**
      * @param payload   raw JSON body (never logged)
      * @param signature Stripe-Signature header
-     * @return {@code true} if this event was newly persisted and published
+     * @return {@code true} if this event was newly persisted
      */
     @Transactional
     public boolean handle(String payload, String signature) {
@@ -57,11 +75,18 @@ public class StripeWebhookService {
             log.info("Stripe webhook ignored [eventId={}, type={}]", event.getId(), event.getType());
             return false;
         }
+        OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message.get());
+        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
+            Order order = orderRepository.findWithSettlementGraphById(message.get().orderId()).orElse(null);
+            if (order != null) {
+                cartService.restoreOrderItems(order, null, null);
+            }
+        }
         if (!persistEvent(event)) {
             log.info("Stripe webhook duplicate [eventId={}, type={}]", event.getId(), event.getType());
             return false;
         }
-        paymentStatusPublisher.publish(message.get());
+        AfterCommitPaymentStatus.publish(paymentStatusPublisher, message.get());
         return true;
     }
 
@@ -86,9 +111,7 @@ public class StripeWebhookService {
             return Optional.empty();
         }
         PaymentIntent paymentIntent = paymentIntent(event);
-        String status = PAYMENT_INTENT_SUCCEEDED.equals(event.getType())
-                ? PaymentStatusMessage.SUCCEEDED
-                : PaymentStatusMessage.FAILED;
+        String status = statusFor(event.getType());
         String failureCode = PaymentStatusMessage.SUCCEEDED.equals(status)
                 ? null
                 : PaymentDeclineMapper.toCode(StripePaymentClientImpl.declineCode(paymentIntent));
@@ -101,6 +124,16 @@ public class StripeWebhookService {
         ));
     }
 
+    private static String statusFor(String eventType) {
+        if (PAYMENT_INTENT_SUCCEEDED.equals(eventType)) {
+            return PaymentStatusMessage.SUCCEEDED;
+        }
+        if (PAYMENT_INTENT_CANCELED.equals(eventType)) {
+            return PaymentStatusMessage.CANCELED;
+        }
+        return PaymentStatusMessage.FAILED;
+    }
+
     private static boolean isHandled(String type) {
         return PAYMENT_INTENT_SUCCEEDED.equals(type)
                 || PAYMENT_INTENT_FAILED.equals(type)
@@ -108,12 +141,25 @@ public class StripeWebhookService {
     }
 
     private static PaymentIntent paymentIntent(Event event) {
-        StripeObject stripeObject = event.getDataObjectDeserializer().getObject()
-                .orElseThrow(() -> new InvalidStripeWebhookException("Webhook event has no data object"));
+        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+        StripeObject stripeObject = deserializer.getObject()
+                .orElseGet(() -> deserializeUnsafe(deserializer));
         if (stripeObject instanceof PaymentIntent paymentIntent) {
             return paymentIntent;
         }
-        throw new InvalidStripeWebhookException("Webhook event is not a PaymentIntent");
+        throw new IllegalStateException("Webhook event is not a PaymentIntent");
+    }
+
+    /**
+     * Stripe snapshots can fail typed deserialization when the API version differs.
+     * Signature is already verified; a 500 here lets Stripe retry instead of a 400.
+     */
+    private static StripeObject deserializeUnsafe(EventDataObjectDeserializer deserializer) {
+        try {
+            return deserializer.deserializeUnsafe();
+        } catch (EventDataObjectDeserializationException exception) {
+            throw new IllegalStateException("Webhook event has no data object", exception);
+        }
     }
 
     private static BigInteger orderId(PaymentIntent paymentIntent) {

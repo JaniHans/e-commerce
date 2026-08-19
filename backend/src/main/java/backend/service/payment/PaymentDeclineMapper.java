@@ -13,6 +13,7 @@ public final class PaymentDeclineMapper {
     public static final String EXPIRED_CARD = "EXPIRED_CARD";
     public static final String GATEWAY_TIMEOUT = "GATEWAY_TIMEOUT";
     public static final String PAYMENT_FAILED = "PAYMENT_FAILED";
+    public static final String PAYMENT_INCOMPLETE = "PAYMENT_INCOMPLETE";
     public static final String PAYMENT_UNAVAILABLE = "PAYMENT_UNAVAILABLE";
 
     private PaymentDeclineMapper() {
@@ -49,6 +50,7 @@ public final class PaymentDeclineMapper {
             case INVALID_CARD -> "Your card number is invalid";
             case EXPIRED_CARD -> "Your card has expired";
             case GATEWAY_TIMEOUT -> "Payment gateway timed out. Please try again";
+            case PAYMENT_INCOMPLETE -> "Payment was not completed";
             default -> "Payment was not completed";
         };
     }

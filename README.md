@@ -36,11 +36,11 @@ cp frontend/.env.local.example frontend/.env.local
 
 | File | Used by | Datasource host |
 |------|---------|-----------------|
-| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to `${POSTGRES_USER}` (= `postgres` service) |
+| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to the `postgres` Compose service (`postgres:5432`) |
 | `backend/.env` | Local `mvn spring-boot:run` | `localhost` (keep the template value) |
 | `frontend/.env.local` | Vite frontend | n/a |
 
-Keep the same secret values in root `.env` and `backend/.env`. Leave `POSTGRES_USER=postgres` so the Docker JDBC host matches the compose service name.
+Keep the same secret values in root `.env` and `backend/.env`. Compose JDBC host is the `postgres` service name, not `POSTGRES_USER`.
 
 Configure these secrets (everything else can stay as in `.env.example`):
 
@@ -85,6 +85,8 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 
 - `CHECKOUT_ALLOWED_COUNTRIES` — comma-separated ISO 3166-1 alpha-2 codes (example: `EE,FI,LV,LT,DE`)
 - `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — shipping prices in EUR added to the merchandise subtotal
+- `CHECKOUT_PENDING_TTL` — how long a pending order may hold stock (default `30m`); a scheduled worker cancels the Stripe PaymentIntent and restores stock
+- `CHECKOUT_EXPIRY_INTERVAL` — how often that worker runs (default `5m`)
 
 **Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
 

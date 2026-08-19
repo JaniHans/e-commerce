@@ -7,10 +7,15 @@ Follows [skills/testing/testing.md](skills/testing/testing.md): API-first MockMv
 Covered by this branch:
 
 - Structured logging (`logback-spring.xml`, `X-Correlation-Id`, PCI-safe request summary).
-- Stock hold on `placeOrder` (pessimistic lock + guarded UPDATE); restore on first `pending → cancelled`.
-- Concurrent oversell prevention (`InventoryOversellTest`, stock=1 → one success, one 409, remaining 0).
-- Stripe webhook signature verification; duplicate `event.id` returns 200 without a second publish.
-- Decline mapping: `INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`; Stripe timeout → `GATEWAY_TIMEOUT` 503.
+- Stock hold on `placeOrder` (pessimistic lock + guarded UPDATE); restore on `pending → cancelled` (`payment_intent.canceled`). Retryable `payment_failed` keeps the order pending. `succeeded` after `cancelled` re-holds stock.
+- Guest confirm requires HttpOnly `checkout_guest_order` cookie set at `placeOrder`. JWT on a guest order is allowed when the cookie matches.
+- Concurrent oversell prevention (`InventoryOversellTest`, stock=1 → one success, one 409, remaining 0). Same-cart double `placeOrder` is serialized with cart `FOR UPDATE`; the second request sees an empty cart.
+- Pending hold expiry worker (`PendingOrderExpiryTask`) cancels stale Stripe PaymentIntents and settles `canceled` after `CHECKOUT_PENDING_TTL`.
+- Stripe create runs after the hold transaction commits. Create failure aborts the hold (stock + cart restore).
+- `succeeded` after `cancelled` re-holds stock; `InsufficientStockException` is not swallowed (order stays cancelled).
+- Stripe webhook signature verification; settlement runs in the webhook request (queue is a follow-up). Duplicate `event.id` still settles (idempotent) and returns 200 without a second publish.
+- Typed Stripe object missing falls back to `deserializeUnsafe`; that failure is 500 so Stripe retries.
+- Decline mapping: `INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`; Stripe timeout → `GATEWAY_TIMEOUT` 503; incomplete confirm → `PAYMENT_INCOMPLETE` without cancelling.
 - Payment status queue publisher/consumer/DLQ topology; settlement is idempotent for confirm and consume.
 - Success and failed-payment emails (AFTER_COMMIT listeners; `!prod` logs, `prod` SMTP).
 - Frontend maps Stripe.js `decline_code` and backend `code` to the same copy.
@@ -27,13 +32,14 @@ Not in this branch (later):
 | --- | --- |
 | `PaymentDeclineMapperTest` | Stripe decline codes map to stable ProblemDetail codes and user messages |
 | `StripeExceptionMapperTest` | `ApiConnectionException` → 503 `GATEWAY_TIMEOUT`; `CardException` → 402 `INSUFFICIENT_FUNDS` |
-| `OrderPaymentSettlementServiceTest` | Paid/failed applied once; stock restore and email events only on first transition |
+| `OrderPaymentSettlementServiceTest` | Paid applied once; retryable `failed` does not restore; `canceled` restores once; succeeded after cancel re-holds stock |
 | `InventoryStockServiceTest` | Guarded decrement 0 rows → 409; decrement/restore use sorted product ids |
-| `StripeWebhookServiceTest` | Invalid signature rejected; succeeded event published; duplicate event id skips publish |
+| `StripeWebhookServiceTest` | Invalid signature rejected; succeeded event settled+published; duplicate still settles; unsafe deserialize fallback |
 | `PaymentStatusConsumerTest` | Consumer delegates to settlement |
 | `OrderPaymentFailedEmailListenerTest` | Cancelled event sends failed email; paid event does not |
 | `CorrelationIdFilterTest` | Header echo, generated id, overlong header rejected |
-| `CheckoutServiceTest` | Place order decrements stock; confirm succeeded publishes status; decline with `insufficient_funds` settles failed |
+| `CheckoutServiceTest` | Place order decrements stock then creates PI; Stripe fail aborts hold and restores cart; confirm succeeded publishes status; decline does not cancel; `canceled` settles and restores cart; guest cookie required; guest+JWT with cookie allowed |
+| `PendingOrderExpiryTaskTest` | Stale pending cancels PI; already-succeeded PI settles paid; non-pending skipped |
 | `StripePaymentClientImplTest` | Euro amounts convert to Stripe minor units |
 | `OrderConfirmationEmailServiceProfileTest` | `!prod` logging bean; `prod` SMTP bean |
 | `OrderConfirmationEmailListenerTest` | Paid event sends confirmation mail |

@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +43,16 @@ public class CheckoutProperties {
     @NotNull
     @DecimalMin("0.00")
     private BigDecimal shippingExpressAmount;
+
+    /**
+     * How long a pending order may hold stock before the expiry worker cancels it.
+     */
+    @NotNull
+    private Duration pendingTtl = Duration.ofMinutes(30);
+
+    /** How often the pending-order expiry worker runs. */
+    @NotNull
+    private Duration expiryInterval = Duration.ofMinutes(5);
 
     /**
      * @param countryCode ISO country from the form (any case)

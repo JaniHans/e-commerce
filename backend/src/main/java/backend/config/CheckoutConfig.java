@@ -1,5 +1,6 @@
 package backend.config;
 
+import com.stripe.StripeClient;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -37,6 +38,19 @@ public class CheckoutConfig {
         requestFactory.setReadTimeout(properties.getReadTimeout());
         return RestClient.builder()
                 .requestFactory(requestFactory)
+                .build();
+    }
+
+    /**
+     * Stripe SDK client. Timeouts are applied per request in {@code StripePaymentClientImpl}.
+     *
+     * @param properties secret key from env
+     * @return Stripe client
+     */
+    @Bean
+    public StripeClient stripeClient(StripeProperties properties) {
+        return StripeClient.builder()
+                .setApiKey(properties.getSecretKey())
                 .build();
     }
 }

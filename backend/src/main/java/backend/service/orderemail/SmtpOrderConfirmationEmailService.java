@@ -59,6 +59,36 @@ public class SmtpOrderConfirmationEmailService implements OrderConfirmationEmail
         }
     }
 
+    @Override
+    public void sendPaymentFailed(String email, BigInteger orderId) {
+        String maskedRecipient = maskEmail(email);
+        log.info(
+                "Sending payment-failed email from={} subject=\"{}\" to={} orderId={}",
+                orderConfirmationProperties.getEmailFrom(),
+                orderConfirmationProperties.getPaymentFailedEmailSubject(),
+                maskedRecipient,
+                orderId);
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(orderConfirmationProperties.getEmailFrom());
+        message.setTo(email);
+        message.setSubject(orderConfirmationProperties.getPaymentFailedEmailSubject());
+        message.setText("""
+                We could not complete payment for your order.
+
+                Order number: %s
+
+                Stock held for this order has been released. Card details are never stored by this shop.
+                """.formatted(orderId));
+
+        try {
+            mailSender.send(message);
+            log.info("Payment-failed email handed off to SMTP for to={} orderId={}", maskedRecipient, orderId);
+        } catch (MailException exception) {
+            log.error("Failed to send payment-failed email to={} orderId={}", maskedRecipient, orderId, exception);
+        }
+    }
+
     private static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
             return "<none>";

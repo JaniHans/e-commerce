@@ -25,4 +25,11 @@ public interface StripePaymentClient {
      * @return id and status; {@code clientSecret} may be null on retrieve
      */
     StripePaymentIntent retrievePaymentIntent(String paymentIntentId);
+
+    /**
+     * Cancels a PaymentIntent that is not already succeeded or canceled.
+     *
+     * @param paymentIntentId Stripe {@code pi_...} id
+     */
+    void cancelPaymentIntent(String paymentIntentId);
 }

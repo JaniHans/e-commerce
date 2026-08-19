@@ -45,6 +45,7 @@ class OrderConfirmationEmailServiceProfileTest {
             OrderConfirmationProperties properties = new OrderConfirmationProperties();
             properties.setEmailFrom("no-reply@example.test");
             properties.setEmailSubject("Your order confirmation");
+            properties.setPaymentFailedEmailSubject("Your payment could not be completed");
             return properties;
         }
 

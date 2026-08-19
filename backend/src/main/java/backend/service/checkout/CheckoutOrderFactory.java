@@ -22,17 +22,20 @@ import java.util.Locale;
 /**
  * Builds the order aggregate for a single checkout transaction.
  * <p>
- * Does not write {@code Profile} or {@code app_user.address}. Stock is not decremented.
+ * Does not write {@code Profile} or {@code app_user.address}. Stock is decremented by
+ * {@code InventoryStockService} in the same checkout transaction.
  * </p>
  */
 @Component
 public class CheckoutOrderFactory {
 
-    static final String ORDER_PENDING = "pending";
-    static final String ORDER_PAID = "paid";
-    static final String PAYMENT_PENDING = "pending";
-    static final String PAYMENT_SUCCEEDED = "succeeded";
-    static final String PROVIDER_STRIPE = "stripe";
+    public static final String ORDER_PENDING = "pending";
+    public static final String ORDER_PAID = "paid";
+    public static final String ORDER_CANCELLED = "cancelled";
+    public static final String PAYMENT_PENDING = "pending";
+    public static final String PAYMENT_SUCCEEDED = "succeeded";
+    public static final String PAYMENT_FAILED = "failed";
+    public static final String PROVIDER_STRIPE = "stripe";
 
     private final GuestUserRepository guestUserRepository;
 

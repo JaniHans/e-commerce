@@ -5,36 +5,32 @@ import backend.config.StripeProperties;
 import backend.dto.checkout.CheckoutRequest;
 import backend.dto.checkout.CheckoutSessionResponse;
 import backend.dto.checkout.OrderResponse;
-import backend.dto.checkout.ShippingAddressRequest;
 import backend.dto.checkout.ShippingMethodResponse;
 import backend.entity.Cart;
 import backend.entity.Order;
 import backend.entity.Payment;
 import backend.entity.User;
-import backend.event.OrderPlacedEvent;
-import backend.exception.EmptyCartException;
 import backend.exception.PaymentAuthorizationFailedException;
 import backend.exception.ResourceNotFoundException;
-import backend.exception.UnsupportedPaymentMethodException;
+import backend.messaging.AfterCommitPaymentStatus;
+import backend.messaging.PaymentStatusMessage;
+import backend.messaging.PaymentStatusPublisher;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
-import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.payment.OrderPaymentSettlementService;
+import backend.service.payment.PaymentDeclineMapper;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -46,41 +42,44 @@ import java.util.UUID;
 @Service
 public class CheckoutService {
 
-    static final String CARD_METHOD = "card";
     static final String STRIPE_SUCCEEDED = "succeeded";
+    static final String STRIPE_CANCELED = "canceled";
 
     private final CartService cartService;
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
-    private final CheckoutOrderFactory checkoutOrderFactory;
-    private final AddressValidationService addressValidationService;
     private final CheckoutProperties checkoutProperties;
     private final StripeProperties stripeProperties;
     private final AuthenticatedUserIdResolver authenticatedUserIdResolver;
-    private final ApplicationEventPublisher eventPublisher;
     private final StripePaymentClient stripePaymentClient;
+    private final OrderPaymentSettlementService orderPaymentSettlementService;
+    private final PaymentStatusPublisher paymentStatusPublisher;
+    private final CheckoutGuestOrderCookieService checkoutGuestOrderCookieService;
+    private final CheckoutHoldService checkoutHoldService;
 
     public CheckoutService(
             CartService cartService,
             UserRepository userRepository,
             OrderRepository orderRepository,
-            CheckoutOrderFactory checkoutOrderFactory,
-            AddressValidationService addressValidationService,
             CheckoutProperties checkoutProperties,
             StripeProperties stripeProperties,
             AuthenticatedUserIdResolver authenticatedUserIdResolver,
-            ApplicationEventPublisher eventPublisher,
-            StripePaymentClient stripePaymentClient) {
+            StripePaymentClient stripePaymentClient,
+            OrderPaymentSettlementService orderPaymentSettlementService,
+            PaymentStatusPublisher paymentStatusPublisher,
+            CheckoutGuestOrderCookieService checkoutGuestOrderCookieService,
+            CheckoutHoldService checkoutHoldService) {
         this.cartService = cartService;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
-        this.checkoutOrderFactory = checkoutOrderFactory;
-        this.addressValidationService = addressValidationService;
         this.checkoutProperties = checkoutProperties;
         this.stripeProperties = stripeProperties;
         this.authenticatedUserIdResolver = authenticatedUserIdResolver;
-        this.eventPublisher = eventPublisher;
         this.stripePaymentClient = stripePaymentClient;
+        this.orderPaymentSettlementService = orderPaymentSettlementService;
+        this.paymentStatusPublisher = paymentStatusPublisher;
+        this.checkoutGuestOrderCookieService = checkoutGuestOrderCookieService;
+        this.checkoutHoldService = checkoutHoldService;
     }
 
     /**
@@ -100,85 +99,118 @@ public class CheckoutService {
     }
 
     /**
-     * Validates the cart and address, writes a pending order, then creates a Stripe PaymentIntent.
-     * The cart is cleared only after Stripe accepts the intent. Confirmation email waits for
-     * {@link #confirmPayment(BigInteger, HttpServletRequest, HttpServletResponse)}.
+     * Holds stock in a short transaction, then creates a Stripe PaymentIntent without
+     * holding product row locks. Cart is cleared in the hold; abort restores it.
      */
-    @Transactional
     public OrderResponse placeOrder(
             CheckoutRequest body,
             HttpServletRequest request,
             HttpServletResponse response) {
-        Cart cart = cartService.requireCart(request, response);
-        requireNonEmpty(cart);
-        requireCardPayment(body);
-        CheckoutStockChecker.requirePurchasable(cart.getCartItems());
-        CheckoutRequest normalized = normalizedAddress(body);
-        CheckoutAddressRules.requireSyntacticValid(normalized, checkoutProperties);
-        addressValidationService.validate(normalized.shippingAddress());
-        BigDecimal shippingAmount = checkoutProperties.amountFor(normalized.shippingMethod());
-        BigDecimal subtotal = OrderTotals.subtotal(cart.getCartItems());
-        BigDecimal total = OrderTotals.total(subtotal, shippingAmount);
-        User user = currentUser().orElse(null);
-        Order order = checkoutOrderFactory.create(cart, normalized, user, shippingAmount, total);
-        Order saved = orderRepository.save(order);
-        orderRepository.flush();
-        StripePaymentIntent intent = stripePaymentClient.createPaymentIntent(saved.getId(), total);
-        Payment payment = saved.getPayment();
-        payment.setProviderReference(intent.id());
-        payment.setUpdatedAt(Instant.now());
-        cartService.clearLineItems(cart);
-        log.info("Order placed [orderId={}, status={}, paymentIntentId={}]",
-                saved.getId(), saved.getStatus(), intent.id());
-        return CheckoutOrderMapper.toResponse(saved, intent.clientSecret());
+        HeldCheckout held = checkoutHoldService.hold(body, request, response);
+        if (held.guest()) {
+            checkoutGuestOrderCookieService.writeOrderCookie(held.orderId(), response);
+        }
+        String paymentIntentId = null;
+        try {
+            StripePaymentIntent intent = stripePaymentClient.createPaymentIntent(held.orderId(), held.total());
+            paymentIntentId = intent.id();
+            Order attached = checkoutHoldService.attachPaymentIntent(held.orderId(), intent);
+            log.info("Order placed [orderId={}, status={}, paymentIntentId={}]",
+                    attached.getId(), attached.getStatus(), intent.id());
+            return CheckoutOrderMapper.toResponse(attached, intent.clientSecret());
+        } catch (RuntimeException exception) {
+            cancelCreatedIntent(paymentIntentId);
+            checkoutHoldService.abortHold(held.orderId(), paymentIntentId, request, response);
+            throw exception;
+        }
     }
 
     /**
      * Marks the order paid only when Stripe retrieve reports {@code succeeded}.
+     * {@code canceled} restores stock. A card decline keeps the order pending so the
+     * shopper can retry the same PaymentIntent.
      */
-    @Transactional
+    @Transactional(noRollbackFor = PaymentAuthorizationFailedException.class)
     public OrderResponse confirmPayment(
             BigInteger orderId,
             HttpServletRequest request,
             HttpServletResponse response) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-        requireOrderAccess(order);
+        requireOrderAccess(order, request);
         Payment payment = order.getPayment();
-        if (payment == null || payment.getProviderReference() == null || payment.getProviderReference().isBlank()) {
+        if (payment == null) {
             throw new PaymentAuthorizationFailedException("Payment has not been initialized");
         }
         if (CheckoutOrderFactory.ORDER_PAID.equals(order.getStatus())
                 && CheckoutOrderFactory.PAYMENT_SUCCEEDED.equals(payment.getStatus())) {
             return CheckoutOrderMapper.toResponse(order);
         }
+        if (CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
+                && CheckoutOrderFactory.PAYMENT_FAILED.equals(payment.getStatus())) {
+            throw new PaymentAuthorizationFailedException(
+                    PaymentDeclineMapper.PAYMENT_FAILED,
+                    PaymentDeclineMapper.userMessage(PaymentDeclineMapper.PAYMENT_FAILED));
+        }
+        if (payment.getProviderReference() == null || payment.getProviderReference().isBlank()) {
+            throw new PaymentAuthorizationFailedException("Payment has not been initialized");
+        }
         StripePaymentIntent intent = stripePaymentClient.retrievePaymentIntent(payment.getProviderReference());
-        if (!STRIPE_SUCCEEDED.equals(intent.status())) {
-            throw new PaymentAuthorizationFailedException("Payment was not completed");
+        if (STRIPE_SUCCEEDED.equals(intent.status())) {
+            PaymentStatusMessage message = new PaymentStatusMessage(
+                    "confirm:" + intent.id(),
+                    order.getId(),
+                    intent.id(),
+                    PaymentStatusMessage.SUCCEEDED,
+                    null);
+            orderPaymentSettlementService.settle(message);
+            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
+            Order paid = orderRepository.findById(order.getId()).orElse(order);
+            log.info("Payment confirmed [orderId={}, paymentIntentId={}]", paid.getId(), intent.id());
+            return CheckoutOrderMapper.toResponse(paid);
         }
-        Instant now = Instant.now();
-        payment.setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
-        payment.setUpdatedAt(now);
-        order.setStatus(CheckoutOrderFactory.ORDER_PAID);
-        order.setUpdatedAt(now);
-        log.info("Payment confirmed [orderId={}, paymentIntentId={}]", order.getId(), intent.id());
-        eventPublisher.publishEvent(new OrderPlacedEvent(order.getId(), order.getStatus()));
-        return CheckoutOrderMapper.toResponse(order);
+        if (isTerminalFailure(intent)) {
+            String code = PaymentDeclineMapper.toCode(intent.declineCode());
+            PaymentStatusMessage message = new PaymentStatusMessage(
+                    "confirm:" + intent.id(),
+                    order.getId(),
+                    intent.id(),
+                    PaymentStatusMessage.CANCELED,
+                    code);
+            OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
+            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
+            if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
+                Order cancelled = orderRepository.findWithSettlementGraphById(order.getId()).orElse(order);
+                cartService.restoreOrderItems(cancelled, request, response);
+            }
+            throw new PaymentAuthorizationFailedException(code, PaymentDeclineMapper.userMessage(code));
+        }
+        if (intent.declineCode() != null && !intent.declineCode().isBlank()) {
+            String code = PaymentDeclineMapper.toCode(intent.declineCode());
+            throw new PaymentAuthorizationFailedException(code, PaymentDeclineMapper.userMessage(code));
+        }
+        throw new PaymentAuthorizationFailedException(
+                PaymentDeclineMapper.PAYMENT_INCOMPLETE,
+                PaymentDeclineMapper.userMessage(PaymentDeclineMapper.PAYMENT_INCOMPLETE));
     }
 
-    private static void requireNonEmpty(Cart cart) {
-        if (cart.getCartItems() == null || cart.getCartItems().isEmpty()) {
-            throw new EmptyCartException("Cart is empty");
+    private void cancelCreatedIntent(String paymentIntentId) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            return;
+        }
+        try {
+            stripePaymentClient.cancelPaymentIntent(paymentIntentId);
+        } catch (RuntimeException exception) {
+            log.warn("Could not cancel PaymentIntent after failed attach [paymentIntentId={}]",
+                    paymentIntentId, exception);
         }
     }
 
-    private static void requireCardPayment(CheckoutRequest body) {
-        if (body.paymentMethod() == null || !CARD_METHOD.equalsIgnoreCase(body.paymentMethod())) {
-            throw new UnsupportedPaymentMethodException("Only card payments are supported");
-        }
+    private static boolean isTerminalFailure(StripePaymentIntent intent) {
+        return STRIPE_CANCELED.equals(intent.status());
     }
 
-    private void requireOrderAccess(Order order) {
+    private void requireOrderAccess(Order order, HttpServletRequest request) {
         Optional<UUID> userId = authenticatedUserIdResolver.findCurrentUserId();
         if (order.getUser() != null) {
             if (userId.isEmpty() || !order.getUser().getId().equals(userId.get())) {
@@ -186,7 +218,8 @@ public class CheckoutService {
             }
             return;
         }
-        if (userId.isPresent()) {
+        Optional<BigInteger> cookieOrderId = checkoutGuestOrderCookieService.readOrderId(request);
+        if (cookieOrderId.isEmpty() || !cookieOrderId.get().equals(order.getId())) {
             throw new ResourceNotFoundException("Order not found");
         }
     }
@@ -211,25 +244,5 @@ public class CheckoutService {
         return checkoutProperties.getAllowedCountries().stream()
                 .map(CheckoutAddressRules::normalizeCountry)
                 .toList();
-    }
-
-    private static CheckoutRequest normalizedAddress(CheckoutRequest body) {
-        ShippingAddressRequest address = body.shippingAddress();
-        ShippingAddressRequest normalized = new ShippingAddressRequest(
-                address.street(),
-                address.city(),
-                address.state(),
-                address.postalCode(),
-                CheckoutAddressRules.normalizeCountry(address.country())
-        );
-        return new CheckoutRequest(
-                body.email(),
-                body.firstName(),
-                body.lastName(),
-                body.phone(),
-                normalized,
-                body.shippingMethod().toLowerCase(Locale.ROOT),
-                body.paymentMethod().toLowerCase(Locale.ROOT)
-        );
     }
 }

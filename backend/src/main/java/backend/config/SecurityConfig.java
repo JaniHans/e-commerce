@@ -62,6 +62,7 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
                     // 2FA enrollment/management requires a fully authenticated app session (USER or ADMIN).
                     auth.requestMatchers("/api/account/2fa/**").hasAnyAuthority("USER", "ADMIN");
+                    auth.requestMatchers(HttpMethod.POST, "/api/payments/webhooks/stripe").permitAll();
                     auth.requestMatchers("/api/profile/**", "/api/order-history/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();
                 })

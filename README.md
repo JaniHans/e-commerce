@@ -36,11 +36,11 @@ cp frontend/.env.local.example frontend/.env.local
 
 | File | Used by | Datasource host |
 |------|---------|-----------------|
-| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to `${POSTGRES_USER}` (= `postgres` service) |
+| `.env` (repo root) | Docker Compose (`env_file`) | Overridden to the `postgres` Compose service (`postgres:5432`) |
 | `backend/.env` | Local `mvn spring-boot:run` | `localhost` (keep the template value) |
 | `frontend/.env.local` | Vite frontend | n/a |
 
-Keep the same secret values in root `.env` and `backend/.env`. Leave `POSTGRES_USER=postgres` so the Docker JDBC host matches the compose service name.
+Keep the same secret values in root `.env` and `backend/.env`. Compose JDBC host is the `postgres` service name, not `POSTGRES_USER`.
 
 Configure these secrets (everything else can stay as in `.env.example`):
 
@@ -85,6 +85,8 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 
 - `CHECKOUT_ALLOWED_COUNTRIES` — comma-separated ISO 3166-1 alpha-2 codes (example: `EE,FI,LV,LT,DE`)
 - `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — shipping prices in EUR added to the merchandise subtotal
+- `CHECKOUT_PENDING_TTL` — how long a pending order may hold stock (default `30m`); a scheduled worker cancels the Stripe PaymentIntent and restores stock
+- `CHECKOUT_EXPIRY_INTERVAL` — how often that worker runs (default `5m`)
 
 **Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
 
@@ -99,16 +101,48 @@ If Google is unreachable while validation is enabled, checkout returns HTTP 503 
 
 - `STRIPE_SECRET_KEY` — secret key (`sk_test_...`), backend only, never a `VITE_*` variable
 - `STRIPE_CURRENCY` — ISO 4217 lowercase code charged on PaymentIntents (example: `eur`)
+- `STRIPE_WEBHOOK_SECRET` — webhook signing secret (`whsec_...`) from the Dashboard or Stripe CLI. Backend only
+- `STRIPE_CONNECT_TIMEOUT` / `STRIPE_READ_TIMEOUT` — Stripe HTTP timeouts (example: `5s` / `15s`)
 - `VITE_STRIPE_PUBLISHABLE_KEY` — publishable key (`pk_test_...`) for Stripe.js / Payment Element in `frontend/.env.local` and Compose
 
-Card number, expiry, and CVC are entered in [Stripe Payment Element](https://docs.stripe.com/payments/payment-element). They never reach this application's servers or database (PCI DSS: do not store PAN/CVV). After Stripe.js confirms the PaymentIntent, the backend retrieves it from Stripe and only then marks the order paid and sends the confirmation email.
+Card number, expiry, and CVC are entered in [Stripe Payment Element](https://docs.stripe.com/payments/payment-element). They never reach this application's servers or database (PCI DSS: do not store PAN/CVV). Checkout holds stock when the order is created. Stripe webhooks are the source of truth for payment status and are **required** to release stock after a failed or cancelled payment.
 
-Test card (success): `4242 4242 4242 4242` with any future expiry and any 3-digit CVC — see [Stripe test cards](https://docs.stripe.com/testing). Webhook / Stripe CLI setup is not required for this branch.
+Forward webhooks with [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
-**Order confirmation email** (sent after payment succeeds):
+```powershell
+stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe
+```
+
+Use the printed `whsec_...` value as `STRIPE_WEBHOOK_SECRET`.
+
+[Test cards](https://docs.stripe.com/testing):
+
+- Success: `4242 4242 4242 4242` (any future expiry, any 3-digit CVC)
+- Insufficient funds: `4000 0000 0000 9995`
+- Expired card: use an expiry in the past, or the expired-card decline card from the Stripe testing table
+- Invalid number: `4242 4242 4242 4241` (fails Stripe.js validation) or `invalid_number` decline cards from the same table
+
+Gateway timeout is returned as HTTP 503 with ProblemDetail `code=GATEWAY_TIMEOUT` when Stripe cannot be reached.
+
+**RabbitMQ** (payment status queue):
+
+- `SPRING_RABBITMQ_HOST` / `SPRING_RABBITMQ_PORT` / `SPRING_RABBITMQ_USERNAME` / `SPRING_RABBITMQ_PASSWORD`
+- `APP_PAYMENTS_QUEUE_ENABLED` — `true` in Docker/prod; unit tests set `false`
+- `APP_RABBITMQ_EXCHANGE` (`payments`), `APP_RABBITMQ_QUEUE` (`payment.status`), `APP_RABBITMQ_DLQ` (`payment.status.dlq`), `APP_RABBITMQ_ROUTING_KEY`
+
+Management UI (Compose): `http://localhost:15672`. Local backend without Compose: `docker compose up -d postgres rabbitmq`.
+
+**Logging**:
+
+- `LOGGING_LEVEL_ROOT` — default `INFO`
+- `LOGGING_FILE_NAME` — rolling file, default `LOGS/application.log`
+- Requests log method, path, status, and duration only. Correlation id uses header `X-Correlation-Id` (also returned on the response). Do not log PAN, CVC, client secrets, or full email addresses.
+
+**Order confirmation email** (sent after payment succeeds) and **payment-failed email**:
 
 - `ORDER_CONFIRMATION_EMAIL_FROM`
 - `ORDER_CONFIRMATION_EMAIL_SUBJECT`
+- `ORDER_PAYMENT_FAILED_EMAIL_SUBJECT`
 
 Local/non-prod profiles log the email instead of SMTP. Production uses the same Gmail SMTP settings as password recovery.
 
@@ -119,14 +153,14 @@ At-rest encryption of order details, shipping snapshots, and payment provider re
 **Local development (recommended):** PostgreSQL in Docker, backend on the host (reads `backend/.env`).
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres rabbitmq
 cd backend
 .\mvnw.cmd spring-boot:run
 # or: ./mvnw spring-boot:run
 cd ..
 ```
 
-**Full Docker flow:** PostgreSQL, backend, and frontend in Docker (three containers). Compose injects root `.env` into the backend; `VITE_*` keys go to the frontend container.
+**Full Docker flow:** PostgreSQL, RabbitMQ, backend, and frontend in Docker. Compose injects root `.env` into the backend; `VITE_*` keys go to the frontend container.
 
 ```powershell
 docker compose up --build

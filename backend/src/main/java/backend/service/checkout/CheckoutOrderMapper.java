@@ -2,6 +2,7 @@ package backend.service.checkout;
 
 import backend.dto.checkout.OrderItemResponse;
 import backend.dto.checkout.OrderResponse;
+import backend.dto.checkout.OrderStatusUpdateResponse;
 import backend.dto.checkout.ShippingAddressResponse;
 import backend.entity.Order;
 import backend.entity.OrderItem;
@@ -9,6 +10,7 @@ import backend.entity.OrderShippingAddress;
 import backend.entity.Payment;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -53,8 +55,27 @@ public final class CheckoutOrderMapper {
                 payment != null ? payment.getProvider() : null,
                 payment != null ? payment.getStatus() : null,
                 order.getCreatedAt(),
-                paymentClientSecret
+                paymentClientSecret,
+                statusUpdates(order),
+                CheckoutOrderFactory.ORDER_PENDING.equals(order.getStatus())
         );
+    }
+
+    /**
+     * Derived timeline from header timestamps (no status-history table).
+     */
+    static List<OrderStatusUpdateResponse> statusUpdates(Order order) {
+        List<OrderStatusUpdateResponse> updates = new ArrayList<>();
+        updates.add(new OrderStatusUpdateResponse(
+                CheckoutOrderFactory.ORDER_PENDING, order.getCreatedAt()));
+        String status = order.getStatus();
+        if (status != null
+                && !CheckoutOrderFactory.ORDER_PENDING.equals(status)
+                && order.getUpdatedAt() != null
+                && !order.getUpdatedAt().equals(order.getCreatedAt())) {
+            updates.add(new OrderStatusUpdateResponse(status, order.getUpdatedAt()));
+        }
+        return List.copyOf(updates);
     }
 
     private static OrderItemResponse toItem(OrderItem item) {

@@ -97,6 +97,15 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 
 If Google is unreachable while validation is enabled, checkout returns HTTP 503 and does not create an order.
 
+**Order history** (signed-in shoppers, JWT):
+
+- `GET /api/orders` lists only that user's orders (`user_id`). Optional query: `status` (`pending|paid|shipped|delivered|cancelled`), `sort` (`date_desc` default, `date_asc`, `status_asc`, `status_desc`), `page`, `size` (clamped to 50).
+- `GET /api/orders/{orderId}` returns lines, totals, shipping snapshot, payment status, and a derived status timeline. Wrong owner or a guest order is `404`.
+- `POST /api/orders/{orderId}/cancel` works only while the order is `pending`. Settlement restores stock (same path as pending-hold expiry); the user cart is restored afterwards. There is no Stripe refund. Other statuses return `409` with `code=ORDER_NOT_CANCELLABLE`.
+- Storefront: `/account/orders` (NavBar **Orders**). Guests stay on the checkout confirmation cookie; they cannot list or cancel through this API.
+
+At-rest encryption of order details, shipping snapshots, and payment provider references is **not** part of this branch (SC-11.0). Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that work.
+
 **Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
 
 - `STRIPE_SECRET_KEY` — secret key (`sk_test_...`), backend only, never a `VITE_*` variable
@@ -146,7 +155,7 @@ Management UI (Compose): `http://localhost:15672`. Local backend without Compose
 
 Local/non-prod profiles log the email instead of SMTP. Production uses the same Gmail SMTP settings as password recovery.
 
-At-rest encryption of order details, shipping snapshots, and payment provider references is **not** part of this checkout setup (SC-11.0). Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that branch.
+At-rest encryption of order details, shipping snapshots, and payment provider references remains **SC-11.0**. Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that branch.
 
 ### 2. Start PostgreSQL and Backend
 

@@ -359,14 +359,18 @@ Expected cart/checkout error responses:
 
 | Method | Path | Status | Functionality | Main success response |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/orders` | Planned | List current user's orders with pagination. | `200 OK` with `OrderListResponse`. |
-| `GET` | `/api/orders/{orderId}` | Planned | Return one order if owned by current user or visible to admin. | `200 OK` with `Order`. |
+| `GET` | `/api/orders` | Implemented | List JWT user's orders. Query: `page`, `size`, optional `status` (`pending\|paid\|shipped\|delivered\|cancelled`), optional `sort` (`date_desc` default, `date_asc`, `status_asc`, `status_desc`). | `200 OK` with `OrderListResponse` (`items` / `totalItems` / `totalPages`). |
+| `GET` | `/api/orders/{orderId}` | Implemented | Return one order owned by the JWT user. Wrong owner or missing id is 404 (no existence leak). | `200 OK` with `Order` (`statusUpdates`, `cancellable`; no `paymentClientSecret`). |
+| `POST` | `/api/orders/{orderId}/cancel` | Implemented | Cancel only while `pending`. Settles Stripe PI cancel + stock restore; no refund. Already paid/shipped/delivered/cancelled or succeeded PI → 409 `ORDER_NOT_CANCELLABLE`. | `200 OK` with `Order` (`status=cancelled`, `cancellable=false`). |
 
 Expected order error responses:
 
+- `400 Bad Request`: invalid `sort` or `status` query value.
 - `401 Unauthorized`: missing or invalid bearer token.
-- `403 Forbidden`: user is authenticated but does not own the order.
-- `404 Not Found`: order id does not exist or is hidden from this user.
+- `404 Not Found`: order id does not exist, is a guest order, or belongs to another user.
+- `409 Conflict`: order is not cancellable (`code=ORDER_NOT_CANCELLABLE`).
+
+PCI: Stripe PaymentIntent id (`providerReference`) and card data are never returned on `Order`. `paymentClientSecret` remains checkout 201 only. Filters use `customer_order.status` and `created_at` only.
 
 ### Profile, Addresses, And Reviews
 
@@ -409,7 +413,7 @@ Client and server error statuses to understand:
 | `400 Bad Request` | Request syntax, JSON, query parameter, or validation is invalid. | DTO validation failures, malformed JSON, invalid pagination, invalid quantity. |
 | `401 Unauthorized` | Authentication is missing, invalid, or expired. | Bad login, missing bearer JWT, invalid JWT, missing or invalid refresh cookie. |
 | `402 Payment Required` | Reserved by HTTP but useful in payment APIs. | Planned checkout payment authorization failure. |
-| `403 Forbidden` | User is authenticated but not allowed. | Non-admin product writes, reading another user's order or address. |
+| `403 Forbidden` | User is authenticated but not allowed. | Non-admin product writes, reading another user's address. Order ownership uses 404. |
 | `404 Not Found` | Resource does not exist or should not be revealed. | Missing product, category, order, cart item, or address. |
 | `405 Method Not Allowed` | Path exists but method is unsupported. | Framework-generated response when route exists for another method. |
 | `409 Conflict` | Request conflicts with current state. | Duplicate email, stock conflict, duplicate review, stale cart state. |

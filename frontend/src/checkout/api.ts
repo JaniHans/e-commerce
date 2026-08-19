@@ -36,6 +36,8 @@ function normalizeOrder(raw: Order): Order {
             unitPrice: Number(item.unitPrice),
             lineTotal: Number(item.lineTotal),
         })),
+        statusUpdates: raw.statusUpdates ?? [],
+        cancellable: Boolean(raw.cancellable),
     };
 }
 

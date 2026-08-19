@@ -62,6 +62,9 @@ public class CheckoutOrderFactory {
         order.setShippingMethod(request.shippingMethod().toLowerCase(Locale.ROOT));
         order.setShippingAmount(shippingAmount);
         attachOwner(order, request, user, now);
+        if (user == null) {
+            order.setGuestCartToken(cart.getGuestToken());
+        }
         attachPayment(order, total, now);
         attachCustomerDetails(order, request);
         attachShippingAddress(order, request);

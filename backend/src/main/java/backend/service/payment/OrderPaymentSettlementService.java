@@ -8,6 +8,7 @@ import backend.event.OrderPlacedEvent;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
+import backend.service.cart.CartService;
 import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.inventory.InventoryStockService;
 import lombok.extern.slf4j.Slf4j;
@@ -41,14 +42,17 @@ public class OrderPaymentSettlementService {
     private final OrderRepository orderRepository;
     private final InventoryStockService inventoryStockService;
     private final ApplicationEventPublisher eventPublisher;
+    private final CartService cartService;
 
     public OrderPaymentSettlementService(
             OrderRepository orderRepository,
             InventoryStockService inventoryStockService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            CartService cartService) {
         this.orderRepository = orderRepository;
         this.inventoryStockService = inventoryStockService;
         this.eventPublisher = eventPublisher;
+        this.cartService = cartService;
     }
 
     /**
@@ -98,6 +102,7 @@ public class OrderPaymentSettlementService {
                 return Outcome.ALREADY_TERMINAL;
             }
             applyFailed(order, payment, message);
+            cartService.restoreOrderItems(order);
             return Outcome.APPLIED_FAILED;
         }
 
@@ -135,6 +140,9 @@ public class OrderPaymentSettlementService {
     private static void initializeSettlementGraph(Order order) {
         if (order.getPayment() != null) {
             order.getPayment().getId();
+        }
+        if (order.getUser() != null) {
+            order.getUser().getId();
         }
         List<OrderItem> items = order.getOrderItems();
         if (items == null) {

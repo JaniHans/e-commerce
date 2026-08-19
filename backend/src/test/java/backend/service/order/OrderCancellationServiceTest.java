@@ -16,7 +16,6 @@ import backend.exception.OrderNotCancellableException;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
-import backend.service.cart.CartService;
 import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.inventory.InventoryStockService;
 import backend.service.payment.OrderPaymentSettlementService;
@@ -47,8 +46,6 @@ class OrderCancellationServiceTest {
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
     @Mock
-    private CartService cartService;
-    @Mock
     private InventoryStockService inventoryStockService;
 
     private OrderCancellationService orderCancellationService;
@@ -58,8 +55,7 @@ class OrderCancellationServiceTest {
         orderCancellationService = new OrderCancellationService(
                 orderRepository,
                 stripePaymentClient,
-                orderPaymentSettlementService,
-                cartService);
+                orderPaymentSettlementService);
     }
 
     @Test
@@ -79,7 +75,6 @@ class OrderCancellationServiceTest {
         ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
         verify(orderPaymentSettlementService).settle(captor.capture());
         assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.CANCELED);
-        verify(cartService).restoreOrderItems(cancelled, null, null);
         verifyNoInteractions(inventoryStockService);
         assertThat(response.status()).isEqualTo("cancelled");
         assertThat(response.cancellable()).isFalse();
@@ -101,7 +96,6 @@ class OrderCancellationServiceTest {
         verify(orderPaymentSettlementService).settle(captor.capture());
         assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.SUCCEEDED);
         verify(stripePaymentClient, never()).cancelPaymentIntent(any());
-        verify(cartService, never()).restoreOrderItems(any(), any(), any());
         verifyNoInteractions(inventoryStockService);
     }
 
@@ -116,7 +110,6 @@ class OrderCancellationServiceTest {
 
         verifyNoInteractions(stripePaymentClient);
         verify(orderPaymentSettlementService, never()).settle(any());
-        verify(cartService, never()).restoreOrderItems(any(), any(), any());
     }
 
     @Test

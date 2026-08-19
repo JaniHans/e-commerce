@@ -172,14 +172,11 @@ class CheckoutServiceTest {
                 .thenThrow(new PaymentProviderUnavailableException("Payment service unavailable"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
                 .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
-        when(orderRepository.findWithSettlementGraphById(any()))
-                .thenAnswer(invocation -> Optional.ofNullable(lastSavedOrder));
 
         assertThatThrownBy(() -> checkoutService.placeOrder(validRequest(), request, response))
                 .isInstanceOf(PaymentProviderUnavailableException.class);
         verify(cartService).clearLineItems(cart);
         verify(orderPaymentSettlementService).settle(any(PaymentStatusMessage.class));
-        verify(cartService).restoreOrderItems(any(Order.class), eq(request), eq(response));
         verify(stripePaymentClient, never()).cancelPaymentIntent(any());
     }
 
@@ -391,14 +388,12 @@ class CheckoutServiceTest {
                 .thenReturn(new StripePaymentIntent("pi_canceled", null, "canceled"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
                 .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
-        when(orderRepository.findWithSettlementGraphById(BigInteger.valueOf(8))).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.valueOf(8), request, response))
                 .isInstanceOf(PaymentAuthorizationFailedException.class);
         ArgumentCaptor<PaymentStatusMessage> messageCaptor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
         verify(orderPaymentSettlementService).settle(messageCaptor.capture());
         verify(paymentStatusPublisher).publish(messageCaptor.getValue());
-        verify(cartService).restoreOrderItems(order, request, response);
         assertThat(messageCaptor.getValue().status()).isEqualTo(PaymentStatusMessage.CANCELED);
     }
 
@@ -487,6 +482,7 @@ class CheckoutServiceTest {
         product.setStockQuantity(10);
         Cart cart = new Cart();
         cart.setId(BigInteger.ONE);
+        cart.setGuestToken(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
         cart.setCartItems(new ArrayList<>());
         CartItem item = new CartItem();
         item.setId(BigInteger.valueOf(5));

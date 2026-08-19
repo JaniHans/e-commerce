@@ -12,6 +12,7 @@ import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
 import { cartApi } from "../../cart/api.ts";
+import { notifyCartUpdated } from "../../cart/cartEvents.ts";
 import { isCartError } from "../../cart/types.ts";
 import { checkoutApi } from "../../checkout/api.ts";
 import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
@@ -43,6 +44,31 @@ function money(amount: number, currency: string): string {
         style: "currency",
         currency: currency.toUpperCase(),
     }).format(amount);
+}
+
+const RETRYABLE_PAYMENT_CODES = new Set([
+    "INSUFFICIENT_FUNDS",
+    "EXPIRED_CARD",
+    "INVALID_CARD",
+    "PAYMENT_INCOMPLETE",
+    "GATEWAY_TIMEOUT",
+]);
+
+function mapCheckoutFieldErrors(errors: Record<string, string>): Record<string, string> {
+    const mapped: Record<string, string> = { ...errors };
+    const aliases: Array<[string, string]> = [
+        ["shippingAddress.street", "street"],
+        ["shippingAddress.city", "city"],
+        ["shippingAddress.state", "state"],
+        ["shippingAddress.postalCode", "postalCode"],
+        ["shippingAddress.country", "country"],
+    ];
+    for (const [from, to] of aliases) {
+        if (mapped[from] && !mapped[to]) {
+            mapped[to] = mapped[from];
+        }
+    }
+    return mapped;
 }
 
 function FieldError({ message }: { message?: string }): ReactNode {
@@ -139,6 +165,15 @@ function CheckoutPage() {
                 <Link to="/cart" className="mt-3 inline-block text-sm font-semibold text-amber-800 hover:underline">
                     ← Back to cart
                 </Link>
+                {!accessToken && (
+                    <p className="mt-2 text-sm text-stone-600">
+                        Already have an account?{" "}
+                        <Link to="/login" className="font-semibold text-amber-800 hover:underline">
+                            Sign in
+                        </Link>{" "}
+                        to prefill your details.
+                    </p>
+                )}
 
                 {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout…</p>}
                 {error && (
@@ -166,6 +201,7 @@ function CheckoutPage() {
                             shippingAmount={shippingAmount}
                             accessToken={accessToken}
                             onBannerError={setError}
+                            onSessionChange={setSession}
                         />
                     </Elements>
                 )}
@@ -183,6 +219,7 @@ type CheckoutFormProps = {
     shippingAmount: number;
     accessToken?: string;
     onBannerError: (message: string | null) => void;
+    onSessionChange: (session: CheckoutSession) => void;
 };
 
 function CheckoutForm({
@@ -193,6 +230,7 @@ function CheckoutForm({
     shippingAmount,
     accessToken,
     onBannerError,
+    onSessionChange,
 }: CheckoutFormProps) {
     const stripe = useStripe();
     const elements = useElements();
@@ -215,6 +253,44 @@ function CheckoutForm({
                 return next;
             });
         }
+    }
+
+    async function reloadSession(): Promise<void> {
+        const result = await checkoutApi.getSession(accessToken);
+        if (isCheckoutError(result)) {
+            onBannerError(result.message);
+            return;
+        }
+        if (result.cart.items.length === 0) {
+            navigate("/cart", { replace: true });
+            return;
+        }
+        onSessionChange(result);
+        notifyCartUpdated();
+    }
+
+    async function handleSummaryQuantity(itemId: string, quantity: number): Promise<void> {
+        if (pendingPayment || quantity < 1) {
+            return;
+        }
+        const result = await cartApi.updateItemQuantity(itemId, { quantity }, accessToken);
+        if (isCartError(result)) {
+            onBannerError(result.message);
+            return;
+        }
+        await reloadSession();
+    }
+
+    async function handleSummaryRemove(itemId: string): Promise<void> {
+        if (pendingPayment) {
+            return;
+        }
+        const result = await cartApi.removeItem(itemId, accessToken);
+        if (isCartError(result)) {
+            onBannerError(result.message);
+            return;
+        }
+        await reloadSession();
     }
 
     async function handleSubmit(event: FormEvent): Promise<void> {
@@ -274,7 +350,7 @@ function CheckoutForm({
                 );
                 if (isCheckoutError(placed)) {
                     if (placed.errors) {
-                        setFieldErrors(placed.errors);
+                        setFieldErrors(mapCheckoutFieldErrors(placed.errors));
                     }
                     onBannerError(paymentErrorMessage(undefined, placed.problemCode, placed.message));
                     return;
@@ -296,24 +372,41 @@ function CheckoutForm({
                 },
                 redirect: "if_required",
             });
+            if (confirmed.error) {
+                const message = paymentErrorMessage(
+                    confirmed.error.decline_code,
+                    undefined,
+                    confirmed.error.message ?? "Payment could not be completed",
+                );
+                setFieldErrors({
+                    payment: message,
+                });
+                onBannerError(message);
+                return;
+            }
             const paid = await checkoutApi.confirmPayment(orderId, accessToken);
             if (!isCheckoutError(paid)) {
                 setPendingPayment(null);
+                notifyCartUpdated();
                 navigate("/checkout/confirmation", { state: { order: paid } });
                 return;
             }
             const message = paymentErrorMessage(
-                confirmed.error?.decline_code,
+                undefined,
                 paid.problemCode,
-                paid.message ?? confirmed.error?.message ?? "Payment could not be completed",
+                paid.message ?? "Payment could not be completed",
             );
             setFieldErrors({
                 payment: message,
             });
             onBannerError(message);
-            if (paid.problemCode === "PAYMENT_FAILED") {
+            const retryable = paid.problemCode != null && RETRYABLE_PAYMENT_CODES.has(paid.problemCode);
+            if (!retryable) {
                 setPendingPayment(null);
                 for (const item of session.cart.items) {
+                    if (!item.productId) {
+                        continue;
+                    }
                     const restored = await cartApi.addItem(
                         { productId: item.productId, quantity: item.quantity },
                         accessToken,
@@ -322,6 +415,7 @@ function CheckoutForm({
                         break;
                     }
                 }
+                notifyCartUpdated();
             }
         } finally {
             setSubmitting(false);
@@ -477,14 +571,45 @@ function CheckoutForm({
                 <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>
                 <ul className="mt-4 divide-y divide-amber-100 text-sm">
                     {session.cart.items.map((item) => (
-                        <li key={item.id} className="flex justify-between gap-3 py-2">
-                            <span>
-                                {item.productName} × {item.quantity}
-                            </span>
-                            <span>{money(item.lineTotal, currency)}</span>
+                        <li key={item.id} className="flex flex-col gap-2 py-2">
+                            <div className="flex justify-between gap-3">
+                                <span>{item.productName}</span>
+                                <span>{money(item.lineTotal, currency)}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <label className="flex items-center gap-2 text-xs text-stone-600">
+                                    Qty
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={item.quantity}
+                                        disabled={Boolean(pendingPayment) || submitting}
+                                        onChange={(event) => {
+                                            const next = Number(event.target.value);
+                                            if (Number.isFinite(next)) {
+                                                void handleSummaryQuantity(item.id, next);
+                                            }
+                                        }}
+                                        className="w-16 rounded-md border border-amber-200 px-2 py-1 text-sm"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    disabled={Boolean(pendingPayment) || submitting}
+                                    onClick={() => void handleSummaryRemove(item.id)}
+                                    className="text-xs font-semibold text-red-800 hover:underline disabled:opacity-50"
+                                >
+                                    Remove
+                                </button>
+                            </div>
                         </li>
                     ))}
                 </ul>
+                {pendingPayment && (
+                    <p className="mt-2 text-xs text-stone-500">
+                        Quantities are locked while payment is in progress.
+                    </p>
+                )}
                 <p className="mt-4 flex justify-between text-sm">
                     <span>Subtotal</span>
                     <span>{money(session.cart.subtotal, currency)}</span>

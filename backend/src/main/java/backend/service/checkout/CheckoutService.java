@@ -120,7 +120,7 @@ public class CheckoutService {
             return CheckoutOrderMapper.toResponse(attached, intent.clientSecret());
         } catch (RuntimeException exception) {
             cancelCreatedIntent(paymentIntentId);
-            checkoutHoldService.abortHold(held.orderId(), paymentIntentId, request, response);
+            checkoutHoldService.abortHold(held.orderId(), paymentIntentId);
             throw exception;
         }
     }
@@ -177,12 +177,8 @@ public class CheckoutService {
                     intent.id(),
                     PaymentStatusMessage.CANCELED,
                     code);
-            OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
+            orderPaymentSettlementService.settle(message);
             AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
-            if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-                Order cancelled = orderRepository.findWithSettlementGraphById(order.getId()).orElse(order);
-                cartService.restoreOrderItems(cancelled, request, response);
-            }
             throw new PaymentAuthorizationFailedException(code, PaymentDeclineMapper.userMessage(code));
         }
         if (intent.declineCode() != null && !intent.declineCode().isBlank()) {

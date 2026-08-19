@@ -1,14 +1,11 @@
 package backend.service.payment;
 
-import backend.entity.Order;
 import backend.entity.ProcessedStripeEvent;
 import backend.exception.InvalidStripeWebhookException;
 import backend.messaging.AfterCommitPaymentStatus;
 import backend.messaging.PaymentStatusMessage;
 import backend.messaging.PaymentStatusPublisher;
-import backend.repository.OrderRepository;
 import backend.repository.ProcessedStripeEventRepository;
-import backend.service.cart.CartService;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.model.Event;
 import com.stripe.model.EventDataObjectDeserializer;
@@ -43,22 +40,16 @@ public class StripeWebhookService {
     private final ProcessedStripeEventRepository processedStripeEventRepository;
     private final PaymentStatusPublisher paymentStatusPublisher;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
-    private final OrderRepository orderRepository;
-    private final CartService cartService;
 
     public StripeWebhookService(
             StripeWebhookVerifier stripeWebhookVerifier,
             ProcessedStripeEventRepository processedStripeEventRepository,
             PaymentStatusPublisher paymentStatusPublisher,
-            OrderPaymentSettlementService orderPaymentSettlementService,
-            OrderRepository orderRepository,
-            CartService cartService) {
+            OrderPaymentSettlementService orderPaymentSettlementService) {
         this.stripeWebhookVerifier = stripeWebhookVerifier;
         this.processedStripeEventRepository = processedStripeEventRepository;
         this.paymentStatusPublisher = paymentStatusPublisher;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
-        this.orderRepository = orderRepository;
-        this.cartService = cartService;
     }
 
     /**
@@ -75,13 +66,7 @@ public class StripeWebhookService {
             log.info("Stripe webhook ignored [eventId={}, type={}]", event.getId(), event.getType());
             return false;
         }
-        OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message.get());
-        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-            Order order = orderRepository.findWithSettlementGraphById(message.get().orderId()).orElse(null);
-            if (order != null) {
-                cartService.restoreOrderItems(order, null, null);
-            }
-        }
+        orderPaymentSettlementService.settle(message.get());
         if (!persistEvent(event)) {
             log.info("Stripe webhook duplicate [eventId={}, type={}]", event.getId(), event.getType());
             return false;

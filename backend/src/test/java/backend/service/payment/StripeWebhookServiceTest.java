@@ -38,10 +38,6 @@ class StripeWebhookServiceTest {
     private PaymentStatusPublisher paymentStatusPublisher;
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
-    @Mock
-    private backend.repository.OrderRepository orderRepository;
-    @Mock
-    private backend.service.cart.CartService cartService;
 
     @InjectMocks
     private StripeWebhookService stripeWebhookService;

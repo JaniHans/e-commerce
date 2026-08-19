@@ -119,14 +119,11 @@ public class CheckoutHoldService {
     }
 
     /**
-     * Releases the hold when Stripe create/attach fails. Restores stock and cart lines.
+     * Releases the hold when Stripe create/attach fails. Restores stock and cart lines
+     * inside settlement.
      */
     @Transactional
-    public void abortHold(
-            BigInteger orderId,
-            String paymentIntentId,
-            HttpServletRequest request,
-            HttpServletResponse response) {
+    public void abortHold(BigInteger orderId, String paymentIntentId) {
         PaymentStatusMessage message = new PaymentStatusMessage(
                 "abort:" + orderId,
                 orderId,
@@ -134,12 +131,6 @@ public class CheckoutHoldService {
                 PaymentStatusMessage.CANCELED,
                 null);
         OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
-        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-            Order order = orderRepository.findWithSettlementGraphById(orderId).orElse(null);
-            if (order != null) {
-                cartService.restoreOrderItems(order, request, response);
-            }
-        }
         log.info("Checkout hold aborted [orderId={}, outcome={}]", orderId, outcome);
     }
 

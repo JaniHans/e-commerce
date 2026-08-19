@@ -212,6 +212,9 @@ function OrdersPage() {
                                 ))}
                             </select>
                         </label>
+                        <p className="mt-2 text-xs text-stone-500">
+                            Shipped and delivered filters are reserved for a later admin workflow.
+                        </p>
                         <button
                             type="button"
                             onClick={handleApplyFilters}

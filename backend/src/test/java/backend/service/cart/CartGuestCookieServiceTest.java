@@ -26,6 +26,7 @@ class CartGuestCookieServiceTest {
         cartProperties = new CartProperties();
         cartProperties.setGuestCookieName("custom_guest_cart");
         cartProperties.setGuestTtlDays(7);
+        cartProperties.setGuestCookieSecure(false);
         service = new CartGuestCookieService(cartProperties);
     }
 

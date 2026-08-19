@@ -21,6 +21,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Placed order header. Holds non-PII fields used for later list filters.
@@ -57,6 +58,13 @@ public class Order {
 
     @Column(name = "shipping_amount", nullable = false)
     private BigDecimal shippingAmount;
+
+    /**
+     * Guest cart cookie token at checkout. Null for signed-in orders.
+     * Lets settlement restore the guest cart without an HTTP request.
+     */
+    @Column(name = "guest_cart_token")
+    private UUID guestCartToken;
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems = new ArrayList<>();

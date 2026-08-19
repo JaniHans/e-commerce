@@ -90,13 +90,13 @@ Automated tests exist for:
 - Critical User Flow tests (registration, checkout process)
 
 ## feature/extras/SC-12.0
-- [] Ensure the quality of the following , no bugs , errors and logical holes
-- [] Shopping cart implementation quality, user experience, and data persistence across guest/logged-in scenarios.
-- [] Checkout process flow, error handling, and user guidance throughout the payment journey.
-- [] Payment integration security, transaction handling, and proper response to various payment scenarios.
-- [] Order management functionality, status tracking, and message queue implementation.
-- [] Project application is containerized using Docker.
-- [] The project uses Docker to containerize the application and its dependencies. Host prerequisites are limited to Docker and payment simulation CLI — all other dependencies are managed within containers.
+- [x] Ensure the quality of the following , no bugs , errors and logical holes
+- [x] Shopping cart implementation quality, user experience, and data persistence across guest/logged-in scenarios.
+- [x] Checkout process flow, error handling, and user guidance throughout the payment journey.
+- [x] Payment integration security, transaction handling, and proper response to various payment scenarios.
+- [x] Order management functionality, status tracking, and message queue implementation.
+- [x] Project application is containerized using Docker.
+- [x] The project uses Docker to containerize the application and its dependencies. Host prerequisites are limited to Docker and payment simulation CLI — all other dependencies are managed within containers.
 
 ## feature/docs/SC-14.0
 

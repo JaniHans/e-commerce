@@ -4,13 +4,16 @@
 
 ## Prerequisites
 
-- Java 21
-- Docker Desktop or Docker Engine with Docker Compose
-- PowerShell on Windows or a compatible shell
-- A PostgreSQL instance if you do not want to run the database through Docker
-- Google OAuth credentials
+Docker-only review (Project 2 extras):
 
-The project includes the Maven Wrapper, so a separate Maven installation is not required.
+- [Docker Desktop](https://docs.docker.com/desktop/) or Docker Engine with Compose
+- [Stripe CLI](https://docs.stripe.com/stripe-cli) for webhook forwarding (`stripe listen`)
+
+Optional host development (not required to run the stack):
+
+- Java 21 (Maven Wrapper is included)
+- Node.js 22 for `npm run dev`
+- PowerShell on Windows or a POSIX shell
 
 ## Tech Stack
 
@@ -24,7 +27,41 @@ The project includes the Maven Wrapper, so a separate Maven installation is not 
 - Docker Compose
 - Lombok
 
-## Local Setup
+## Docker-first quick start
+
+Host tools needed: Docker and Stripe CLI. Copy the env template, fill the three encryption secrets, then start everything:
+
+```powershell
+cp .env.example .env
+# set JWT_ACCESS_SECRET, TWO_FACTOR_ENCRYPTION_KEY, ORDER_DATA_ENCRYPTION_KEY
+.\start.ps1
+# or: docker compose up --build
+```
+
+```sh
+cp .env.example .env
+# set JWT_ACCESS_SECRET, TWO_FACTOR_ENCRYPTION_KEY, ORDER_DATA_ENCRYPTION_KEY
+./start.sh
+```
+
+If `.env` is missing, `start.ps1` / `start.sh` copies `.env.example` and exits so you can fill secrets.
+
+- Storefront: http://localhost:5173
+- API: http://localhost:8080
+- Mailpit (outbound email UI in Compose): http://localhost:8025
+- RabbitMQ management: http://localhost:15672
+
+In a second terminal, forward Stripe webhooks:
+
+```powershell
+stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe
+```
+
+Put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET` and restart the backend container if the secret changed.
+
+Compose runs PostgreSQL, RabbitMQ, Mailpit, the Spring Boot API, and an nginx-built frontend. Java and Node are not required on the host. Gmail SMTP is not required in Docker; Mailpit captures mail.
+
+## Local Setup (optional host-dev)
 
 ### 1. Create environment files from the template
 
@@ -79,8 +116,10 @@ Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
 
 - `CART_GUEST_COOKIE_NAME` — HttpOnly cookie that identifies an anonymous cart
 - `CART_GUEST_TTL_DAYS` — cookie and guest cart `expires_at` lifetime in days
+- `CART_GUEST_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS
+- `APP_CORS_ALLOWED_ORIGINS` — comma-separated frontend origins allowed to send the cart cookie
 
-Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the cookie (or `X-Cart-Guest` header for non-browser clients). When a user logs in with a guest cookie still present, guest lines merge into the user cart (same `product_id` quantities are summed) and the guest cookie is cleared. Frontend does not need extra `VITE_*` keys for the cart cookie.
+Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the cookie (or `X-Cart-Guest` header for non-browser clients). When a user logs in with a guest cookie still present, guest lines merge into the user cart (same `product_id` quantities are summed, capped to stock) and the guest cookie is cleared. Frontend does not need extra `VITE_*` keys for the cart cookie.
 
 **Checkout shipping** (required — copy from `.env.example`):
 
@@ -154,11 +193,17 @@ Management UI (Compose): `http://localhost:15672`. Local backend without Compose
 - `ORDER_CONFIRMATION_EMAIL_SUBJECT`
 - `ORDER_PAYMENT_FAILED_EMAIL_SUBJECT`
 
-Local/non-prod profiles log the email instead of SMTP. Production uses the same Gmail SMTP settings as password recovery.
+Local/non-prod profiles log the email instead of SMTP. Docker Compose routes SMTP to Mailpit (`http://localhost:8025`). Host-dev production profile can use Gmail SMTP as for password recovery.
 
 ### 2. Start PostgreSQL and Backend
 
-**Local development (recommended):** PostgreSQL in Docker, backend on the host (reads `backend/.env`).
+**Full Docker flow (recommended for review):** PostgreSQL, RabbitMQ, Mailpit, backend, and frontend. Compose injects root `.env` into the backend; `VITE_*` keys are build args for the frontend image.
+
+```powershell
+docker compose up --build
+```
+
+**Local development:** PostgreSQL and RabbitMQ in Docker, backend on the host (reads `backend/.env`).
 
 ```powershell
 docker compose up -d postgres rabbitmq
@@ -167,14 +212,6 @@ cd backend
 # or: ./mvnw spring-boot:run
 cd ..
 ```
-
-**Full Docker flow:** PostgreSQL, RabbitMQ, backend, and frontend in Docker. Compose injects root `.env` into the backend; `VITE_*` keys go to the frontend container.
-
-```powershell
-docker compose up --build
-```
-
-Frontend is then at `http://localhost:5173`.
 
 **Frontend on the host instead** (when only postgres/backend run in Docker):
 
@@ -201,4 +238,12 @@ OpenAPI specification: [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
 ## Deployment
 
-TBD.
+Run the same Compose stack used for review. Host prerequisites remain Docker and Stripe CLI.
+
+```powershell
+cp .env.example .env
+# fill secrets, Stripe keys, OAuth, and APP_CORS_ALLOWED_ORIGINS for the public frontend origin
+docker compose up --build -d
+```
+
+Set `CART_GUEST_COOKIE_SECURE=true` and HTTPS frontend origins in `APP_CORS_ALLOWED_ORIGINS` when the site is served over TLS. Do not put Stripe secret keys (`sk_`, `whsec_`) in `VITE_*` variables.

@@ -13,6 +13,8 @@ import backend.dto.cart.CartResponse;
 import backend.dto.cart.UpdateCartItemRequest;
 import backend.entity.Cart;
 import backend.entity.CartItem;
+import backend.entity.Order;
+import backend.entity.OrderItem;
 import backend.entity.Product;
 import backend.entity.User;
 import backend.exception.ResourceNotFoundException;
@@ -56,6 +58,8 @@ class CartServiceTest {
     @Mock
     private CartGuestCookieService cartGuestCookieService;
     @Mock
+    private CartRecommendationService cartRecommendationService;
+    @Mock
     private HttpServletRequest request;
     @Mock
     private HttpServletResponse response;
@@ -68,6 +72,7 @@ class CartServiceTest {
         cartProperties = new CartProperties();
         cartProperties.setGuestCookieName("test-guest-cart");
         cartProperties.setGuestTtlDays(14);
+        cartProperties.setGuestCookieSecure(false);
         cartService = new CartService(
                 cartRepository,
                 cartItemRepository,
@@ -76,8 +81,12 @@ class CartServiceTest {
                 productImageStorageService,
                 cartGuestCookieService,
                 cartProperties,
-                new backend.security.AuthenticatedUserIdResolver()
+                new backend.security.AuthenticatedUserIdResolver(),
+                new CartMergeService(cartRepository),
+                cartRecommendationService
         );
+        org.mockito.Mockito.lenient().when(cartRecommendationService.recommend(any()))
+                .thenReturn(java.util.List.of());
         SecurityContextHolder.clearContext();
     }
 
@@ -322,7 +331,7 @@ class CartServiceTest {
     }
 
     @Test
-    void mergeGuestIntoUserCartRejectsCombinedQuantityAboveStock() {
+    void mergeGuestIntoUserCartCapsCombinedQuantityToStock() {
         UUID userId = UUID.randomUUID();
         UUID guestToken = UUID.randomUUID();
         authenticate(userId);
@@ -333,16 +342,47 @@ class CartServiceTest {
         Cart guestCartEntity = guestCart(BigInteger.TWO, guestToken);
         Product shared = product(BigInteger.TEN, "Mug", "4.00", null);
         shared.setStockQuantity(3);
-        cartItem(BigInteger.valueOf(20), userCart, shared, 2);
+        CartItem userLine = cartItem(BigInteger.valueOf(20), userCart, shared, 2);
         cartItem(BigInteger.valueOf(21), guestCartEntity, shared, 2);
 
         when(cartGuestCookieService.resolveGuestToken(request)).thenReturn(Optional.of(guestToken));
         when(cartRepository.findByUser_Id(userId)).thenReturn(Optional.of(userCart));
         when(cartRepository.findByGuestToken(guestToken)).thenReturn(Optional.of(guestCartEntity));
+        when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productImageStorageService.buildPublicUrl(null)).thenReturn(null);
 
-        assertThatThrownBy(() -> cartService.getCart(request, response))
-                .isInstanceOf(backend.exception.InsufficientStockException.class);
-        verify(cartRepository, never()).delete(guestCartEntity);
+        CartResponse result = cartService.getCart(request, response);
+
+        assertThat(userLine.getQuantity()).isEqualTo(3);
+        assertThat(result.warnings()).contains(CartMergeService.QUANTITY_CAPPED);
+        verify(cartRepository).delete(guestCartEntity);
+    }
+
+    @Test
+    void restoreOrderItemsRestoresGuestCartWithoutHttp() {
+        UUID guestToken = UUID.randomUUID();
+        Cart cart = guestCart(BigInteger.ONE, guestToken);
+        Product product = product(BigInteger.TEN, "Mug", "4.00", null);
+        Order order = new Order();
+        order.setId(BigInteger.TWO);
+        order.setGuestCartToken(guestToken);
+        OrderItem line = new OrderItem();
+        line.setProduct(product);
+        line.setQuantity(2);
+        line.setName("Mug");
+        line.setUnitPriceAtPurchase(product.getPrice());
+        order.setOrderItems(java.util.List.of(line));
+
+        when(cartRepository.findByGuestToken(guestToken)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCart_IdAndProduct_Id(BigInteger.ONE, BigInteger.TEN))
+                .thenReturn(Optional.empty());
+        when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        cartService.restoreOrderItems(order);
+
+        assertThat(cart.getCartItems()).hasSize(1);
+        assertThat(cart.getCartItems().getFirst().getQuantity()).isEqualTo(2);
+        verify(cartRepository).save(cart);
     }
 
     private void authenticate(UUID userId) {

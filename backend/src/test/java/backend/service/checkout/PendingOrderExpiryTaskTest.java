@@ -10,7 +10,6 @@ import backend.entity.Order;
 import backend.entity.Payment;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
-import backend.service.cart.CartService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
@@ -35,8 +34,6 @@ class PendingOrderExpiryTaskTest {
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
     @Mock
-    private CartService cartService;
-    @Mock
     private PlatformTransactionManager transactionManager;
 
     private PendingOrderExpiryTask expiryTask;
@@ -51,7 +48,6 @@ class PendingOrderExpiryTaskTest {
                 properties,
                 stripePaymentClient,
                 orderPaymentSettlementService,
-                cartService,
                 transactionManager);
     }
 
@@ -63,7 +59,6 @@ class PendingOrderExpiryTaskTest {
                 .thenReturn(new StripePaymentIntent("pi_stale", null, "requires_payment_method"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
                 .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
-        when(orderRepository.findWithSettlementGraphById(BigInteger.TEN)).thenReturn(Optional.of(order));
 
         expiryTask.expireOne(BigInteger.TEN);
 
@@ -72,7 +67,6 @@ class PendingOrderExpiryTaskTest {
         verify(orderPaymentSettlementService).settle(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().status())
                 .isEqualTo(PaymentStatusMessage.CANCELED);
-        verify(cartService).restoreOrderItems(order, null, null);
     }
 
     @Test
@@ -91,7 +85,6 @@ class PendingOrderExpiryTaskTest {
         verify(orderPaymentSettlementService).settle(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().status())
                 .isEqualTo(PaymentStatusMessage.SUCCEEDED);
-        verify(cartService, never()).restoreOrderItems(any(), any(), any());
     }
 
     @Test

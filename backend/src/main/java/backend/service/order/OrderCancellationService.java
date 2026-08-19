@@ -7,7 +7,6 @@ import backend.exception.OrderNotCancellableException;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
-import backend.service.cart.CartService;
 import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.checkout.CheckoutOrderMapper;
 import backend.service.payment.OrderPaymentSettlementService;
@@ -21,9 +20,8 @@ import java.math.BigInteger;
 import java.util.UUID;
 
 /**
- * Shopper-initiated cancel for pending orders. Stock restore runs only inside
- * {@link OrderPaymentSettlementService#settle}; this type restores the cart
- * afterwards, matching {@code PendingOrderExpiryTask}.
+ * Shopper-initiated cancel for pending orders. Stock restore and cart restore
+ * run only inside {@link OrderPaymentSettlementService#settle}.
  */
 @Slf4j
 @Service
@@ -35,17 +33,14 @@ public class OrderCancellationService {
     private final OrderRepository orderRepository;
     private final StripePaymentClient stripePaymentClient;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
-    private final CartService cartService;
 
     public OrderCancellationService(
             OrderRepository orderRepository,
             StripePaymentClient stripePaymentClient,
-            OrderPaymentSettlementService orderPaymentSettlementService,
-            CartService cartService) {
+            OrderPaymentSettlementService orderPaymentSettlementService) {
         this.orderRepository = orderRepository;
         this.stripePaymentClient = stripePaymentClient;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
-        this.cartService = cartService;
     }
 
     /**
@@ -91,18 +86,10 @@ public class OrderCancellationService {
         OrderPaymentSettlementService.Outcome outcome =
                 settle(orderId, paymentIntentId, PaymentStatusMessage.CANCELED);
         if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-            restoreCart(orderId);
             return;
         }
         log.info("Cancel rejected; settlement did not cancel [orderId={}, outcome={}]", orderId, outcome);
         throw new OrderNotCancellableException();
-    }
-
-    private void restoreCart(BigInteger orderId) {
-        Order graph = orderRepository.findWithDetailGraphById(orderId).orElse(null);
-        if (graph != null) {
-            cartService.restoreOrderItems(graph, null, null);
-        }
     }
 
     private OrderPaymentSettlementService.Outcome settle(

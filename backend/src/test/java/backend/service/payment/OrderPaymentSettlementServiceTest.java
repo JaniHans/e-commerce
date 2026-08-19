@@ -38,6 +38,8 @@ class OrderPaymentSettlementServiceTest {
     private InventoryStockService inventoryStockService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private backend.service.cart.CartService cartService;
 
     @InjectMocks
     private OrderPaymentSettlementService settlementService;
@@ -67,6 +69,7 @@ class OrderPaymentSettlementServiceTest {
         assertThat(outcome).isEqualTo(OrderPaymentSettlementService.Outcome.IGNORED_RETRYABLE);
         assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_PENDING);
         verify(inventoryStockService, never()).restoreForOrderItems(any());
+        verify(cartService, never()).restoreOrderItems(any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -83,6 +86,7 @@ class OrderPaymentSettlementServiceTest {
         assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);
         assertThat(order.getPayment().getStatus()).isEqualTo(CheckoutOrderFactory.PAYMENT_FAILED);
         verify(inventoryStockService).restoreForOrderItems(order.getOrderItems());
+        verify(cartService).restoreOrderItems(order);
         ArgumentCaptor<OrderPaymentFailedEvent> eventCaptor = ArgumentCaptor.forClass(OrderPaymentFailedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getValue().status()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);

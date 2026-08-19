@@ -685,9 +685,11 @@ paths:
         their persistent cart. Anonymous callers use the HttpOnly guest cart cookie
         named by `CART_GUEST_COOKIE_NAME` (see `.env.example`), or `X-Cart-Guest`
         header. When both JWT and a guest cookie are present, guest lines are merged
-        into the user cart and the guest cookie is cleared. A missing guest identity
-        creates a new guest cart and sets the cookie. HttpOnly=true, Secure=false for
-        local HTTP (same as refresh); SameSite=Lax.
+        into the user cart (quantities that exceed stock are capped and listed in
+        `warnings`) and the guest cookie is cleared. An expired guest cart is replaced
+        with an empty one and a warning is returned. `recommendations` lists up to four
+        in-stock products from the same categories as the current lines.
+        HttpOnly=true; Secure is `CART_GUEST_COOKIE_SECURE`; SameSite=Lax.
       security:
         - bearerAuth: []
         - cartGuestCookie: []
@@ -1958,6 +1960,32 @@ components:
         subtotal:
           type: number
           format: double
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Shopper-visible notices (expired guest cart, stock-capped merge).
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartRecommendation"
+          description: Same-category in-stock products not already in the cart (max 4).
+    CartRecommendation:
+      type: object
+      required: [productId, name, price]
+      properties:
+        productId:
+          type: string
+          pattern: '^[0-9]+$'
+        name:
+          type: string
+        price:
+          type: number
+          format: double
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
     CartItem:
       type: object
       required: [id, productId, productName, quantity, unitPrice, lineTotal]

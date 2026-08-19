@@ -16,6 +16,13 @@ export type CartItem = {
     imageUrl?: string | null;
 };
 
+export type CartRecommendation = {
+    productId: string;
+    name: string;
+    price: number;
+    imageUrl?: string | null;
+};
+
 /**
  * Full cart payload returned by GET/POST/PATCH cart endpoints.
  */
@@ -23,6 +30,8 @@ export type Cart = {
     id: string;
     items: CartItem[];
     subtotal: number;
+    warnings: string[];
+    recommendations: CartRecommendation[];
 };
 
 /**

@@ -4,7 +4,7 @@
 import axios, { type AxiosResponse } from "axios";
 import { httpClient } from "../axios/httpClient.ts";
 import type { ErrorResponse } from "../auth/types.ts";
-import { cartIdString } from "../cart/types.ts";
+import { normalizeCart } from "../cart/api.ts";
 import type {
     CheckoutRequest,
     CheckoutSession,
@@ -44,17 +44,7 @@ function normalizeOrder(raw: Order): Order {
 function normalizeSession(raw: CheckoutSession): CheckoutSession {
     return {
         ...raw,
-        cart: {
-            id: cartIdString(raw.cart.id),
-            subtotal: Number(raw.cart.subtotal),
-            items: (raw.cart.items ?? []).map((item) => ({
-                ...item,
-                id: cartIdString(item.id),
-                productId: cartIdString(item.productId),
-                unitPrice: Number(item.unitPrice),
-                lineTotal: Number(item.lineTotal),
-            })),
-        },
+        cart: normalizeCart(raw.cart),
         shippingMethods: (raw.shippingMethods ?? []).map((method) => ({
             ...method,
             amount: Number(method.amount),

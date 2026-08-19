@@ -39,10 +39,10 @@ public class CartGuestCookieService {
 
     public void writeGuestCookie(UUID guestToken, HttpServletResponse response) {
         Duration ttl = Duration.ofDays(cartProperties.getGuestTtlDays());
-        // Secure=false matches AuthCookieService so local HTTP (localhost) can receive the cookie.
+        boolean secure = Boolean.TRUE.equals(cartProperties.getGuestCookieSecure());
         ResponseCookie cookie = ResponseCookie.from(cartProperties.getGuestCookieName(), guestToken.toString())
                 .httpOnly(true)
-                .secure(false)
+                .secure(secure)
                 .sameSite("Lax")
                 .path("/")
                 .maxAge(ttl)
@@ -51,9 +51,10 @@ public class CartGuestCookieService {
     }
 
     public void clearGuestCookie(HttpServletResponse response) {
+        boolean secure = Boolean.TRUE.equals(cartProperties.getGuestCookieSecure());
         ResponseCookie cookie = ResponseCookie.from(cartProperties.getGuestCookieName(), "")
                 .httpOnly(true)
-                .secure(false)
+                .secure(secure)
                 .sameSite("Lax")
                 .path("/")
                 .maxAge(0)

@@ -1,22 +1,25 @@
-# TESTING-PLAN-REVIEW — SC-10.0
+# TESTING-PLAN-REVIEW — SC-11.0
 
-Reviewed [TESTING-PLAN.md](TESTING-PLAN.md) against [skills/testing/testing.md](skills/testing/testing.md) and the SC-10.0 plan.
+Reviewed [TESTING-PLAN.md](TESTING-PLAN.md) against [skills/testing/testing.md](skills/testing/testing.md) and the SC-11.0 plan.
 
 ## What is solid
 
-- MockMvc covers the HTTP contract: 401, 400 allow-list, 404 IDOR, 409 cancel, `items` vs `content`, `cancellable`.
-- Unit tests pin filter/sort/clamp, derived timeline, and the expiry-equivalent cancel path (Stripe retrieve/cancel → settle → cart restore, never inventory restore on the cancellation service).
+- Crypto tests are Spring-free unit tests (same style as `TwoFactorSecretEncryptorTest`): round-trip, IV non-determinism, dual-read, fail-closed `v1:` blobs, key never in exception text.
+- Dirty-check is pinned on `EncryptedStringUserType.equals` (plaintext), which is the Hibernate 6/7 failure mode the plan called out.
+- Critical flows stay named regression tests (cart, totals, checkout, registration, payments) instead of being rewritten.
 - Stripe stays mocked. No Docker / frontend build is required for this gate.
+- PCI: plan states there are no PAN/CVV assertions.
 
 ## Adjustments applied to TESTING-PLAN.md
 
-- Named `OrderControllerTest`, `OrderQueryServiceTest`, and `OrderCancellationServiceTest` instead of a generic “write order tests”.
-- Called out SC-11.0 encryption, refunds, and admin cross-user reads as out of scope.
-- Documented that page clamp is asserted in `OrderQueryServiceTest` (controller forwards `size`; service clamps to 50).
+- Named `AesGcmFieldEncryptorTest`, `EncryptedStringUserTypeTest`, and `EncryptedStringConverterTest` (AES + `@AfterEach` NoOp restore) instead of a generic “write crypto tests”.
+- Added a “Student can explain” section that maps cart / checkout / payment to MockMvc + Mockito (not Vitest).
+- Called out `guest_user` plaintext, refunds, and admin cross-user reads as out of scope.
+- Documented that `InventoryOversellTest` does not `@Import` crypto config; the test key in `application-test.properties` is only there if a slice needs it.
 
 ## Residual risk
 
-- No new Testcontainers test for `findByUser_Id` EntityGraph pagination. Same gap as other list endpoints; schema remains Flyway + `ddl-auto=validate` at boot.
-- Succeeded-PI vs webhook race is covered at the service layer, not with two parallel threads.
+- No Testcontainers round-trip that writes a real `order_customer_details` row and asserts ciphertext in SQL. Schema remains Flyway + `ddl-auto=validate`; converter/UserType unit tests cover the mapping contract.
+- `@DataJpaTest` will map `EncryptedStringUserType` on entities but will use static `CryptoSupport` NoOp unless the encryptor bean is imported — acceptable because that slice does not persist PII.
 
 No further changes to TESTING-PLAN.md after this review.

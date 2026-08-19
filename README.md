@@ -54,10 +54,11 @@ Configure these secrets (everything else can stay as in `.env.example`):
 - `CAPTCHA_SECRET` (server secret, in root / backend `.env`)
 - `VITE_RECAPTCHA_SITE_KEY` (frontend site key, in `frontend/.env.local`)
 
-**JWT and 2FA encryption** — generate two independent base64 secrets (32 bytes each):
+**JWT and encryption keys** — generate independent base64 secrets (32 bytes each):
 
 - `JWT_ACCESS_SECRET`
 - `TWO_FACTOR_ENCRYPTION_KEY`
+- `ORDER_DATA_ENCRYPTION_KEY` — AES-256-GCM at rest for order contact details, shipping address snapshots, and Stripe PaymentIntent ids (`provider_reference`). Must not reuse the 2FA key. Losing this key makes existing encrypted rows unreadable. Rows written before encryption (no `v1:` prefix) are still readable as plaintext until the next update, which rewrites them as `v1:` ciphertext.
 
 ```powershell
 openssl rand -base64 32
@@ -104,7 +105,7 @@ If Google is unreachable while validation is enabled, checkout returns HTTP 503 
 - `POST /api/orders/{orderId}/cancel` works only while the order is `pending`. Settlement restores stock (same path as pending-hold expiry); the user cart is restored afterwards. There is no Stripe refund. Other statuses return `409` with `code=ORDER_NOT_CANCELLABLE`.
 - Storefront: `/account/orders` (NavBar **Orders**). Guests stay on the checkout confirmation cookie; they cannot list or cancel through this API.
 
-At-rest encryption of order details, shipping snapshots, and payment provider references is **not** part of this branch (SC-11.0). Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that work.
+Contact, shipping address, and `payment.provider_reference` are encrypted at rest with AES-256-GCM (`ORDER_DATA_ENCRYPTION_KEY`, same `openssl rand -base64 32` as JWT/2FA). The API returns decrypted shipping addresses; PaymentIntent ids never go to the client. PAN/CVV never reach this application. Guest account email/name in `guest_user` is not part of this encryption set.
 
 **Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
 
@@ -154,8 +155,6 @@ Management UI (Compose): `http://localhost:15672`. Local backend without Compose
 - `ORDER_PAYMENT_FAILED_EMAIL_SUBJECT`
 
 Local/non-prod profiles log the email instead of SMTP. Production uses the same Gmail SMTP settings as password recovery.
-
-At-rest encryption of order details, shipping snapshots, and payment provider references remains **SC-11.0**. Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that branch.
 
 ### 2. Start PostgreSQL and Backend
 

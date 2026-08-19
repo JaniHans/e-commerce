@@ -3,9 +3,9 @@ package backend.security.crypto;
 import org.springframework.stereotype.Component;
 
 /**
- * Static access to {@link FieldEncryptor} for JPA {@code AttributeConverter}s.
+ * Static access to {@link FieldEncryptor} for JPA {@code UserType} and converters.
  * <p>
- * Converters need a no-arg constructor; Spring injects the active encryptor
+ * Those types need a no-arg constructor; Spring injects the active encryptor
  * here at startup. Tests can call {@link #setEncryptor(FieldEncryptor)} directly.
  * </p>
  */
@@ -19,7 +19,7 @@ public class CryptoSupport {
     }
 
     /**
-     * Replaces the encryptor used by JPA converters (tests and SC-11.0 swap).
+     * Replaces the encryptor used by JPA mappings (tests and application wiring).
      *
      * @param encryptor implementation to use; {@code null} falls back to no-op
      */

@@ -3,8 +3,8 @@ package backend.security.crypto;
 /**
  * Encrypts and decrypts string fields stored in the database.
  * <p>
- * SC-8.0 uses an identity implementation. SC-11.0 replaces it with AES-GCM
- * without changing entity mappings or checkout DTOs.
+ * Production uses AES-GCM ({@code AesGcmFieldEncryptor}). Checkout DTOs stay plaintext;
+ * only JPA mappings persist ciphertext.
  * </p>
  *
  * @see <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html">OWASP Cryptographic Storage</a>
@@ -15,7 +15,7 @@ public interface FieldEncryptor {
      * Protects a plaintext value for persistence.
      *
      * @param plaintext value to store, or {@code null}
-     * @return ciphertext (or the same value for the no-op implementation)
+     * @return versioned ciphertext, or {@code null}
      */
     String encrypt(String plaintext);
 
@@ -23,7 +23,7 @@ public interface FieldEncryptor {
      * Restores a persisted value to plaintext.
      *
      * @param stored value loaded from the database, or {@code null}
-     * @return plaintext (or the same value for the no-op implementation)
+     * @return plaintext, or {@code null}
      */
     String decrypt(String stored);
 }

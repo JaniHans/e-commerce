@@ -1,8 +1,7 @@
 package backend.entity;
 
-import backend.security.crypto.EncryptedStringConverter;
+import backend.security.crypto.EncryptedStringUserType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Type;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -42,27 +42,27 @@ public class OrderShippingAddress {
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "street", nullable = false, length = 1024)
     private String street;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "city", nullable = false, length = 1024)
     private String city;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "state", length = 1024)
     private String state;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "postal_code", nullable = false, length = 1024)
     private String postalCode;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "country", nullable = false, length = 1024)
     private String country;
 
-    @Convert(converter = EncryptedStringConverter.class)
+    @Type(EncryptedStringUserType.class)
     @Column(name = "phone", nullable = false, length = 1024)
     private String phone;
 }

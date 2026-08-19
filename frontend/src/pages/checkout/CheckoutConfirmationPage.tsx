@@ -8,8 +8,8 @@ import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import type { Order } from "../../checkout/types.ts";
 
-function money(amount: number): string {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(amount);
+function money(amount: number, currency = "EUR"): string {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
 }
 
 function CheckoutConfirmationPage() {
@@ -39,6 +39,9 @@ function CheckoutConfirmationPage() {
                         <p className="text-sm text-stone-600">Order {order.id}</p>
                         <p className="mt-1 text-sm capitalize text-stone-600">
                             Status: {order.status} · Payment: {order.paymentStatus}
+                        </p>
+                        <p className="mt-3 text-sm text-stone-600">
+                            A confirmation email is sent after payment succeeds.
                         </p>
                         <ul className="mt-6 divide-y divide-amber-100 text-sm">
                             {order.items.map((item) => (

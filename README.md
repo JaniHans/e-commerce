@@ -95,6 +95,23 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 
 If Google is unreachable while validation is enabled, checkout returns HTTP 503 and does not create an order.
 
+**Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
+
+- `STRIPE_SECRET_KEY` — secret key (`sk_test_...`), backend only, never a `VITE_*` variable
+- `STRIPE_CURRENCY` — ISO 4217 lowercase code charged on PaymentIntents (example: `eur`)
+- `VITE_STRIPE_PUBLISHABLE_KEY` — publishable key (`pk_test_...`) for Stripe.js / Payment Element in `frontend/.env.local` and Compose
+
+Card number, expiry, and CVC are entered in [Stripe Payment Element](https://docs.stripe.com/payments/payment-element). They never reach this application's servers or database (PCI DSS: do not store PAN/CVV). After Stripe.js confirms the PaymentIntent, the backend retrieves it from Stripe and only then marks the order paid and sends the confirmation email.
+
+Test card (success): `4242 4242 4242 4242` with any future expiry and any 3-digit CVC — see [Stripe test cards](https://docs.stripe.com/testing). Webhook / Stripe CLI setup is not required for this branch.
+
+**Order confirmation email** (sent after payment succeeds):
+
+- `ORDER_CONFIRMATION_EMAIL_FROM`
+- `ORDER_CONFIRMATION_EMAIL_SUBJECT`
+
+Local/non-prod profiles log the email instead of SMTP. Production uses the same Gmail SMTP settings as password recovery.
+
 At-rest encryption of order details, shipping snapshots, and payment provider references is **not** part of this checkout setup (SC-11.0). Leave `ORDER_DATA_ENCRYPTION_KEY` commented in `.env.example` until that branch.
 
 ### 2. Start PostgreSQL and Backend

@@ -132,6 +132,33 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    @ExceptionHandler(UnsupportedPaymentMethodException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ProblemDetail unsupportedPaymentMethod(UnsupportedPaymentMethodException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_ENTITY, ex.getLocalizedMessage());
+        problemDetail.setTitle("Payment method not supported");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(PaymentAuthorizationFailedException.class)
+    @ResponseStatus(HttpStatus.PAYMENT_REQUIRED)
+    public ProblemDetail paymentAuthorizationFailed(PaymentAuthorizationFailedException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.PAYMENT_REQUIRED, ex.getLocalizedMessage());
+        problemDetail.setTitle("Payment required");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(PaymentProviderUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail paymentProviderUnavailable(PaymentProviderUnavailableException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, "Payment service unavailable");
+        problemDetail.setTitle("Payment service unavailable");
+        return problemDetail;
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ProblemDetail resourceNotFound(ResourceNotFoundException ex) {

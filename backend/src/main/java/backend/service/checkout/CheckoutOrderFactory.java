@@ -29,7 +29,10 @@ import java.util.Locale;
 public class CheckoutOrderFactory {
 
     static final String ORDER_PENDING = "pending";
+    static final String ORDER_PAID = "paid";
     static final String PAYMENT_PENDING = "pending";
+    static final String PAYMENT_SUCCEEDED = "succeeded";
+    static final String PROVIDER_STRIPE = "stripe";
 
     private final GuestUserRepository guestUserRepository;
 
@@ -56,7 +59,7 @@ public class CheckoutOrderFactory {
         order.setShippingMethod(request.shippingMethod().toLowerCase(Locale.ROOT));
         order.setShippingAmount(shippingAmount);
         attachOwner(order, request, user, now);
-        attachPayment(order, request, total, now);
+        attachPayment(order, total, now);
         attachCustomerDetails(order, request);
         attachShippingAddress(order, request);
         attachItems(order, cart, now);
@@ -76,10 +79,10 @@ public class CheckoutOrderFactory {
         order.setGuestUser(guestUserRepository.save(guest));
     }
 
-    private static void attachPayment(Order order, CheckoutRequest request, BigDecimal total, Instant now) {
+    private static void attachPayment(Order order, BigDecimal total, Instant now) {
         Payment payment = new Payment();
         payment.setAmount(total);
-        payment.setProvider(request.paymentMethod().toLowerCase(Locale.ROOT));
+        payment.setProvider(PROVIDER_STRIPE);
         payment.setStatus(PAYMENT_PENDING);
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);

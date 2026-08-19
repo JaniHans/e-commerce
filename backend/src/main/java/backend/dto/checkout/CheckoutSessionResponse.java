@@ -11,6 +11,7 @@ public record CheckoutSessionResponse(
         CartResponse cart,
         List<ShippingMethodResponse> shippingMethods,
         List<String> allowedCountries,
-        CheckoutPrefill prefill
+        CheckoutPrefill prefill,
+        String paymentCurrency
 ) {
 }

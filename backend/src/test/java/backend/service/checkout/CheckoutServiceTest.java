@@ -3,30 +3,38 @@ package backend.service.checkout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.CheckoutProperties;
+import backend.config.StripeProperties;
 import backend.dto.checkout.CheckoutRequest;
 import backend.dto.checkout.OrderResponse;
 import backend.dto.checkout.ShippingAddressRequest;
 import backend.entity.Cart;
 import backend.entity.CartItem;
 import backend.entity.Order;
+import backend.entity.Payment;
 import backend.entity.Product;
 import backend.entity.User;
 import backend.event.OrderPlacedEvent;
 import backend.exception.AddressValidationRejectedException;
 import backend.exception.EmptyCartException;
 import backend.exception.InsufficientStockException;
+import backend.exception.PaymentAuthorizationFailedException;
+import backend.exception.PaymentProviderUnavailableException;
+import backend.exception.UnsupportedPaymentMethodException;
 import backend.repository.GuestUserRepository;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.payment.StripePaymentClient;
+import backend.service.payment.StripePaymentIntent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
@@ -65,12 +73,15 @@ class CheckoutServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
     @Mock
+    private StripePaymentClient stripePaymentClient;
+    @Mock
     private HttpServletRequest request;
     @Mock
     private HttpServletResponse response;
 
     private CheckoutService checkoutService;
     private CheckoutProperties checkoutProperties;
+    private StripeProperties stripeProperties;
 
     @BeforeEach
     void setUp() {
@@ -78,6 +89,9 @@ class CheckoutServiceTest {
         checkoutProperties.setAllowedCountries(List.of("EE", "FI"));
         checkoutProperties.setShippingStandardAmount(new BigDecimal("4.90"));
         checkoutProperties.setShippingExpressAmount(new BigDecimal("9.90"));
+        stripeProperties = new StripeProperties();
+        stripeProperties.setSecretKey("sk_test_placeholder");
+        stripeProperties.setCurrency("eur");
         checkoutService = new CheckoutService(
                 cartService,
                 userRepository,
@@ -85,8 +99,10 @@ class CheckoutServiceTest {
                 new CheckoutOrderFactory(guestUserRepository),
                 addressValidationService,
                 checkoutProperties,
+                stripeProperties,
                 new AuthenticatedUserIdResolver(),
-                eventPublisher
+                eventPublisher,
+                stripePaymentClient
         );
         SecurityContextHolder.clearContext();
     }
@@ -97,7 +113,7 @@ class CheckoutServiceTest {
     }
 
     @Test
-    void placeOrderPersistsPendingOrderPublishesEventAndClearsCart() {
+    void placeOrderCreatesStripeIntentClearsCartAndDoesNotEmailYet() {
         Cart cart = cartWithMug(2);
         when(cartService.requireCart(request, response)).thenReturn(cart);
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
@@ -106,20 +122,61 @@ class CheckoutServiceTest {
             return order;
         });
         when(guestUserRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(stripePaymentClient.createPaymentIntent(eq(BigInteger.valueOf(42)), any(BigDecimal.class)))
+                .thenReturn(new StripePaymentIntent("pi_test", "secret_test", "requires_payment_method"));
 
         OrderResponse result = checkoutService.placeOrder(validRequest(), request, response);
 
         assertThat(result.id()).isEqualByComparingTo(BigInteger.valueOf(42));
         assertThat(result.status()).isEqualTo("pending");
         assertThat(result.paymentStatus()).isEqualTo("pending");
+        assertThat(result.paymentMethod()).isEqualTo("stripe");
+        assertThat(result.paymentClientSecret()).isEqualTo("secret_test");
         assertThat(result.subtotal()).isEqualByComparingTo("19.00");
-        assertThat(result.shippingAmount()).isEqualByComparingTo("4.90");
         assertThat(result.total()).isEqualByComparingTo("23.90");
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(orderCaptor.capture());
+        assertThat(orderCaptor.getValue().getPayment().getProviderReference()).isEqualTo("pi_test");
         verify(cartService).clearLineItems(cart);
-        ArgumentCaptor<OrderPlacedEvent> eventCaptor = ArgumentCaptor.forClass(OrderPlacedEvent.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().orderId()).isEqualByComparingTo(BigInteger.valueOf(42));
-        assertThat(eventCaptor.getValue().status()).isEqualTo("pending");
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void placeOrderDoesNotClearCartWhenStripeCreateFails() {
+        Cart cart = cartWithMug(1);
+        when(cartService.requireCart(request, response)).thenReturn(cart);
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setId(BigInteger.ONE);
+            return order;
+        });
+        when(guestUserRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(stripePaymentClient.createPaymentIntent(any(), any()))
+                .thenThrow(new PaymentProviderUnavailableException("Payment service unavailable"));
+
+        assertThatThrownBy(() -> checkoutService.placeOrder(validRequest(), request, response))
+                .isInstanceOf(PaymentProviderUnavailableException.class);
+        verify(cartService, never()).clearLineItems(any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void placeOrderRejectsNonCardPayment() {
+        when(cartService.requireCart(request, response)).thenReturn(cartWithMug(1));
+        CheckoutRequest paypal = new CheckoutRequest(
+                "guest@example.test",
+                "Ada",
+                "Lovelace",
+                "+3725550000",
+                new ShippingAddressRequest("Narva mnt 1", "Tallinn", null, "10117", "EE"),
+                "standard",
+                "paypal"
+        );
+
+        assertThatThrownBy(() -> checkoutService.placeOrder(paypal, request, response))
+                .isInstanceOf(UnsupportedPaymentMethodException.class);
+        verify(orderRepository, never()).save(any());
+        verify(stripePaymentClient, never()).createPaymentIntent(any(), any());
     }
 
     @Test
@@ -176,6 +233,8 @@ class CheckoutServiceTest {
             order.setId(BigInteger.ONE);
             return order;
         });
+        when(stripePaymentClient.createPaymentIntent(any(), any()))
+                .thenReturn(new StripePaymentIntent("pi_user", "secret_user", "requires_payment_method"));
 
         checkoutService.placeOrder(validRequest(), request, response);
 
@@ -208,6 +267,7 @@ class CheckoutServiceTest {
         assertThat(session.prefill().firstName()).isEmpty();
         assertThat(session.prefill().lastName()).isEmpty();
         assertThat(session.prefill().shippingAddress().street()).isEmpty();
+        assertThat(session.paymentCurrency()).isEqualTo("eur");
     }
 
     @Test
@@ -229,6 +289,50 @@ class CheckoutServiceTest {
         verify(orderRepository, never()).save(any());
     }
 
+    @Test
+    void confirmPaymentMarksOrderPaidWhenStripeSucceeded() {
+        Order order = pendingGuestOrder(BigInteger.valueOf(42), "pi_test");
+        when(orderRepository.findById(BigInteger.valueOf(42))).thenReturn(Optional.of(order));
+        when(stripePaymentClient.retrievePaymentIntent("pi_test"))
+                .thenReturn(new StripePaymentIntent("pi_test", null, "succeeded"));
+
+        OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(42), request, response);
+
+        assertThat(result.status()).isEqualTo("paid");
+        assertThat(result.paymentStatus()).isEqualTo("succeeded");
+        assertThat(result.paymentClientSecret()).isNull();
+        ArgumentCaptor<OrderPlacedEvent> eventCaptor = ArgumentCaptor.forClass(OrderPlacedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().status()).isEqualTo("paid");
+    }
+
+    @Test
+    void confirmPaymentIsIdempotentWhenAlreadyPaid() {
+        Order order = pendingGuestOrder(BigInteger.valueOf(7), "pi_done");
+        order.setStatus(CheckoutOrderFactory.ORDER_PAID);
+        order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+        when(orderRepository.findById(BigInteger.valueOf(7))).thenReturn(Optional.of(order));
+
+        OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(7), request, response);
+
+        assertThat(result.status()).isEqualTo("paid");
+        verify(stripePaymentClient, never()).retrievePaymentIntent(any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void confirmPaymentRejectsWhenStripeHasNotSucceeded() {
+        Order order = pendingGuestOrder(BigInteger.TWO, "pi_open");
+        when(orderRepository.findById(BigInteger.TWO)).thenReturn(Optional.of(order));
+        when(stripePaymentClient.retrievePaymentIntent("pi_open"))
+                .thenReturn(new StripePaymentIntent("pi_open", null, "requires_payment_method"));
+
+        assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.TWO, request, response))
+                .isInstanceOf(PaymentAuthorizationFailedException.class);
+        assertThat(order.getStatus()).isEqualTo("pending");
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
     private static CheckoutRequest validRequest() {
         return new CheckoutRequest(
                 "guest@example.test",
@@ -239,6 +343,23 @@ class CheckoutServiceTest {
                 "standard",
                 "card"
         );
+    }
+
+    private static Order pendingGuestOrder(BigInteger id, String paymentIntentId) {
+        Order order = new Order();
+        order.setId(id);
+        order.setStatus(CheckoutOrderFactory.ORDER_PENDING);
+        order.setShippingAmount(new BigDecimal("4.90"));
+        order.setCreatedAt(Instant.now());
+        order.setUpdatedAt(Instant.now());
+        Payment payment = new Payment();
+        payment.setAmount(new BigDecimal("23.90"));
+        payment.setProvider(CheckoutOrderFactory.PROVIDER_STRIPE);
+        payment.setStatus(CheckoutOrderFactory.PAYMENT_PENDING);
+        payment.setProviderReference(paymentIntentId);
+        payment.setOrder(order);
+        order.setPayment(payment);
+        return order;
     }
 
     private static Cart cartWithMug(long quantity) {

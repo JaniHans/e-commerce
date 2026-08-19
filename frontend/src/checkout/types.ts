@@ -31,6 +31,7 @@ export type CheckoutSession = {
     shippingMethods: ShippingMethod[];
     allowedCountries: string[];
     prefill: CheckoutPrefill;
+    paymentCurrency: string;
 };
 
 export type CheckoutRequest = {
@@ -40,7 +41,7 @@ export type CheckoutRequest = {
     phone: string;
     shippingAddress: ShippingAddress;
     shippingMethod: string;
-    paymentMethod: "card" | "paypal" | "manual";
+    paymentMethod: "card";
 };
 
 export type OrderLine = {
@@ -62,6 +63,7 @@ export type Order = {
     paymentMethod: string;
     paymentStatus: string;
     createdAt: string;
+    paymentClientSecret?: string | null;
 };
 
 export type CheckoutSessionResult = CheckoutSession | ErrorResponse;

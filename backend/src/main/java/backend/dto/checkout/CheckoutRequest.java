@@ -26,6 +26,7 @@ public record CheckoutRequest(
 
         @NotBlank
         @Size(max = 32)
+        @Pattern(regexp = "^[+0-9][0-9\\s().-]{6,31}$", message = "Phone number format is invalid")
         String phone,
 
         @NotNull

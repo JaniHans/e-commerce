@@ -104,6 +104,7 @@ export type ErrorResponse = {
     code: number;
     message: string;
     kind: "error";
+    errors?: Record<string, string>;
 };
 
 export type NetworkErrorResponse = {

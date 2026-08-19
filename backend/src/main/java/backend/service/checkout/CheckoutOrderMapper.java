@@ -20,10 +20,21 @@ public final class CheckoutOrderMapper {
     }
 
     /**
+     * Confirmation payload without the Stripe client secret.
+     *
      * @param order saved order with items, shipping snapshot, and payment
      * @return API confirmation payload
      */
     public static OrderResponse toResponse(Order order) {
+        return toResponse(order, null);
+    }
+
+    /**
+     * @param order               saved order with items, shipping snapshot, and payment
+     * @param paymentClientSecret Stripe client secret, or {@code null} to omit
+     * @return API confirmation payload
+     */
+    public static OrderResponse toResponse(Order order, String paymentClientSecret) {
         List<OrderItemResponse> items = order.getOrderItems().stream()
                 .map(CheckoutOrderMapper::toItem)
                 .toList();
@@ -41,7 +52,8 @@ public final class CheckoutOrderMapper {
                 toAddress(order.getShippingAddress()),
                 payment != null ? payment.getProvider() : null,
                 payment != null ? payment.getStatus() : null,
-                order.getCreatedAt()
+                order.getCreatedAt(),
+                paymentClientSecret
         );
     }
 

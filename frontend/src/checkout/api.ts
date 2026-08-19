@@ -58,6 +58,7 @@ function normalizeSession(raw: CheckoutSession): CheckoutSession {
         })),
         allowedCountries: raw.allowedCountries ?? [],
         prefill: raw.prefill,
+        paymentCurrency: raw.paymentCurrency,
     };
 }
 
@@ -77,13 +78,19 @@ class CheckoutApi {
 
     private toErrorResponse(error: unknown, fallbackTitle: string): ErrorResponse {
         if (axios.isAxiosError(error) && error.response) {
-            const problem = error.response.data as { title?: string; detail?: string };
+            const problem = error.response.data as {
+                title?: string;
+                detail?: string;
+                errors?: Record<string, string>;
+            };
+            const fieldMessages = problem?.errors ? Object.values(problem.errors).join(" ") : "";
             return {
                 success: false,
                 code: error.response.status,
                 title: problem?.title ?? fallbackTitle,
-                message: problem?.detail ?? "The server could not process the request",
+                message: fieldMessages || problem?.detail || "The server could not process the request",
                 kind: "error",
+                errors: problem?.errors,
             };
         }
         return {
@@ -107,13 +114,24 @@ class CheckoutApi {
     }
 
     /**
-     * Places a pending order from the current cart.
+     * Places a pending order and returns a Stripe PaymentIntent client secret.
      */
     async placeOrder(body: CheckoutRequest, accessToken?: string): Promise<CheckoutOrderResult> {
         return this.handleResponse(
             httpClient.post<Order>("/checkout", body, optionalBearer(accessToken)),
             (data) => normalizeOrder(data),
             "Could not place order",
+        );
+    }
+
+    /**
+     * Confirms payment after Stripe.js {@code confirmPayment} by retrieving the PaymentIntent server-side.
+     */
+    async confirmPayment(orderId: string, accessToken?: string): Promise<CheckoutOrderResult> {
+        return this.handleResponse(
+            httpClient.post<Order>(`/checkout/${orderId}/payments/confirm`, {}, optionalBearer(accessToken)),
+            (data) => normalizeOrder(data),
+            "Could not confirm payment",
         );
     }
 }

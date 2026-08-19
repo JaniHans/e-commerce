@@ -13,7 +13,12 @@ import java.net.http.HttpClient;
  * Checkout and Address Validation beans.
  */
 @Configuration
-@EnableConfigurationProperties({CheckoutProperties.class, AddressValidationProperties.class})
+@EnableConfigurationProperties({
+        CheckoutProperties.class,
+        AddressValidationProperties.class,
+        StripeProperties.class,
+        OrderConfirmationProperties.class
+})
 public class CheckoutConfig {
 
     /**

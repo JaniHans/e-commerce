@@ -1,12 +1,13 @@
 /**
- * Single-page checkout: contact, shipping, method selection, and order summary.
+ * Single-page checkout: contact, shipping, Stripe Payment Element, and order summary.
  *
- * Empty carts redirect to /cart. Prefill comes from GET /api/checkout; empty
- * profile fields stay empty. Successful POST navigates to the confirmation page
- * with the 201 payload. This page does not call /api/profile.
+ * Card PAN/expiry/CVC never leave Stripe's iframe (PCI DSS SAQ A). Empty carts
+ * redirect to /cart. Successful payment navigates to the confirmation page.
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
+import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { loadStripe, type StripePaymentElementChangeEvent } from "@stripe/stripe-js";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
@@ -16,6 +17,9 @@ import {
     validateCheckoutForm,
     type CheckoutFormValues,
 } from "../../checkout/validateCheckoutForm.ts";
+
+const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
+const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
 
 const EMPTY_FORM: CheckoutFormValues = {
     email: "",
@@ -31,8 +35,18 @@ const EMPTY_FORM: CheckoutFormValues = {
     paymentMethod: "card",
 };
 
-function money(amount: number): string {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(amount);
+function money(amount: number, currency: string): string {
+    return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: currency.toUpperCase(),
+    }).format(amount);
+}
+
+function FieldError({ message }: { message?: string }): ReactNode {
+    if (!message) {
+        return null;
+    }
+    return <p className="mt-1 text-xs text-red-700">{message}</p>;
 }
 
 function CheckoutPage() {
@@ -43,7 +57,6 @@ function CheckoutPage() {
     const [session, setSession] = useState<CheckoutSession | null>(null);
     const [form, setForm] = useState<CheckoutFormValues>(EMPTY_FORM);
     const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -81,6 +94,7 @@ function CheckoutPage() {
                 postalCode: address?.postalCode ?? "",
                 country: address?.country || result.allowedCountries[0] || "",
                 shippingMethod: result.shippingMethods[0]?.code ?? "standard",
+                paymentMethod: "card",
             }));
             setLoading(false);
         }
@@ -91,20 +105,144 @@ function CheckoutPage() {
         };
     }, [accessToken, navigate]);
 
+    const selectedShipping: ShippingMethod | undefined = session?.shippingMethods.find(
+        (method) => method.code === form.shippingMethod,
+    );
+    const shippingAmount = selectedShipping?.amount ?? 0;
+    const merchandise = session?.cart.subtotal ?? 0;
+    const payable = merchandise + shippingAmount;
+    const amountCents = Math.max(1, Math.round(payable * 100));
+    const currency = session?.paymentCurrency ?? "";
+
+    const elementsOptions = useMemo(
+        () => ({
+            mode: "payment" as const,
+            amount: amountCents,
+            currency,
+            appearance: { theme: "stripe" as const },
+        }),
+        [amountCents, currency],
+    );
+
+    return (
+        <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <NavBar />
+            <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+                <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Checkout</h1>
+                <p className="mt-2 text-sm text-stone-600">
+                    Enter contact and shipping details. Card number, expiry, and CVC are collected by Stripe,
+                    not by this shop (PCI DSS).
+                </p>
+                <Link to="/cart" className="mt-3 inline-block text-sm font-semibold text-amber-800 hover:underline">
+                    ← Back to cart
+                </Link>
+
+                {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout…</p>}
+                {error && (
+                    <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        {error}
+                    </div>
+                )}
+                {!stripePromise && !loading && (
+                    <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        Payment is not configured. Set VITE_STRIPE_PUBLISHABLE_KEY in the frontend environment.
+                    </div>
+                )}
+
+                {!loading && session && stripePromise && currency && (
+                    <Elements
+                        key={`${amountCents}-${currency}`}
+                        stripe={stripePromise}
+                        options={elementsOptions}
+                    >
+                        <CheckoutForm
+                            session={session}
+                            form={form}
+                            setForm={setForm}
+                            payable={payable}
+                            shippingAmount={shippingAmount}
+                            accessToken={accessToken}
+                            onBannerError={setError}
+                        />
+                    </Elements>
+                )}
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+type CheckoutFormProps = {
+    session: CheckoutSession;
+    form: CheckoutFormValues;
+    setForm: (updater: (current: CheckoutFormValues) => CheckoutFormValues) => void;
+    payable: number;
+    shippingAmount: number;
+    accessToken?: string;
+    onBannerError: (message: string | null) => void;
+};
+
+function CheckoutForm({
+    session,
+    form,
+    setForm,
+    payable,
+    shippingAmount,
+    accessToken,
+    onBannerError,
+}: CheckoutFormProps) {
+    const stripe = useStripe();
+    const elements = useElements();
+    const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    const [cardComplete, setCardComplete] = useState(false);
+
     function update<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]): void {
         setForm((current) => ({ ...current, [key]: value }));
     }
 
+    function onCardChange(event: StripePaymentElementChangeEvent): void {
+        setCardComplete(event.complete);
+        if (event.complete) {
+            setFieldErrors((current) => {
+                const next = { ...current };
+                delete next.payment;
+                return next;
+            });
+        }
+    }
+
     async function handleSubmit(event: FormEvent): Promise<void> {
         event.preventDefault();
-        const validationError = validateCheckoutForm(form);
-        if (validationError) {
-            setError(validationError);
+        const validationErrors = validateCheckoutForm(form);
+        if (!cardComplete) {
+            validationErrors.payment = "Enter a valid card number, expiry date, and CVC";
+        }
+        if (Object.keys(validationErrors).length > 0) {
+            setFieldErrors(validationErrors);
+            onBannerError("Please correct the highlighted fields before paying");
+            return;
+        }
+        if (!stripe || !elements) {
+            onBannerError("Payment form is still loading — please try again");
             return;
         }
         setSubmitting(true);
-        setError(null);
-        const result = await checkoutApi.placeOrder(
+        setFieldErrors({});
+        onBannerError(null);
+
+        const submitResult = await elements.submit();
+        if (submitResult.error) {
+            setSubmitting(false);
+            setFieldErrors({
+                payment: submitResult.error.message ?? "Enter a valid card number, expiry date, and CVC",
+            });
+            onBannerError(submitResult.error.message ?? "Payment validation failed");
+            return;
+        }
+
+        const placed = await checkoutApi.placeOrder(
             {
                 email: form.email.trim(),
                 firstName: form.firstName.trim(),
@@ -118,228 +256,229 @@ function CheckoutPage() {
                     country: form.country.trim().toUpperCase(),
                 },
                 shippingMethod: form.shippingMethod,
-                paymentMethod: form.paymentMethod as "card" | "paypal" | "manual",
+                paymentMethod: "card",
             },
             accessToken,
         );
-        setSubmitting(false);
-        if (isCheckoutError(result)) {
-            setError(result.message);
+        if (isCheckoutError(placed)) {
+            setSubmitting(false);
+            if (placed.errors) {
+                setFieldErrors(placed.errors);
+            }
+            onBannerError(placed.message);
             return;
         }
-        navigate("/checkout/confirmation", { state: { order: result } });
+        const clientSecret = placed.paymentClientSecret;
+        if (!clientSecret) {
+            setSubmitting(false);
+            onBannerError("Payment could not be started. Please try again.");
+            return;
+        }
+
+        const confirmed = await stripe.confirmPayment({
+            elements,
+            clientSecret,
+            confirmParams: {
+                return_url: `${window.location.origin}/checkout/confirmation`,
+            },
+            redirect: "if_required",
+        });
+        if (confirmed.error) {
+            setSubmitting(false);
+            setFieldErrors({
+                payment: confirmed.error.message ?? "Payment could not be completed",
+            });
+            onBannerError(confirmed.error.message ?? "Payment could not be completed");
+            return;
+        }
+
+        const paid = await checkoutApi.confirmPayment(placed.id, accessToken);
+        setSubmitting(false);
+        if (isCheckoutError(paid)) {
+            onBannerError(paid.message);
+            return;
+        }
+        navigate("/checkout/confirmation", { state: { order: paid } });
     }
 
-    const selectedShipping: ShippingMethod | undefined = session?.shippingMethods.find(
-        (method) => method.code === form.shippingMethod,
-    );
-    const shippingAmount = selectedShipping?.amount ?? 0;
-    const merchandise = session?.cart.subtotal ?? 0;
-    const payable = merchandise + shippingAmount;
+    const currency = session.paymentCurrency;
 
     return (
-        <div className="min-h-screen bg-[#fffaf0] text-stone-900">
-            <NavBar />
-            <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Checkout</h1>
-                <p className="mt-2 text-sm text-stone-600">
-                    Enter contact and shipping details for this order. Card numbers are not collected here.
-                </p>
-                <Link to="/cart" className="mt-3 inline-block text-sm font-semibold text-amber-800 hover:underline">
-                    ← Back to cart
-                </Link>
-
-                {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout…</p>}
-                {error && (
-                    <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        {error}
+        <form onSubmit={(event) => void handleSubmit(event)} className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
+            <div className="space-y-8">
+                <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+                    <h2 className="text-lg font-semibold text-stone-950">Contact</h2>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm sm:col-span-2">
+                            Email
+                            <input
+                                type="email"
+                                value={form.email}
+                                onChange={(event) => update("email", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="email"
+                            />
+                            <FieldError message={fieldErrors.email} />
+                        </label>
+                        <label className="text-sm">
+                            First name
+                            <input
+                                value={form.firstName}
+                                onChange={(event) => update("firstName", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="given-name"
+                            />
+                            <FieldError message={fieldErrors.firstName} />
+                        </label>
+                        <label className="text-sm">
+                            Last name
+                            <input
+                                value={form.lastName}
+                                onChange={(event) => update("lastName", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="family-name"
+                            />
+                            <FieldError message={fieldErrors.lastName} />
+                        </label>
+                        <label className="text-sm sm:col-span-2">
+                            Phone
+                            <input
+                                value={form.phone}
+                                onChange={(event) => update("phone", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="tel"
+                            />
+                            <FieldError message={fieldErrors.phone} />
+                        </label>
                     </div>
-                )}
+                </section>
 
-                {!loading && session && (
-                    <form onSubmit={(event) => void handleSubmit(event)} className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
-                        <div className="space-y-8">
-                            <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
-                                <h2 className="text-lg font-semibold text-stone-950">Contact</h2>
-                                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                                    <label className="text-sm sm:col-span-2">
-                                        Email
-                                        <input
-                                            type="email"
-                                            value={form.email}
-                                            onChange={(event) => update("email", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="email"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        First name
-                                        <input
-                                            value={form.firstName}
-                                            onChange={(event) => update("firstName", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="given-name"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        Last name
-                                        <input
-                                            value={form.lastName}
-                                            onChange={(event) => update("lastName", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="family-name"
-                                        />
-                                    </label>
-                                    <label className="text-sm sm:col-span-2">
-                                        Phone
-                                        <input
-                                            value={form.phone}
-                                            onChange={(event) => update("phone", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="tel"
-                                        />
-                                    </label>
-                                </div>
-                            </section>
-
-                            <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
-                                <h2 className="text-lg font-semibold text-stone-950">Shipping address</h2>
-                                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                                    <label className="text-sm sm:col-span-2">
-                                        Street
-                                        <input
-                                            value={form.street}
-                                            onChange={(event) => update("street", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="street-address"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        City
-                                        <input
-                                            value={form.city}
-                                            onChange={(event) => update("city", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="address-level2"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        State / region
-                                        <input
-                                            value={form.state}
-                                            onChange={(event) => update("state", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="address-level1"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        Postal code
-                                        <input
-                                            value={form.postalCode}
-                                            onChange={(event) => update("postalCode", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                            autoComplete="postal-code"
-                                        />
-                                    </label>
-                                    <label className="text-sm">
-                                        Country
-                                        <select
-                                            value={form.country}
-                                            onChange={(event) => update("country", event.target.value)}
-                                            className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
-                                        >
-                                            {session.allowedCountries.map((code) => (
-                                                <option key={code} value={code}>
-                                                    {code}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                </div>
-                            </section>
-
-                            <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
-                                <h2 className="text-lg font-semibold text-stone-950">Shipping method</h2>
-                                <div className="mt-4 space-y-2">
-                                    {session.shippingMethods.map((method) => (
-                                        <label key={method.code} className="flex items-center gap-3 text-sm">
-                                            <input
-                                                type="radio"
-                                                name="shippingMethod"
-                                                value={method.code}
-                                                checked={form.shippingMethod === method.code}
-                                                onChange={() => update("shippingMethod", method.code)}
-                                            />
-                                            <span>
-                                                {method.label} — {money(method.amount)}
-                                            </span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </section>
-
-                            <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
-                                <h2 className="text-lg font-semibold text-stone-950">Payment method</h2>
-                                <div className="mt-4 space-y-2">
-                                    {(["card", "paypal", "manual"] as const).map((method) => (
-                                        <label key={method} className="flex items-center gap-3 text-sm capitalize">
-                                            <input
-                                                type="radio"
-                                                name="paymentMethod"
-                                                value={method}
-                                                checked={form.paymentMethod === method}
-                                                onChange={() => update("paymentMethod", method)}
-                                            />
-                                            {method}
-                                        </label>
-                                    ))}
-                                </div>
-                                {form.paymentMethod === "card" && (
-                                    <p className="mt-4 text-sm text-stone-600">
-                                        Card details will be collected by Stripe Elements in a later release (PCI DSS).
-                                        This shop does not collect PAN or CVV.
-                                    </p>
-                                )}
-                            </section>
-                        </div>
-
-                        <aside className="h-fit rounded-md border border-amber-100 bg-white p-5 shadow-sm">
-                            <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>
-                            <ul className="mt-4 divide-y divide-amber-100 text-sm">
-                                {session.cart.items.map((item) => (
-                                    <li key={item.id} className="flex justify-between gap-3 py-2">
-                                        <span>
-                                            {item.productName} × {item.quantity}
-                                        </span>
-                                        <span>{money(item.lineTotal)}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                            <p className="mt-4 flex justify-between text-sm">
-                                <span>Subtotal</span>
-                                <span>{money(merchandise)}</span>
-                            </p>
-                            <p className="mt-1 flex justify-between text-sm">
-                                <span>Shipping</span>
-                                <span>{money(shippingAmount)}</span>
-                            </p>
-                            <p className="mt-3 flex justify-between text-base font-semibold">
-                                <span>Total</span>
-                                <span>{money(payable)}</span>
-                            </p>
-                            <button
-                                type="submit"
-                                disabled={submitting}
-                                className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
+                <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+                    <h2 className="text-lg font-semibold text-stone-950">Shipping address</h2>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm sm:col-span-2">
+                            Street
+                            <input
+                                value={form.street}
+                                onChange={(event) => update("street", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="street-address"
+                            />
+                            <FieldError message={fieldErrors.street} />
+                        </label>
+                        <label className="text-sm">
+                            City
+                            <input
+                                value={form.city}
+                                onChange={(event) => update("city", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="address-level2"
+                            />
+                            <FieldError message={fieldErrors.city} />
+                        </label>
+                        <label className="text-sm">
+                            State / region
+                            <input
+                                value={form.state}
+                                onChange={(event) => update("state", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="address-level1"
+                            />
+                        </label>
+                        <label className="text-sm">
+                            Postal code
+                            <input
+                                value={form.postalCode}
+                                onChange={(event) => update("postalCode", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
+                                autoComplete="postal-code"
+                            />
+                            <FieldError message={fieldErrors.postalCode} />
+                        </label>
+                        <label className="text-sm">
+                            Country
+                            <select
+                                value={form.country}
+                                onChange={(event) => update("country", event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2"
                             >
-                                {submitting ? "Placing order…" : "Place order"}
-                            </button>
-                        </aside>
-                    </form>
-                )}
-            </main>
-            <Footer />
-        </div>
+                                {session.allowedCountries.map((code) => (
+                                    <option key={code} value={code}>
+                                        {code}
+                                    </option>
+                                ))}
+                            </select>
+                            <FieldError message={fieldErrors.country} />
+                        </label>
+                    </div>
+                </section>
+
+                <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+                    <h2 className="text-lg font-semibold text-stone-950">Shipping method</h2>
+                    <div className="mt-4 space-y-2">
+                        {session.shippingMethods.map((method) => (
+                            <label key={method.code} className="flex items-center gap-3 text-sm">
+                                <input
+                                    type="radio"
+                                    name="shippingMethod"
+                                    value={method.code}
+                                    checked={form.shippingMethod === method.code}
+                                    onChange={() => update("shippingMethod", method.code)}
+                                />
+                                <span>
+                                    {method.label} — {money(method.amount, currency)}
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                    <FieldError message={fieldErrors.shippingMethod} />
+                </section>
+
+                <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+                    <h2 className="text-lg font-semibold text-stone-950">Payment</h2>
+                    <p className="mt-2 text-sm text-stone-600">
+                        Card details stay in Stripe&apos;s secure form. This shop never stores PAN or CVC.
+                    </p>
+                    <div className="mt-4">
+                        <PaymentElement onChange={onCardChange} />
+                    </div>
+                    <FieldError message={fieldErrors.payment} />
+                </section>
+            </div>
+
+            <aside className="h-fit rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+                <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>
+                <ul className="mt-4 divide-y divide-amber-100 text-sm">
+                    {session.cart.items.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-3 py-2">
+                            <span>
+                                {item.productName} × {item.quantity}
+                            </span>
+                            <span>{money(item.lineTotal, currency)}</span>
+                        </li>
+                    ))}
+                </ul>
+                <p className="mt-4 flex justify-between text-sm">
+                    <span>Subtotal</span>
+                    <span>{money(session.cart.subtotal, currency)}</span>
+                </p>
+                <p className="mt-1 flex justify-between text-sm">
+                    <span>Shipping</span>
+                    <span>{money(shippingAmount, currency)}</span>
+                </p>
+                <p className="mt-3 flex justify-between text-base font-semibold">
+                    <span>Total</span>
+                    <span>{money(payable, currency)}</span>
+                </p>
+                <button
+                    type="submit"
+                    disabled={submitting || !stripe || !elements}
+                    className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
+                >
+                    {submitting ? "Processing payment…" : "Pay now"}
+                </button>
+            </aside>
+        </form>
     );
 }
 

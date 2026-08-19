@@ -105,6 +105,15 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    @ExceptionHandler(OrderNotCancellableException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail orderNotCancellable(OrderNotCancellableException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Order not cancellable");
+        problemDetail.setProperty("code", OrderNotCancellableException.CODE);
+        return problemDetail;
+    }
+
     @ExceptionHandler(EmptyCartException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ProblemDetail emptyCart(EmptyCartException ex) {

@@ -15,6 +15,7 @@ import backend.dto.checkout.CheckoutRequest;
 import backend.dto.checkout.CheckoutSessionResponse;
 import backend.dto.checkout.OrderItemResponse;
 import backend.dto.checkout.OrderResponse;
+import backend.dto.checkout.OrderStatusUpdateResponse;
 import backend.dto.checkout.ShippingAddressResponse;
 import backend.dto.checkout.ShippingMethodResponse;
 import backend.exception.AddressValidationRejectedException;
@@ -253,7 +254,10 @@ class CheckoutControllerTest {
                 "card",
                 "pending",
                 Instant.parse("2026-08-16T12:00:00Z"),
-                "secret_test"
+                "secret_test",
+                List.of(new OrderStatusUpdateResponse(
+                        "pending", Instant.parse("2026-08-16T12:00:00Z"))),
+                true
         );
     }
 
@@ -275,7 +279,14 @@ class CheckoutControllerTest {
                 "stripe",
                 "succeeded",
                 Instant.parse("2026-08-16T12:00:00Z"),
-                null
+                null,
+                List.of(
+                        new OrderStatusUpdateResponse(
+                                "pending", Instant.parse("2026-08-16T12:00:00Z")),
+                        new OrderStatusUpdateResponse(
+                                "paid", Instant.parse("2026-08-16T12:05:00Z"))
+                ),
+                false
         );
     }
 }

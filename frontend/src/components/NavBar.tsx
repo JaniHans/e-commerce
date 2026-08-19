@@ -136,7 +136,7 @@ function NavBar() {
 
                     {isAuthenticated && (
                         <Link
-                            to="/my-account"
+                            to="/account/orders"
                             className="rounded-md border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-100"
                         >
                             Orders

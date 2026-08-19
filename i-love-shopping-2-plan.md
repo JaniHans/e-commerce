@@ -67,12 +67,12 @@
 
 ## feature/order-filtering/SC-10.0
 
-- [] The order filtering system allows users to sort by date and order status.
-- [] The order details page displays full order information including status updates.
-- [] The order cancellation system allows cancellations for unprocessed orders.
-- [] The inventory system updates stock levels when orders are placed or cancelled.
-- [] All sensitive data stored in database is encrypted at rest for order and payment data.
-- [] apply ## feature/testing/SC-13.0
+- [x] The order filtering system allows users to sort by date and order status.
+- [x] The order details page displays full order information including status updates.
+- [x] The order cancellation system allows cancellations for unprocessed orders.
+- [x] The inventory system updates stock levels when orders are placed or cancelled.
+- [?] All sensitive data stored in database is encrypted at rest for order and payment data.
+- [x] apply ## feature/testing/SC-13.0
 
 ## feature/security-payments-orders/SC-11.0
 

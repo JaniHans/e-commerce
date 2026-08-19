@@ -1,24 +1,22 @@
-# TESTING-PLAN-REVIEW — SC-8.0
+# TESTING-PLAN-REVIEW — SC-10.0
 
-Reviewed [TESTING-PLAN.md](TESTING-PLAN.md) against [skills/testing/testing.md](skills/testing/testing.md) and the SC-8.0 checkout plan.
+Reviewed [TESTING-PLAN.md](TESTING-PLAN.md) against [skills/testing/testing.md](skills/testing/testing.md) and the SC-10.0 plan.
 
 ## What is solid
 
-- Integration-first in the style this repo already uses: MockMvc controller tests, then Mockito service tests. No new Testcontainers tax.
-- Failed validation is proven **not** to call `OrderRepository.save` (empty cart, Google reject, stock, country allow-list).
-- Guest vs logged-in without profile is covered at the service layer (no Profile/address write).
-- Google is never called with a real key: mock service + `application-test.properties` `ADDRESS_VALIDATION_ENABLED=false`.
-- PCI boundary is tested implicitly: checkout request DTO has no PAN/CVV fields; payment status is `pending`.
+- MockMvc covers the HTTP contract: 401, 400 allow-list, 404 IDOR, 409 cancel, `items` vs `content`, `cancellable`.
+- Unit tests pin filter/sort/clamp, derived timeline, and the expiry-equivalent cancel path (Stripe retrieve/cancel → settle → cart restore, never inventory restore on the cancellation service).
+- Stripe stays mocked. No Docker / frontend build is required for this gate.
 
 ## Adjustments applied to TESTING-PLAN.md
 
-- Named the exact test classes instead of a vague “write some tests”.
-- Called out the requirements that remain **out of scope** (8.1 email, 9.x Stripe, 10.0 order GET, 11.0 AES) so SC-13.0 is not marked complete for those.
-- Documented that frontend Vitest/Playwright is still absent; critical path is backend API.
+- Named `OrderControllerTest`, `OrderQueryServiceTest`, and `OrderCancellationServiceTest` instead of a generic “write order tests”.
+- Called out SC-11.0 encryption, refunds, and admin cross-user reads as out of scope.
+- Documented that page clamp is asserted in `OrderQueryServiceTest` (controller forwards `size`; service clamps to 50).
 
 ## Residual risk
 
-- Full `@SpringBootTest` + Flyway V20 against PostgreSQL is not in this suite (same as cart SC-7.0). Schema correctness is verified by `ddl-auto=validate` when the app boots (local/Docker).
-- Concurrent oversell is SC-9.1; 8.0 only checks `quantity <= stock_quantity`.
+- No new Testcontainers test for `findByUser_Id` EntityGraph pagination. Same gap as other list endpoints; schema remains Flyway + `ddl-auto=validate` at boot.
+- Succeeded-PI vs webhook race is covered at the service layer, not with two parallel threads.
 
 No further changes to TESTING-PLAN.md after this review.

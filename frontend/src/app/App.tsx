@@ -21,6 +21,8 @@ import ResetPasswordPage from "../pages/ResetPasswordPage.tsx";
 import TwoFactorVerifyPage from "../pages/TwoFactorVerifyPage.tsx";
 import TwoFactorSetupPage from "../pages/TwoFactorSetupPage.tsx";
 import AccountSecurityPage from "../pages/AccountSecurityPage.tsx";
+import OrdersPage from "../pages/account/OrdersPage.tsx";
+import OrderDetailPage from "../pages/account/OrderDetailPage.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -41,6 +43,8 @@ function App() {
             <Route path="/2fa/verify" element={<TwoFactorVerifyPage/>}></Route>
             <Route path="/2fa/setup" element={<PrivateRoute><TwoFactorSetupPage/></PrivateRoute>}></Route>
             <Route path="/account/security" element={<PrivateRoute><AccountSecurityPage/></PrivateRoute>}></Route>
+            <Route path="/account/orders" element={<PrivateRoute><OrdersPage/></PrivateRoute>}></Route>
+            <Route path="/account/orders/:orderId" element={<PrivateRoute><OrderDetailPage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/checkout" element={<CheckoutPage/>}></Route>
             <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage/>}></Route>

@@ -12,8 +12,9 @@ info:
     shopping carts (guest cookie or optional JWT, add/update/remove, subtotal,
     stock conflict 409), checkout (GET session prefill, POST pending order
     with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
-    Stripe webhooks (`POST /api/payments/webhooks/stripe`), and Google
-    Address Validation. Each product has one image: admin
+    Stripe webhooks (`POST /api/payments/webhooks/stripe`), JWT order history
+    (`GET /api/orders`, `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/cancel`),
+    and Google Address Validation. Each product has one image: admin
     write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
@@ -49,7 +50,10 @@ tags:
   - name: Payments
     description: Stripe webhook callbacks authenticated by Stripe-Signature.
   - name: Orders
-    description: Customer order history and order detail operations.
+    description: >
+      Authenticated customer's order history, detail, and pending-only cancel.
+      Filters use `customer_order.status` and `created_at` only. Guest orders
+      are not listed here.
   - name: Profile
     description: Customer profile and address operations.
   - name: Reviews
@@ -955,30 +959,42 @@ paths:
     get:
       tags: [Orders]
       operationId: listOrders
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: List the current user's orders.
+      description: >
+        Returns the JWT subject's orders only (`user_id`). Guest checkout orders
+        are not included. Optional `status` filters on `customer_order.status`.
+        Optional `sort` is an allow-list (default `date_desc`). Page size is
+        clamped to 50. Responses are not stored in shared caches.
+        `payment.provider_reference` (Stripe PaymentIntent id) is never returned.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/OrderStatusFilter"
+        - $ref: "#/components/parameters/OrderSort"
       responses:
         "200":
-          description: Order page returned.
+          description: Order page returned (`items` / `totalItems` / `totalPages`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrderListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
   /api/orders/{orderId}:
     get:
       tags: [Orders]
       operationId: getOrder
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Get one order by id.
+      description: >
+        Returns the order when it belongs to the JWT subject. A missing id or
+        an order owned by another user (or a guest) returns 404 so existence
+        is not leaked. Does not return `paymentClientSecret` or Stripe ids.
       security:
         - bearerAuth: []
       parameters:
@@ -992,12 +1008,38 @@ paths:
                 $ref: "#/components/schemas/Order"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
-        "403":
-          $ref: "#/components/responses/ForbiddenProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
+    post:
+      tags: [Orders]
+      operationId: cancelOrder
+      x-implementation-status: implemented
+      summary: Cancel a pending order.
+      description: >
+        Cancels only while status is `pending`. Paid, shipped, delivered, or
+        already cancelled orders return 409 with `code=ORDER_NOT_CANCELLABLE`.
+        Retrieves the Stripe PaymentIntent first: if it already succeeded, the
+        order is settled as paid and 409 is returned. Otherwise the PI is
+        cancelled, settlement applies `canceled` (stock restore), and the user
+        cart is restored. There is no Stripe refund in this operation.
+        Wrong owner or missing id is 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order cancelled (`status=cancelled`, `cancellable=false`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
   /api/profile:
     get:
       tags: [Profile]
@@ -1326,6 +1368,23 @@ components:
         type: string
         enum: [relevance, price_asc, price_desc, rating]
         default: relevance
+    OrderStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Filter on `customer_order.status`. Omitted means all statuses.
+      schema:
+        type: string
+        enum: [pending, paid, shipped, delivered, cancelled]
+    OrderSort:
+      name: sort
+      in: query
+      required: false
+      description: Allow-listed sort. Invalid values return 400.
+      schema:
+        type: string
+        enum: [date_desc, date_asc, status_asc, status_desc]
+        default: date_desc
   responses:
     BadRequestProblem:
       description: Malformed request, invalid JSON, invalid parameter, or validation failure.
@@ -2044,7 +2103,7 @@ components:
           type: string
     Order:
       type: object
-      required: [id, status, items, subtotal, shippingAmount, total, shippingAddress, paymentMethod, paymentStatus, createdAt]
+      required: [id, status, items, subtotal, shippingAmount, total, shippingAddress, paymentMethod, paymentStatus, createdAt, statusUpdates, cancellable]
       properties:
         id:
           type: string
@@ -2082,7 +2141,31 @@ components:
           type: string
           description: >
             Present on POST /api/checkout 201 only. Used by Stripe.js confirmPayment.
-            Never persisted. Omitted from payment confirm responses.
+            Never persisted. Omitted from payment confirm, list, detail, and cancel.
+        statusUpdates:
+          type: array
+          description: >
+            Derived timeline (no extra table): always `{ pending, createdAt }`.
+            When the current status is not pending and `updatedAt` differs from
+            `createdAt`, a second entry `{ currentStatus, updatedAt }` is added.
+          items:
+            $ref: "#/components/schemas/OrderStatusUpdate"
+        cancellable:
+          type: boolean
+          description: True only while `status` is `pending`.
+      description: >
+        Public order payload. Stripe PaymentIntent id (`providerReference`) and
+        card PAN/expiry/CVC are never included.
+    OrderStatusUpdate:
+      type: object
+      required: [status, occurredAt]
+      properties:
+        status:
+          type: string
+          enum: [pending, paid, shipped, delivered, cancelled]
+        occurredAt:
+          type: string
+          format: date-time
     OrderLine:
       type: object
       required: [productId, productName, quantity, unitPrice, lineTotal]

@@ -52,6 +52,11 @@ export type OrderLine = {
     lineTotal: number;
 };
 
+export type OrderStatusUpdate = {
+    status: string;
+    occurredAt: string;
+};
+
 export type Order = {
     id: string;
     status: string;
@@ -64,6 +69,8 @@ export type Order = {
     paymentStatus: string;
     createdAt: string;
     paymentClientSecret?: string | null;
+    statusUpdates?: readonly OrderStatusUpdate[];
+    cancellable?: boolean;
 };
 
 export type CheckoutSessionResult = CheckoutSession | ErrorResponse;

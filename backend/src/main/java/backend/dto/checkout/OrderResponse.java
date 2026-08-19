@@ -8,10 +8,11 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Confirmation payload for {@code POST /api/checkout} (HTTP 201) and payment confirm.
+ * Public order payload for checkout confirmation, payment confirm, list, detail, and cancel.
  * <p>
  * {@code paymentClientSecret} is present only on order placement so Stripe.js
- * can confirm the PaymentIntent. It is never persisted.
+ * can confirm the PaymentIntent. It is never persisted. Stripe PaymentIntent
+ * ids are never included.
  * </p>
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -26,6 +27,8 @@ public record OrderResponse(
         String paymentMethod,
         String paymentStatus,
         Instant createdAt,
-        String paymentClientSecret
+        String paymentClientSecret,
+        List<OrderStatusUpdateResponse> statusUpdates,
+        boolean cancellable
 ) {
 }

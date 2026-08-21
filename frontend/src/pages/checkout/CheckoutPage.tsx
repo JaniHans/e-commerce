@@ -1,13 +1,20 @@
 /**
- * Single-page checkout: contact, shipping, Stripe Payment Element, and order summary.
+ * Single-page checkout: contact, shipping, Stripe card fields, and order summary.
  *
- * Card PAN/expiry/CVC never leave Stripe's iframe (PCI DSS SAQ A). Empty carts
+ * Card PAN/expiry/CVC never leave Stripe's iframes (PCI DSS SAQ A). Empty carts
  * redirect to /cart. Successful payment navigates to the confirmation page.
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type StripePaymentElementChangeEvent } from "@stripe/stripe-js";
+import {
+    CardCvcElement,
+    CardExpiryElement,
+    CardNumberElement,
+    Elements,
+    useElements,
+    useStripe,
+} from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
@@ -22,8 +29,56 @@ import {
     type CheckoutFormValues,
 } from "../../checkout/validateCheckoutForm.ts";
 
+const PLACEHOLDER_PUBLISHABLE_KEY = "pk_test_your_stripe_publishable_key";
+const STRIPE_LOAD_ERROR =
+    "Payment form could not be loaded. Set a real VITE_STRIPE_PUBLISHABLE_KEY and rebuild the frontend.";
+
+const CARD_ELEMENT_OPTIONS = {
+    style: {
+        base: {
+            fontSize: "16px",
+            color: "#1c1917",
+            fontFamily: "inherit",
+            "::placeholder": {
+                color: "#a8a29e",
+            },
+        },
+        invalid: {
+            color: "#b91c1c",
+        },
+    },
+};
+
+const CARD_ELEMENT_CLASS =
+    "mt-1 min-h-[42px] w-full rounded-md border border-amber-200 bg-white px-3 py-2";
+
+type CardFieldComplete = {
+    number: boolean;
+    expiry: boolean;
+    cvc: boolean;
+};
+
+/**
+ * Rejects missing, placeholder, and non-publishable Stripe keys so Elements never mounts empty.
+ *
+ * @param key - Vite `VITE_STRIPE_PUBLISHABLE_KEY`
+ * @returns true when the key looks like a Stripe publishable key
+ */
+function isUsableStripePublishableKey(key: string | undefined): boolean {
+    if (!key) {
+        return false;
+    }
+    const trimmed = key.trim();
+    if (!trimmed || trimmed === PLACEHOLDER_PUBLISHABLE_KEY) {
+        return false;
+    }
+    return trimmed.startsWith("pk_test_") || trimmed.startsWith("pk_live_");
+}
+
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
+const stripePromise = isUsableStripePublishableKey(stripePublishableKey)
+    ? loadStripe(stripePublishableKey as string)
+    : null;
 
 const EMPTY_FORM: CheckoutFormValues = {
     email: "",
@@ -87,6 +142,22 @@ function CheckoutPage() {
     const [form, setForm] = useState<CheckoutFormValues>(EMPTY_FORM);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [stripeLoadError, setStripeLoadError] = useState(false);
+
+    useEffect(() => {
+        if (!stripePromise) {
+            return;
+        }
+        let cancelled = false;
+        void stripePromise.then((stripe) => {
+            if (!cancelled && !stripe) {
+                setStripeLoadError(true);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -148,6 +219,7 @@ function CheckoutPage() {
             mode: "payment" as const,
             amount: amountCents,
             currency,
+            paymentMethodTypes: ["card"],
             appearance: { theme: "stripe" as const },
         }),
         [amountCents, currency],
@@ -181,13 +253,15 @@ function CheckoutPage() {
                         {error}
                     </div>
                 )}
-                {!stripePromise && !loading && (
+                {(!stripePromise || stripeLoadError) && !loading && (
                     <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        Payment is not configured. Set VITE_STRIPE_PUBLISHABLE_KEY in the frontend environment.
+                        {stripeLoadError
+                            ? STRIPE_LOAD_ERROR
+                            : "Payment is not configured. Set a real VITE_STRIPE_PUBLISHABLE_KEY (pk_test_ or pk_live_) in the frontend environment and rebuild."}
                     </div>
                 )}
 
-                {!loading && session && stripePromise && currency && (
+                {!loading && session && stripePromise && !stripeLoadError && currency && (
                     <Elements
                         key={`${amountCents}-${currency}`}
                         stripe={stripePromise}
@@ -237,20 +311,35 @@ function CheckoutForm({
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-    const [cardComplete, setCardComplete] = useState(false);
+    const [cardFields, setCardFields] = useState<CardFieldComplete>({
+        number: false,
+        expiry: false,
+        cvc: false,
+    });
     const [pendingPayment, setPendingPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
+    const cardComplete = cardFields.number && cardFields.expiry && cardFields.cvc;
+    const paymentLocked = Boolean(pendingPayment) || submitting;
 
     function update<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]): void {
         setForm((current) => ({ ...current, [key]: value }));
     }
 
-    function onCardChange(event: StripePaymentElementChangeEvent): void {
-        setCardComplete(event.complete);
-        if (event.complete) {
-            setFieldErrors((current) => {
-                const next = { ...current };
-                delete next.payment;
-                return next;
+    /**
+     * Tracks completeness of one Stripe card iframe so Pay now waits for number, expiry, and CVC.
+     *
+     * @param field - which Stripe Card Element changed
+     * @param complete - Stripe `event.complete`
+     */
+    function onCardFieldChange(field: keyof CardFieldComplete, complete: boolean): void {
+        setCardFields((current) => ({ ...current, [field]: complete }));
+        if (complete) {
+            setFieldErrors((errors) => {
+                if (!errors.payment) {
+                    return errors;
+                }
+                const cleared = { ...errors };
+                delete cleared.payment;
+                return cleared;
             });
         }
     }
@@ -544,6 +633,7 @@ function CheckoutForm({
                                     name="shippingMethod"
                                     value={method.code}
                                     checked={form.shippingMethod === method.code}
+                                    disabled={paymentLocked}
                                     onChange={() => update("shippingMethod", method.code)}
                                 />
                                 <span>
@@ -552,16 +642,45 @@ function CheckoutForm({
                             </label>
                         ))}
                     </div>
+                    {pendingPayment && (
+                        <p className="mt-2 text-xs text-stone-500">
+                            Shipping method is locked while payment is in progress.
+                        </p>
+                    )}
                     <FieldError message={fieldErrors.shippingMethod} />
                 </section>
 
                 <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
                     <h2 className="text-lg font-semibold text-stone-950">Payment</h2>
                     <p className="mt-2 text-sm text-stone-600">
-                        Card details stay in Stripe&apos;s secure form. This shop never stores PAN or CVC.
+                        Enter card number, expiry, and CVC. Details stay in Stripe&apos;s secure fields.
+                        This shop never stores PAN or CVC.
                     </p>
-                    <div className="mt-4">
-                        <PaymentElement onChange={onCardChange} />
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <label className="text-sm sm:col-span-2">
+                            Card number
+                            <CardNumberElement
+                                className={CARD_ELEMENT_CLASS}
+                                options={CARD_ELEMENT_OPTIONS}
+                                onChange={(event) => onCardFieldChange("number", event.complete)}
+                            />
+                        </label>
+                        <label className="text-sm">
+                            Expiry
+                            <CardExpiryElement
+                                className={CARD_ELEMENT_CLASS}
+                                options={CARD_ELEMENT_OPTIONS}
+                                onChange={(event) => onCardFieldChange("expiry", event.complete)}
+                            />
+                        </label>
+                        <label className="text-sm">
+                            CVC
+                            <CardCvcElement
+                                className={CARD_ELEMENT_CLASS}
+                                options={CARD_ELEMENT_OPTIONS}
+                                onChange={(event) => onCardFieldChange("cvc", event.complete)}
+                            />
+                        </label>
                     </div>
                     <FieldError message={fieldErrors.payment} />
                 </section>
@@ -583,7 +702,7 @@ function CheckoutForm({
                                         type="number"
                                         min={1}
                                         value={item.quantity}
-                                        disabled={Boolean(pendingPayment) || submitting}
+                                        disabled={paymentLocked}
                                         onChange={(event) => {
                                             const next = Number(event.target.value);
                                             if (Number.isFinite(next)) {
@@ -595,7 +714,7 @@ function CheckoutForm({
                                 </label>
                                 <button
                                     type="button"
-                                    disabled={Boolean(pendingPayment) || submitting}
+                                    disabled={paymentLocked}
                                     onClick={() => void handleSummaryRemove(item.id)}
                                     className="text-xs font-semibold text-red-800 hover:underline disabled:opacity-50"
                                 >

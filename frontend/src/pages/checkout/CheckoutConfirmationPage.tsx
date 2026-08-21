@@ -137,6 +137,14 @@ function CheckoutConfirmationPage() {
                         >
                             Continue browsing
                         </Link>
+                        {accessToken ? (
+                            <Link
+                                to="/account/orders"
+                                className="mt-8 ml-3 inline-block rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800"
+                            >
+                                View my orders
+                            </Link>
+                        ) : null}
                     </section>
                 )}
             </main>

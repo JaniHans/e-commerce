@@ -74,7 +74,8 @@ class OrderControllerTest {
 
     @Test
     void listReturnsItemsNotContentAndNoStoreCache() throws Exception {
-        when(orderQueryService.list(eq(currentUserId), eq(null), eq(OrderSort.DATE_DESC), eq(0), eq(20)))
+        when(orderQueryService.list(
+                        eq(currentUserId), eq(null), eq(OrderSort.DATE_DESC), eq(null), eq(null), eq(0), eq(20)))
                 .thenReturn(new OrderListResponse(List.of(samplePendingOrder()), 0, 20, 1, 1));
 
         mockMvc.perform(get("/api/orders").param("sort", "date_desc"))
@@ -88,13 +89,28 @@ class OrderControllerTest {
 
     @Test
     void listForwardsStatusFilter() throws Exception {
-        when(orderQueryService.list(eq(currentUserId), eq("paid"), eq(OrderSort.DATE_DESC), eq(0), eq(20)))
+        when(orderQueryService.list(
+                        eq(currentUserId), eq("paid"), eq(OrderSort.DATE_DESC), eq(null), eq(null), eq(0), eq(20)))
                 .thenReturn(new OrderListResponse(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(get("/api/orders").param("status", "paid"))
                 .andExpect(status().isOk());
 
-        verify(orderQueryService).list(currentUserId, "paid", OrderSort.DATE_DESC, 0, 20);
+        verify(orderQueryService).list(currentUserId, "paid", OrderSort.DATE_DESC, null, null, 0, 20);
+    }
+
+    @Test
+    void listForwardsDateRange() throws Exception {
+        Instant from = Instant.parse("2026-08-01T00:00:00Z");
+        Instant to = Instant.parse("2026-08-21T23:59:59.999999999Z");
+        when(orderQueryService.list(
+                        eq(currentUserId), eq(null), eq(OrderSort.DATE_DESC), eq(from), eq(to), eq(0), eq(20)))
+                .thenReturn(new OrderListResponse(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/orders").param("from", "2026-08-01").param("to", "2026-08-21"))
+                .andExpect(status().isOk());
+
+        verify(orderQueryService).list(currentUserId, null, OrderSort.DATE_DESC, from, to, 0, 20);
     }
 
     @Test
@@ -157,7 +173,8 @@ class OrderControllerTest {
                 created,
                 null,
                 List.of(new OrderStatusUpdateResponse("pending", created)),
-                true);
+                true,
+                null);
     }
 
     private static OrderResponse sampleCancelledOrder() {
@@ -179,6 +196,7 @@ class OrderControllerTest {
                 List.of(
                         new OrderStatusUpdateResponse("pending", created),
                         new OrderStatusUpdateResponse("cancelled", updated)),
-                false);
+                false,
+                null);
     }
 }

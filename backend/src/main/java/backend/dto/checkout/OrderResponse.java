@@ -29,6 +29,7 @@ public record OrderResponse(
         Instant createdAt,
         String paymentClientSecret,
         List<OrderStatusUpdateResponse> statusUpdates,
-        boolean cancellable
+        boolean cancellable,
+        String trackingNumber
 ) {
 }

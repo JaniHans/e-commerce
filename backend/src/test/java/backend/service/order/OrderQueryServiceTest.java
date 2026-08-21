@@ -14,6 +14,7 @@ import backend.entity.User;
 import backend.enums.OrderSort;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.OrderRepository;
+import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderFactory;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -31,6 +32,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 @ExtendWith(MockitoExtension.class)
 class OrderQueryServiceTest {
@@ -41,36 +43,41 @@ class OrderQueryServiceTest {
 
     @Mock
     private OrderRepository orderRepository;
+    @Mock
+    private OrderStatusEventRepository orderStatusEventRepository;
 
     private OrderQueryService orderQueryService;
 
     @BeforeEach
     void setUp() {
-        orderQueryService = new OrderQueryService(orderRepository);
+        orderQueryService = new OrderQueryService(orderRepository, orderStatusEventRepository);
     }
 
     @Test
     void listFiltersByStatusForCurrentUser() {
         Order order = ownedOrder(CheckoutOrderFactory.ORDER_PAID);
-        when(orderRepository.findByUser_IdAndStatus(eq(OWNER_ID), eq("paid"), any(Pageable.class)))
+        when(orderRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(order), PageRequest.of(0, 20), 1));
+        when(orderStatusEventRepository.findByOrder_IdInOrderByOccurredAtAscIdAsc(any()))
+                .thenReturn(List.of());
 
-        OrderListResponse response = orderQueryService.list(OWNER_ID, "paid", OrderSort.DATE_DESC, 0, 20);
+        OrderListResponse response = orderQueryService.list(
+                OWNER_ID, "paid", OrderSort.DATE_DESC, null, null, 0, 20);
 
         assertThat(response.items()).hasSize(1);
         assertThat(response.totalItems()).isEqualTo(1);
-        verify(orderRepository).findByUser_IdAndStatus(eq(OWNER_ID), eq("paid"), any(Pageable.class));
+        verify(orderRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
     void listDefaultsToDateDescendingAndClampsSize() {
-        when(orderRepository.findByUser_Id(eq(OWNER_ID), any(Pageable.class)))
+        when(orderRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 50), 0));
 
-        orderQueryService.list(OWNER_ID, null, null, 0, 200);
+        orderQueryService.list(OWNER_ID, null, null, null, null, 0, 200);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(orderRepository).findByUser_Id(eq(OWNER_ID), captor.capture());
+        verify(orderRepository).findAll(any(Specification.class), captor.capture());
         Pageable pageable = captor.getValue();
         assertThat(pageable.getPageSize()).isEqualTo(50);
         assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -80,6 +87,8 @@ class OrderQueryServiceTest {
     void pendingTimelineHasSingleEntryAndIsCancellable() {
         Order order = ownedOrder(CheckoutOrderFactory.ORDER_PENDING);
         when(orderRepository.findWithDetailGraphById(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(BigInteger.TEN))
+                .thenReturn(List.of());
 
         OrderResponse response = orderQueryService.get(OWNER_ID, BigInteger.TEN);
 
@@ -93,10 +102,12 @@ class OrderQueryServiceTest {
     void paidTimelineAddsCurrentStatusWhenUpdatedAtDiffers() {
         Order order = ownedOrder(CheckoutOrderFactory.ORDER_PAID);
         when(orderRepository.findWithDetailGraphById(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(BigInteger.TEN))
+                .thenReturn(List.of());
 
         OrderResponse response = orderQueryService.get(OWNER_ID, BigInteger.TEN);
 
-        assertThat(response.cancellable()).isFalse();
+        assertThat(response.cancellable()).isTrue();
         assertThat(response.statusUpdates()).hasSize(2);
         assertThat(response.statusUpdates().get(1).status()).isEqualTo("paid");
         assertThat(response.statusUpdates().get(1).occurredAt()).isEqualTo(UPDATED);

@@ -29,4 +29,13 @@ public class PaymentQueueProperties {
 
     @NotBlank
     private String routingKey;
+
+    @NotBlank
+    private String orderQueueName;
+
+    @NotBlank
+    private String orderDlq;
+
+    @NotBlank
+    private String orderRoutingKey;
 }

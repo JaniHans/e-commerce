@@ -35,6 +35,7 @@ public class OrderPaymentSettlementService {
     public enum Outcome {
         APPLIED_PAID,
         APPLIED_FAILED,
+        APPLIED_REFUNDED,
         ALREADY_TERMINAL,
         IGNORED_RETRYABLE
     }
@@ -79,6 +80,8 @@ public class OrderPaymentSettlementService {
                 && CheckoutOrderFactory.PAYMENT_SUCCEEDED.equals(payment.getStatus());
         boolean alreadyFailed = CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
                 && CheckoutOrderFactory.PAYMENT_FAILED.equals(payment.getStatus());
+        boolean alreadyRefunded = CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
+                && CheckoutOrderFactory.PAYMENT_REFUNDED.equals(payment.getStatus());
 
         if (PaymentStatusMessage.SUCCEEDED.equals(message.status())) {
             if (alreadyPaid) {
@@ -97,13 +100,33 @@ public class OrderPaymentSettlementService {
                 log.info("Settlement ignored cancel; already paid [orderId={}]", order.getId());
                 return Outcome.ALREADY_TERMINAL;
             }
-            if (alreadyFailed) {
+            if (alreadyFailed || alreadyRefunded) {
                 log.info("Settlement no-op; already cancelled [orderId={}]", order.getId());
                 return Outcome.ALREADY_TERMINAL;
             }
             applyFailed(order, payment, message);
             cartService.restoreOrderItems(order);
             return Outcome.APPLIED_FAILED;
+        }
+
+        if (PaymentStatusMessage.REFUNDED.equals(message.status())) {
+            if (alreadyRefunded) {
+                log.info("Settlement no-op; already refunded [orderId={}]", order.getId());
+                return Outcome.ALREADY_TERMINAL;
+            }
+            if (alreadyFailed) {
+                log.info("Settlement no-op; already cancelled [orderId={}]", order.getId());
+                return Outcome.ALREADY_TERMINAL;
+            }
+            boolean unprocessed = CheckoutOrderFactory.ORDER_PENDING.equals(order.getStatus())
+                    || CheckoutOrderFactory.ORDER_PAID.equals(order.getStatus());
+            if (!unprocessed) {
+                log.info("Settlement ignored refund; order already processed [orderId={}, status={}]",
+                        order.getId(), order.getStatus());
+                return Outcome.ALREADY_TERMINAL;
+            }
+            applyRefunded(order, payment, message);
+            return Outcome.APPLIED_REFUNDED;
         }
 
         log.info("Retryable payment decline ignored [orderId={}, status={}]",
@@ -117,6 +140,7 @@ public class OrderPaymentSettlementService {
         payment.setUpdatedAt(now);
         order.setStatus(CheckoutOrderFactory.ORDER_PAID);
         order.setUpdatedAt(now);
+        order.addStatusEvent(CheckoutOrderFactory.ORDER_PAID, actor(message), now, null);
         log.info("Order marked paid [orderId={}, paymentIntentId={}, eventId={}]",
                 order.getId(), message.paymentIntentId(), message.eventId());
         eventPublisher.publishEvent(new OrderPlacedEvent(order.getId(), order.getStatus()));
@@ -128,10 +152,31 @@ public class OrderPaymentSettlementService {
         payment.setUpdatedAt(now);
         order.setStatus(CheckoutOrderFactory.ORDER_CANCELLED);
         order.setUpdatedAt(now);
+        order.addStatusEvent(CheckoutOrderFactory.ORDER_CANCELLED, actor(message), now, null);
         inventoryStockService.restoreForOrderItems(order.getOrderItems());
         log.info("Order cancelled after failed payment [orderId={}, paymentIntentId={}, eventId={}]",
                 order.getId(), message.paymentIntentId(), message.eventId());
         eventPublisher.publishEvent(new OrderPaymentFailedEvent(order.getId(), order.getStatus()));
+    }
+
+    private void applyRefunded(Order order, Payment payment, PaymentStatusMessage message) {
+        Instant now = Instant.now();
+        payment.setStatus(CheckoutOrderFactory.PAYMENT_REFUNDED);
+        payment.setUpdatedAt(now);
+        order.setStatus(CheckoutOrderFactory.ORDER_CANCELLED);
+        order.setUpdatedAt(now);
+        order.addStatusEvent(CheckoutOrderFactory.ORDER_CANCELLED, actor(message), now, "refunded");
+        inventoryStockService.restoreForOrderItems(order.getOrderItems());
+        log.info("Order refunded [orderId={}, paymentIntentId={}, eventId={}]",
+                order.getId(), message.paymentIntentId(), message.eventId());
+        eventPublisher.publishEvent(new OrderPaymentFailedEvent(order.getId(), order.getStatus()));
+    }
+
+    private static String actor(PaymentStatusMessage message) {
+        if (message.actor() == null || message.actor().isBlank()) {
+            return CheckoutOrderFactory.ACTOR_SYSTEM;
+        }
+        return message.actor();
     }
 
     /**

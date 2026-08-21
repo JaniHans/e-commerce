@@ -35,21 +35,27 @@ public class StripeWebhookService {
     static final String PAYMENT_INTENT_SUCCEEDED = "payment_intent.succeeded";
     static final String PAYMENT_INTENT_FAILED = "payment_intent.payment_failed";
     static final String PAYMENT_INTENT_CANCELED = "payment_intent.canceled";
+    static final String CHARGE_REFUNDED = "charge.refunded";
+    static final String REFUND_UPDATED = "refund.updated";
+    static final String REFUND_CREATED = "refund.created";
 
     private final StripeWebhookVerifier stripeWebhookVerifier;
     private final ProcessedStripeEventRepository processedStripeEventRepository;
     private final PaymentStatusPublisher paymentStatusPublisher;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
+    private final StripePaymentClient stripePaymentClient;
 
     public StripeWebhookService(
             StripeWebhookVerifier stripeWebhookVerifier,
             ProcessedStripeEventRepository processedStripeEventRepository,
             PaymentStatusPublisher paymentStatusPublisher,
-            OrderPaymentSettlementService orderPaymentSettlementService) {
+            OrderPaymentSettlementService orderPaymentSettlementService,
+            StripePaymentClient stripePaymentClient) {
         this.stripeWebhookVerifier = stripeWebhookVerifier;
         this.processedStripeEventRepository = processedStripeEventRepository;
         this.paymentStatusPublisher = paymentStatusPublisher;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
+        this.stripePaymentClient = stripePaymentClient;
     }
 
     /**
@@ -92,20 +98,63 @@ public class StripeWebhookService {
     }
 
     Optional<PaymentStatusMessage> toMessage(Event event) {
-        if (!isHandled(event.getType())) {
+        String type = event.getType();
+        if (isPaymentIntent(type)) {
+            PaymentIntent paymentIntent = paymentIntent(event);
+            String status = statusFor(type);
+            String failureCode = PaymentStatusMessage.SUCCEEDED.equals(status)
+                    ? null
+                    : PaymentDeclineMapper.toCode(StripePaymentClientImpl.declineCode(paymentIntent));
+            return Optional.of(new PaymentStatusMessage(
+                    event.getId(),
+                    orderId(paymentIntent),
+                    paymentIntent.getId(),
+                    status,
+                    failureCode
+            ));
+        }
+        if (isRefund(type)) {
+            return refundMessage(event);
+        }
+        return Optional.empty();
+    }
+
+    private Optional<PaymentStatusMessage> refundMessage(Event event) {
+        StripeObject stripeObject = dataObject(event);
+        BigInteger orderId = null;
+        String paymentIntentId = null;
+        if (stripeObject instanceof com.stripe.model.Refund refund) {
+            if (refund.getStatus() != null && !"succeeded".equals(refund.getStatus())) {
+                return Optional.empty();
+            }
+            paymentIntentId = refund.getPaymentIntent();
+            Map<String, String> metadata = refund.getMetadata();
+            String raw = metadata == null ? null : metadata.get(StripePaymentClientImpl.METADATA_ORDER_ID);
+            if (raw != null && !raw.isBlank()) {
+                try {
+                    orderId = new BigInteger(raw);
+                } catch (NumberFormatException ignored) {
+                    orderId = null;
+                }
+            }
+        } else if (stripeObject instanceof com.stripe.model.Charge charge) {
+            paymentIntentId = charge.getPaymentIntent();
+        } else {
             return Optional.empty();
         }
-        PaymentIntent paymentIntent = paymentIntent(event);
-        String status = statusFor(event.getType());
-        String failureCode = PaymentStatusMessage.SUCCEEDED.equals(status)
-                ? null
-                : PaymentDeclineMapper.toCode(StripePaymentClientImpl.declineCode(paymentIntent));
+        if (orderId == null && paymentIntentId != null && !paymentIntentId.isBlank()) {
+            orderId = stripePaymentClient.orderIdFromPaymentIntent(paymentIntentId);
+        }
+        if (orderId == null) {
+            log.info("Stripe refund webhook missing orderId [eventId={}, type={}]", event.getId(), event.getType());
+            return Optional.empty();
+        }
         return Optional.of(new PaymentStatusMessage(
                 event.getId(),
-                orderId(paymentIntent),
-                paymentIntent.getId(),
-                status,
-                failureCode
+                orderId,
+                paymentIntentId,
+                PaymentStatusMessage.REFUNDED,
+                null
         ));
     }
 
@@ -119,20 +168,30 @@ public class StripeWebhookService {
         return PaymentStatusMessage.FAILED;
     }
 
-    private static boolean isHandled(String type) {
+    private static boolean isPaymentIntent(String type) {
         return PAYMENT_INTENT_SUCCEEDED.equals(type)
                 || PAYMENT_INTENT_FAILED.equals(type)
                 || PAYMENT_INTENT_CANCELED.equals(type);
     }
 
+    private static boolean isRefund(String type) {
+        return CHARGE_REFUNDED.equals(type)
+                || REFUND_UPDATED.equals(type)
+                || REFUND_CREATED.equals(type);
+    }
+
     private static PaymentIntent paymentIntent(Event event) {
-        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
-        StripeObject stripeObject = deserializer.getObject()
-                .orElseGet(() -> deserializeUnsafe(deserializer));
+        StripeObject stripeObject = dataObject(event);
         if (stripeObject instanceof PaymentIntent paymentIntent) {
             return paymentIntent;
         }
         throw new IllegalStateException("Webhook event is not a PaymentIntent");
+    }
+
+    private static StripeObject dataObject(Event event) {
+        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+        return deserializer.getObject()
+                .orElseGet(() -> deserializeUnsafe(deserializer));
     }
 
     /**

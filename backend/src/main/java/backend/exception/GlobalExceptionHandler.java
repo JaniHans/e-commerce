@@ -114,6 +114,24 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    @ExceptionHandler(OrderNotRefundableException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail orderNotRefundable(OrderNotRefundableException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Order not refundable");
+        problemDetail.setProperty("code", OrderNotRefundableException.CODE);
+        return problemDetail;
+    }
+
+    @ExceptionHandler(OrderStatusConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail orderStatusConflict(OrderStatusConflictException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Order status conflict");
+        problemDetail.setProperty("code", OrderStatusConflictException.CODE);
+        return problemDetail;
+    }
+
     @ExceptionHandler(EmptyCartException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ProblemDetail emptyCart(EmptyCartException ex) {

@@ -121,6 +121,26 @@ class OrderPaymentSettlementServiceTest {
         verify(eventPublisher, never()).publishEvent(any(OrderPlacedEvent.class));
     }
 
+    @Test
+    void refundedAppliesOnceAndRestoresStockWithoutCart() {
+        Order order = pendingOrder();
+        order.setStatus(CheckoutOrderFactory.ORDER_PAID);
+        order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+
+        PaymentStatusMessage refunded = new PaymentStatusMessage(
+                "evt_r", BigInteger.TEN, "pi_1", PaymentStatusMessage.REFUNDED, null);
+        OrderPaymentSettlementService.Outcome first = settlementService.settle(refunded);
+        OrderPaymentSettlementService.Outcome second = settlementService.settle(refunded);
+
+        assertThat(first).isEqualTo(OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED);
+        assertThat(second).isEqualTo(OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL);
+        assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);
+        assertThat(order.getPayment().getStatus()).isEqualTo(CheckoutOrderFactory.PAYMENT_REFUNDED);
+        verify(inventoryStockService).restoreForOrderItems(order.getOrderItems());
+        verify(cartService, never()).restoreOrderItems(any());
+    }
+
     private static PaymentStatusMessage succeeded() {
         return new PaymentStatusMessage("evt_1", BigInteger.TEN, "pi_1", PaymentStatusMessage.SUCCEEDED, null);
     }

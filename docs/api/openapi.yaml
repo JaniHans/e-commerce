@@ -9,6 +9,7 @@ info:
     password recovery, two-factor authentication (login verify and account
     enrollment), public product catalog browsing (products, categories, facets),
     admin product management (create, bulk create, partial update, soft delete),
+    admin customer order management (`GET/PATCH /api/admin/orders`, refund),
     shopping carts (guest cookie or optional JWT, add/update/remove, subtotal,
     stock conflict 409), checkout (GET session prefill, POST pending order
     with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
@@ -56,11 +57,16 @@ tags:
     description: Stripe webhook callbacks authenticated by Stripe-Signature.
   - name: Orders
     description: >
-      Authenticated customer's order history, detail, and pending-only cancel.
-      Filters use `customer_order.status` and `created_at` only. Guest orders
-      are not listed here. Contact, shipping address, and `provider_reference`
-      are encrypted at rest; list/detail return decrypted shipping addresses
-      and never include the PaymentIntent id.
+      Authenticated customer's order history, detail, and cancel/refund for
+      unprocessed orders. Filters use `customer_order.status` and `created_at`.
+      Guest orders are not listed here. Contact, shipping address, and
+      `provider_reference` are encrypted at rest; list/detail return decrypted
+      shipping addresses and never include the PaymentIntent id.
+  - name: AdminOrders
+    description: >
+      ADMIN customer-order fulfilment. Lists every order (including guests),
+      unprocessed first, with status and date filters. Includes decrypted
+      contact for shipping. Never returns Stripe PaymentIntent ids.
   - name: Profile
     description: Customer profile and address operations.
   - name: Reviews
@@ -973,6 +979,7 @@ paths:
       description: >
         Returns the JWT subject's orders only (`user_id`). Guest checkout orders
         are not included. Optional `status` filters on `customer_order.status`.
+        Optional `from`/`to` filter `created_at` (ISO-8601 instant or `yyyy-MM-dd`).
         Optional `sort` is an allow-list (default `date_desc`). Page size is
         clamped to 50. Responses are not stored in shared caches.
         `payment.provider_reference` (Stripe PaymentIntent id) is never returned.
@@ -983,6 +990,8 @@ paths:
         - $ref: "#/components/parameters/Size"
         - $ref: "#/components/parameters/OrderStatusFilter"
         - $ref: "#/components/parameters/OrderSort"
+        - $ref: "#/components/parameters/OrderCreatedFrom"
+        - $ref: "#/components/parameters/OrderCreatedTo"
       responses:
         "200":
           description: Order page returned (`items` / `totalItems` / `totalPages`).
@@ -1023,14 +1032,13 @@ paths:
       tags: [Orders]
       operationId: cancelOrder
       x-implementation-status: implemented
-      summary: Cancel a pending order.
+      summary: Cancel an unprocessed order.
       description: >
-        Cancels only while status is `pending`. Paid, shipped, delivered, or
-        already cancelled orders return 409 with `code=ORDER_NOT_CANCELLABLE`.
-        Retrieves the Stripe PaymentIntent first: if it already succeeded, the
-        order is settled as paid and 409 is returned. Otherwise the PI is
-        cancelled, settlement applies `canceled` (stock restore), and the user
-        cart is restored. There is no Stripe refund in this operation.
+        Cancels while status is `pending` (PaymentIntent cancel, stock and cart
+        restore) or `paid` (Stripe refund, stock restore, no cart restore).
+        Shipped, delivered, or already cancelled orders return 409 with
+        `code=ORDER_NOT_CANCELLABLE`. If the PaymentIntent already succeeded
+        while the order is still pending, a refund is issued instead of 409.
         Wrong owner or missing id is 404.
       security:
         - bearerAuth: []
@@ -1045,6 +1053,125 @@ paths:
                 $ref: "#/components/schemas/Order"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+  /api/admin/orders:
+    get:
+      tags: [AdminOrders]
+      operationId: adminListOrders
+      x-implementation-status: implemented
+      summary: List all customer orders for admin fulfilment.
+      description: >
+        ADMIN only. Includes guest checkout orders. Default sort is unprocessed
+        first (`pending` and `paid`), then `created_at` descending. Optional
+        `status`, `from`, and `to` filters. Page size is clamped to 50.
+        Responses are not stored in shared caches.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/OrderStatusFilter"
+        - $ref: "#/components/parameters/OrderCreatedFrom"
+        - $ref: "#/components/parameters/OrderCreatedTo"
+      responses:
+        "200":
+          description: Admin order page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+  /api/admin/orders/{orderId}:
+    get:
+      tags: [AdminOrders]
+      operationId: adminGetOrder
+      x-implementation-status: implemented
+      summary: Get one customer order for admin fulfilment.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Admin order detail including decrypted contact.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+    patch:
+      tags: [AdminOrders]
+      operationId: adminPatchOrder
+      x-implementation-status: implemented
+      summary: Update order fulfilment status.
+      description: >
+        Allow-listed transitions: pending to cancelled, paid to shipped,
+        shipped to delivered. Paid to cancelled uses the refund path.
+        Invalid transitions return 409 `ORDER_STATUS_CONFLICT`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminOrderPatch"
+      responses:
+        "200":
+          description: Order updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+  /api/admin/orders/{orderId}/refund:
+    post:
+      tags: [AdminOrders]
+      operationId: adminRefundOrder
+      x-implementation-status: implemented
+      summary: Refund a paid unprocessed order.
+      description: >
+        Issues a Stripe refund when status is `paid`. Stock is restored.
+        Other statuses return 409 `ORDER_NOT_REFUNDABLE`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order refunded (`status=cancelled`, payment `refunded`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
         "409":
@@ -1394,6 +1521,20 @@ components:
         type: string
         enum: [date_desc, date_asc, status_asc, status_desc]
         default: date_desc
+    OrderCreatedFrom:
+      name: from
+      in: query
+      required: false
+      description: Inclusive created-at start (`yyyy-MM-dd` or ISO-8601 instant).
+      schema:
+        type: string
+    OrderCreatedTo:
+      name: to
+      in: query
+      required: false
+      description: Inclusive created-at end (`yyyy-MM-dd` or ISO-8601 instant).
+      schema:
+        type: string
   responses:
     BadRequestProblem:
       description: Malformed request, invalid JSON, invalid parameter, or validation failure.
@@ -2168,7 +2309,7 @@ components:
           description: Stored provider after checkout is `stripe` for card payments.
         paymentStatus:
           type: string
-          enum: [pending, succeeded, failed]
+          enum: [pending, succeeded, failed, refunded]
         createdAt:
           type: string
           format: date-time
@@ -2180,14 +2321,16 @@ components:
         statusUpdates:
           type: array
           description: >
-            Derived timeline (no extra table): always `{ pending, createdAt }`.
-            When the current status is not pending and `updatedAt` differs from
-            `createdAt`, a second entry `{ currentStatus, updatedAt }` is added.
+            Timeline from `order_status_event`. Falls back to derived timestamps
+            when no event rows are loaded.
           items:
             $ref: "#/components/schemas/OrderStatusUpdate"
         cancellable:
           type: boolean
-          description: True only while `status` is `pending`.
+          description: True while `status` is `pending` or `paid`.
+        trackingNumber:
+          type: string
+          description: Carrier tracking id when the admin has shipped the order.
       description: >
         Public order payload. Contact, shipping address, and `provider_reference`
         are encrypted at rest. The API returns the decrypted shipping address.
@@ -2237,6 +2380,116 @@ components:
           type: integer
         totalPages:
           type: integer
+    AdminOrderListResponse:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOrderSummary"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+    AdminOrderSummary:
+      type: object
+      required: [id, status, createdAt, total, customerEmail, customerName, guest, paymentStatus, cancellable, refundable]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+        status:
+          type: string
+          enum: [pending, paid, shipped, delivered, cancelled]
+        createdAt:
+          type: string
+          format: date-time
+        total:
+          type: number
+          format: double
+        customerEmail:
+          type: string
+        customerName:
+          type: string
+        guest:
+          type: boolean
+        paymentStatus:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        cancellable:
+          type: boolean
+        refundable:
+          type: boolean
+        trackingNumber:
+          type: string
+    AdminOrderDetail:
+      type: object
+      required: [id, status, items, subtotal, shippingAmount, total, shippingAddress, paymentMethod, paymentStatus, createdAt, statusUpdates, cancellable, refundable, customerEmail, customerFirstName, customerLastName, customerPhone, guest]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+        status:
+          type: string
+          enum: [pending, paid, shipped, delivered, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        subtotal:
+          type: number
+          format: double
+        shippingAmount:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddress"
+        paymentMethod:
+          type: string
+        paymentStatus:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        createdAt:
+          type: string
+          format: date-time
+        statusUpdates:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderStatusUpdate"
+        cancellable:
+          type: boolean
+        refundable:
+          type: boolean
+        trackingNumber:
+          type: string
+        customerEmail:
+          type: string
+        customerFirstName:
+          type: string
+        customerLastName:
+          type: string
+        customerPhone:
+          type: string
+        guest:
+          type: boolean
+    AdminOrderPatch:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [cancelled, shipped, delivered]
+        trackingNumber:
+          type: string
+          maxLength: 64
     Profile:
       type: object
       properties:

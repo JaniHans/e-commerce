@@ -39,6 +39,9 @@ class StripeWebhookServiceTest {
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
 
+    @Mock
+    private StripePaymentClient stripePaymentClient;
+
     @InjectMocks
     private StripeWebhookService stripeWebhookService;
 
@@ -124,18 +127,49 @@ class StripeWebhookServiceTest {
         verify(orderPaymentSettlementService, never()).settle(any());
     }
 
+    @Test
+    void succeededRefundEventIsSettledAsRefunded() {
+        com.stripe.model.Refund refund = Mockito.mock(com.stripe.model.Refund.class);
+        when(refund.getStatus()).thenReturn("succeeded");
+        when(refund.getPaymentIntent()).thenReturn("pi_42");
+        when(refund.getMetadata()).thenReturn(Map.of("orderId", "42"));
+        Event event = event("evt_ref", StripeWebhookService.REFUND_UPDATED, refund, true);
+        when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
+        when(processedStripeEventRepository.findByEventId("evt_ref")).thenReturn(Optional.empty());
+        when(processedStripeEventRepository.saveAndFlush(any(ProcessedStripeEvent.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED);
+
+        boolean published = stripeWebhookService.handle("payload", "sig");
+
+        assertThat(published).isTrue();
+        ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
+        verify(orderPaymentSettlementService).settle(captor.capture());
+        assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.REFUNDED);
+        assertThat(captor.getValue().orderId()).isEqualByComparingTo(BigInteger.valueOf(42));
+    }
+
     private static Event event(String id, String type, PaymentIntent paymentIntent, boolean typedObjectPresent) {
+        return event(id, type, (com.stripe.model.StripeObject) paymentIntent, typedObjectPresent);
+    }
+
+    private static Event event(
+            String id,
+            String type,
+            com.stripe.model.StripeObject stripeObject,
+            boolean typedObjectPresent) {
         Event event = Mockito.mock(Event.class);
         EventDataObjectDeserializer deserializer = Mockito.mock(EventDataObjectDeserializer.class);
         when(event.getId()).thenReturn(id);
         when(event.getType()).thenReturn(type);
         when(event.getDataObjectDeserializer()).thenReturn(deserializer);
         if (typedObjectPresent) {
-            when(deserializer.getObject()).thenReturn(Optional.of(paymentIntent));
+            when(deserializer.getObject()).thenReturn(Optional.of(stripeObject));
         } else {
             when(deserializer.getObject()).thenReturn(Optional.empty());
             try {
-                when(deserializer.deserializeUnsafe()).thenReturn(paymentIntent);
+                when(deserializer.deserializeUnsafe()).thenReturn(stripeObject);
             } catch (EventDataObjectDeserializationException exception) {
                 throw new IllegalStateException(exception);
             }

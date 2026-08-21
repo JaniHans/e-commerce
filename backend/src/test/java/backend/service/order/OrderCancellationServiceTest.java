@@ -3,6 +3,7 @@ package backend.service.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -15,7 +16,9 @@ import backend.entity.User;
 import backend.exception.OrderNotCancellableException;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.PaymentStatusMessage;
+import backend.messaging.PaymentStatusPublisher;
 import backend.repository.OrderRepository;
+import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.inventory.InventoryStockService;
 import backend.service.payment.OrderPaymentSettlementService;
@@ -24,6 +27,7 @@ import backend.service.payment.StripePaymentIntent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,9 +46,13 @@ class OrderCancellationServiceTest {
     @Mock
     private OrderRepository orderRepository;
     @Mock
+    private OrderStatusEventRepository orderStatusEventRepository;
+    @Mock
     private StripePaymentClient stripePaymentClient;
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
+    @Mock
+    private PaymentStatusPublisher paymentStatusPublisher;
     @Mock
     private InventoryStockService inventoryStockService;
 
@@ -54,8 +62,10 @@ class OrderCancellationServiceTest {
     void setUp() {
         orderCancellationService = new OrderCancellationService(
                 orderRepository,
+                orderStatusEventRepository,
                 stripePaymentClient,
-                orderPaymentSettlementService);
+                orderPaymentSettlementService,
+                paymentStatusPublisher);
     }
 
     @Test
@@ -68,6 +78,7 @@ class OrderCancellationServiceTest {
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
                 .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
         when(orderRepository.findWithDetailGraphById(ORDER_ID)).thenReturn(Optional.of(cancelled));
+        when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(ORDER_ID)).thenReturn(List.of());
 
         OrderResponse response = orderCancellationService.cancel(OWNER_ID, ORDER_ID);
 
@@ -75,35 +86,59 @@ class OrderCancellationServiceTest {
         ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
         verify(orderPaymentSettlementService).settle(captor.capture());
         assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.CANCELED);
+        verify(paymentStatusPublisher).publish(any(PaymentStatusMessage.class));
         verifyNoInteractions(inventoryStockService);
         assertThat(response.status()).isEqualTo("cancelled");
         assertThat(response.cancellable()).isFalse();
     }
 
     @Test
-    void succeededPaymentIntentSettlesPaidAndRejectsCancel() {
+    void succeededPaymentIntentRefundsInsteadOfRejecting() {
         Order pending = ownedPending("pi_paid");
+        Order cancelled = ownedCancelled();
+        cancelled.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_REFUNDED);
         when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(pending));
         when(stripePaymentClient.retrievePaymentIntent("pi_paid"))
                 .thenReturn(new StripePaymentIntent("pi_paid", null, "succeeded"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
-                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_PAID);
+                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED);
+        when(orderRepository.findWithDetailGraphById(ORDER_ID)).thenReturn(Optional.of(cancelled));
+        when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(ORDER_ID)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> orderCancellationService.cancel(OWNER_ID, ORDER_ID))
-                .isInstanceOf(OrderNotCancellableException.class);
+        OrderResponse response = orderCancellationService.cancel(OWNER_ID, ORDER_ID);
 
+        verify(stripePaymentClient).createRefund(eq("pi_paid"), eq(ORDER_ID), eq("refund-" + ORDER_ID));
+        verify(stripePaymentClient, never()).cancelPaymentIntent(any());
         ArgumentCaptor<PaymentStatusMessage> captor = ArgumentCaptor.forClass(PaymentStatusMessage.class);
         verify(orderPaymentSettlementService).settle(captor.capture());
-        assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.SUCCEEDED);
-        verify(stripePaymentClient, never()).cancelPaymentIntent(any());
-        verifyNoInteractions(inventoryStockService);
+        assertThat(captor.getValue().status()).isEqualTo(PaymentStatusMessage.REFUNDED);
+        assertThat(response.status()).isEqualTo("cancelled");
     }
 
     @Test
-    void nonPendingOrderIsNotCancellable() {
+    void paidOrderIsRefunded() {
         Order paid = ownedPending("pi_done");
         paid.setStatus(CheckoutOrderFactory.ORDER_PAID);
+        paid.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+        Order cancelled = ownedCancelled();
+        cancelled.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_REFUNDED);
         when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(paid));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED);
+        when(orderRepository.findWithDetailGraphById(ORDER_ID)).thenReturn(Optional.of(cancelled));
+        when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(ORDER_ID)).thenReturn(List.of());
+
+        OrderResponse response = orderCancellationService.cancel(OWNER_ID, ORDER_ID);
+
+        verify(stripePaymentClient).createRefund(eq("pi_done"), eq(ORDER_ID), eq("refund-" + ORDER_ID));
+        assertThat(response.status()).isEqualTo("cancelled");
+    }
+
+    @Test
+    void shippedOrderIsNotCancellable() {
+        Order shipped = ownedPending("pi_done");
+        shipped.setStatus(CheckoutOrderFactory.ORDER_SHIPPED);
+        when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(shipped));
 
         assertThatThrownBy(() -> orderCancellationService.cancel(OWNER_ID, ORDER_ID))
                 .isInstanceOf(OrderNotCancellableException.class);

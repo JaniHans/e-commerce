@@ -38,6 +38,7 @@ function normalizeOrder(raw: Order): Order {
         })),
         statusUpdates: raw.statusUpdates ?? [],
         cancellable: Boolean(raw.cancellable),
+        trackingNumber: raw.trackingNumber ?? null,
     };
 }
 

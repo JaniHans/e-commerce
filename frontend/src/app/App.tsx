@@ -23,6 +23,8 @@ import TwoFactorSetupPage from "../pages/TwoFactorSetupPage.tsx";
 import AccountSecurityPage from "../pages/AccountSecurityPage.tsx";
 import OrdersPage from "../pages/account/OrdersPage.tsx";
 import OrderDetailPage from "../pages/account/OrderDetailPage.tsx";
+import AdminOrdersPage from "../pages/admin/orders/AdminOrdersPage.tsx";
+import AdminOrderDetailPage from "../pages/admin/orders/AdminOrderDetailPage.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -57,6 +59,22 @@ function App() {
                 element={
                     <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
                         <AdminPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/orders"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminOrdersPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/orders/:orderId"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminOrderDetailPage/>
                     </PrivateRoute>
                 }
             ></Route>

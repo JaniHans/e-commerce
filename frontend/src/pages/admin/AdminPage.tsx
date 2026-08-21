@@ -27,7 +27,12 @@ const ADMIN_PANELS: readonly AdminPanel[] = [
         description: "Create, edit, and soft-delete catalog products.",
         href: "/admin/products",
     },
-    { id: "orders", title: "Orders", description: "Review and update customer order status." },
+    {
+        id: "orders",
+        title: "Orders",
+        description: "Review and update customer order status.",
+        href: "/admin/orders",
+    },
     { id: "users", title: "Users", description: "Manage accounts, roles, and access." },
 ] as const;
 

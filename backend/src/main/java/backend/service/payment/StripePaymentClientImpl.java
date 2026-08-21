@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.util.Map;
 
 /**
  * Stripe Java SDK adapter. Only PaymentIntent id, status, client secret,
@@ -91,6 +92,41 @@ public class StripePaymentClientImpl implements StripePaymentClient {
             }
             log.error("Stripe PaymentIntent cancel failed for paymentIntentId={}", paymentIntentId, exception);
             throw StripeExceptionMapper.map(exception);
+        }
+    }
+
+    @Override
+    public void createRefund(String paymentIntentId, BigInteger orderId, String idempotencyKey) {
+        try {
+            com.stripe.param.RefundCreateParams params = com.stripe.param.RefundCreateParams.builder()
+                    .setPaymentIntent(paymentIntentId)
+                    .putMetadata(METADATA_ORDER_ID, orderId.toString())
+                    .build();
+            stripeClient.v1().refunds().create(params, requestOptions(idempotencyKey));
+            log.info("Created Stripe refund for orderId={} paymentIntentId={}", orderId, paymentIntentId);
+        } catch (StripeException exception) {
+            log.error("Stripe refund failed for orderId={} paymentIntentId={}", orderId, paymentIntentId, exception);
+            throw StripeExceptionMapper.map(exception);
+        }
+    }
+
+    @Override
+    public BigInteger orderIdFromPaymentIntent(String paymentIntentId) {
+        try {
+            PaymentIntent paymentIntent = stripeClient.v1().paymentIntents()
+                    .retrieve(paymentIntentId, requestOptions(null));
+            Map<String, String> metadata = paymentIntent.getMetadata();
+            String raw = metadata == null ? null : metadata.get(METADATA_ORDER_ID);
+            if (raw == null || raw.isBlank()) {
+                return null;
+            }
+            return new BigInteger(raw);
+        } catch (StripeException exception) {
+            log.error("Stripe PaymentIntent metadata lookup failed for paymentIntentId={}",
+                    paymentIntentId, exception);
+            throw StripeExceptionMapper.map(exception);
+        } catch (NumberFormatException exception) {
+            return null;
         }
     }
 

@@ -38,6 +38,8 @@ export type OrderListResponse = {
 export type OrderListParams = {
     status?: OrderStatus | "";
     sort?: OrderSort;
+    from?: string;
+    to?: string;
     page?: number;
     size?: number;
 };

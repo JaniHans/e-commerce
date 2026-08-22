@@ -63,7 +63,7 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/account/2fa/**").hasAnyAuthority("USER", "ADMIN");
                     auth.requestMatchers(HttpMethod.POST, "/api/payments/webhooks/stripe").permitAll();
                     auth.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
-                    auth.requestMatchers("/api/profile/**", "/api/orders/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
+                    auth.requestMatchers("/api/profile", "/api/profile/**", "/api/orders/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();
                 })
                 .oauth2Login(oauth2 -> oauth2

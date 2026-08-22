@@ -15,11 +15,13 @@ import backend.config.StripeProperties;
 import backend.dto.checkout.CheckoutRequest;
 import backend.dto.checkout.OrderResponse;
 import backend.dto.checkout.ShippingAddressRequest;
+import backend.entity.Address;
 import backend.entity.Cart;
 import backend.entity.CartItem;
 import backend.entity.Order;
 import backend.entity.Payment;
 import backend.entity.Product;
+import backend.entity.Profile;
 import backend.entity.User;
 import backend.exception.AddressValidationRejectedException;
 import backend.exception.EmptyCartException;
@@ -293,6 +295,42 @@ class CheckoutServiceTest {
         assertThat(session.prefill().lastName()).isEmpty();
         assertThat(session.prefill().shippingAddress().street()).isEmpty();
         assertThat(session.paymentCurrency()).isEqualTo("eur");
+    }
+
+    @Test
+    void getSessionPrefillsNameAndAddressWhenProfileRowsExist() {
+        UUID userId = UUID.randomUUID();
+        authenticate(userId);
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("shopper@example.test");
+        Profile profile = new Profile();
+        profile.setFirstName("Ada");
+        profile.setLastName("Lovelace");
+        user.setProfile(profile);
+        Address address = new Address();
+        address.setStreet("Narva mnt 1");
+        address.setCity("Tallinn");
+        address.setState("Harju");
+        address.setZipCode("10117");
+        address.setCountry("EE");
+        address.setPhoneNumber("+3725550000");
+        user.setAddress(address);
+        Cart cart = cartWithMug(1);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(cartService.requireCart(request, response)).thenReturn(cart);
+        when(cartService.toResponse(cart)).thenReturn(new backend.dto.cart.CartResponse(
+                cart.getId(), List.of(), BigDecimal.ZERO));
+
+        var session = checkoutService.getSession(request, response);
+
+        assertThat(session.prefill().email()).isEqualTo("shopper@example.test");
+        assertThat(session.prefill().firstName()).isEqualTo("Ada");
+        assertThat(session.prefill().lastName()).isEqualTo("Lovelace");
+        assertThat(session.prefill().phone()).isEqualTo("+3725550000");
+        assertThat(session.prefill().shippingAddress().street()).isEqualTo("Narva mnt 1");
+        assertThat(session.prefill().shippingAddress().postalCode()).isEqualTo("10117");
+        assertThat(session.prefill().shippingAddress().country()).isEqualTo("EE");
     }
 
     @Test

@@ -23,6 +23,7 @@ import TwoFactorSetupPage from "../pages/TwoFactorSetupPage.tsx";
 import AccountSecurityPage from "../pages/AccountSecurityPage.tsx";
 import OrdersPage from "../pages/account/OrdersPage.tsx";
 import OrderDetailPage from "../pages/account/OrderDetailPage.tsx";
+import ProfilePage from "../pages/account/ProfilePage.tsx";
 import AdminOrdersPage from "../pages/admin/orders/AdminOrdersPage.tsx";
 import AdminOrderDetailPage from "../pages/admin/orders/AdminOrderDetailPage.tsx";
 
@@ -47,6 +48,7 @@ function App() {
             <Route path="/account/security" element={<PrivateRoute><AccountSecurityPage/></PrivateRoute>}></Route>
             <Route path="/account/orders" element={<PrivateRoute><OrdersPage/></PrivateRoute>}></Route>
             <Route path="/account/orders/:orderId" element={<PrivateRoute><OrderDetailPage/></PrivateRoute>}></Route>
+            <Route path="/account/profile" element={<PrivateRoute><ProfilePage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/checkout" element={<CheckoutPage/>}></Route>
             <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage/>}></Route>

@@ -15,9 +15,12 @@ info:
     with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
     Stripe webhooks (`POST /api/payments/webhooks/stripe`), JWT order history
     (`GET /api/orders`, `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/cancel`),
-    and Google Address Validation. Contact details, shipping address snapshots, and
-    payment `provider_reference` are encrypted at rest; the API returns decrypted
-    shipping addresses and never exposes the PaymentIntent id. Each product has one
+    Google Address Validation, and the authenticated customer profile
+    (`GET/PUT /api/profile`). Contact details, shipping address snapshots,
+    payment `provider_reference`, guest identity, and registered-user
+    `profile` / `address` PII are encrypted at rest; the API returns decrypted
+    shipping addresses and never exposes the PaymentIntent id. Passwords and
+    session tokens remain hashed (BCrypt / SHA-256), not AES-encrypted. Each product has one
     image: admin write payloads use `imageKey` (S3 object key);
     read responses expose a ready-to-use `imageUrl`. There is no multipart image
     upload endpoint and no separate product-image resource table in the API.
@@ -1180,8 +1183,13 @@ paths:
     get:
       tags: [Profile]
       operationId: getProfile
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Get the current user's profile.
+      description: >
+        Returns the JWT subject's email, name, phone, and one saved address.
+        Missing profile or address rows yield empty strings (not 404). Password
+        material is never returned. Name and address PII is decrypted from
+        AES-GCM at rest. Responses use Cache-Control: no-store.
       security:
         - bearerAuth: []
       responses:
@@ -1193,13 +1201,20 @@ paths:
                 $ref: "#/components/schemas/Profile"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
     put:
       tags: [Profile]
       operationId: updateProfile
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Update the current user's profile.
+      description: >
+        Replaces email, first/last name, phone, and the single saved address
+        (`app_user.address`). Creates `profile` / `address` rows when missing.
+        Email or password changes require `currentPassword`. Password change
+        rotates the BCrypt hash and revokes all refresh tokens
+        (`passwordChanged=true`); OAuth-only accounts without a password
+        credential receive 400. Duplicate email returns 409. Does not call
+        Google Address Validation (checkout still does). Does not encrypt
+        `app_user.email` (login lookup). Name and address PII is encrypted at rest.
       security:
         - bearerAuth: []
       requestBody:
@@ -1207,7 +1222,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Profile"
+              $ref: "#/components/schemas/ProfileUpdate"
       responses:
         "200":
           description: Profile updated.
@@ -1219,8 +1234,8 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
-        "501":
-          $ref: "#/components/responses/NotImplementedProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
   /api/address:
     get:
       tags: [Profile]
@@ -2510,13 +2525,50 @@ components:
           maxLength: 64
     Profile:
       type: object
+      required: [email, firstName, lastName, phone, address, passwordChanged]
       properties:
+        email:
+          type: string
+          format: email
         firstName:
           type: string
         lastName:
           type: string
         phone:
           type: string
+        address:
+          $ref: "#/components/schemas/ShippingAddress"
+        passwordChanged:
+          type: boolean
+          description: True only after PUT rotated the password hash and revoked refresh tokens.
+    ProfileUpdate:
+      type: object
+      required: [email, firstName, lastName, phone, address]
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 7
+          maxLength: 64
+        firstName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 32
+        address:
+          $ref: "#/components/schemas/ShippingAddress"
+        currentPassword:
+          type: string
+          maxLength: 64
+          description: Required when email or password changes.
+        newPassword:
+          type: string
+          maxLength: 64
+          description: When present and non-blank, replaces the password hash.
     Address:
       type: object
       required: [id, line1, city, postalCode, country]

@@ -114,7 +114,7 @@ If Google is unreachable while validation is enabled, checkout returns HTTP 503 
 - `POST /api/orders/{orderId}/cancel` works only while the order is `pending`. Settlement restores stock (same path as pending-hold expiry); the user cart is restored afterwards. There is no Stripe refund. Other statuses return `409` with `code=ORDER_NOT_CANCELLABLE`.
 - Storefront: `/account/orders` (NavBar **Orders**). Guests stay on the checkout confirmation cookie; they cannot list or cancel through this API.
 
-Contact, shipping address, and `payment.provider_reference` are encrypted at rest with AES-256-GCM (`ORDER_DATA_ENCRYPTION_KEY`, same `openssl rand -base64 32` as JWT/2FA). The API returns decrypted shipping addresses; PaymentIntent ids never go to the client. PAN/CVV never reach this application. Guest account email/name in `guest_user` is not part of this encryption set.
+Contact, shipping address snapshots, `payment.provider_reference`, guest identity (`guest_user` email/name), and registered-user `profile` / `address` PII are encrypted at rest with AES-256-GCM (`ORDER_DATA_ENCRYPTION_KEY`, same `openssl rand -base64 32` as JWT/2FA). The API returns decrypted shipping addresses and profile fields; PaymentIntent ids never go to the client. PAN/CVV never reach this application. Passwords stay BCrypt hashes; refresh and reset tokens stay SHA-256 hashes. Account email (`app_user.email`) stays plaintext so login can look it up. Signed-in shoppers edit name, email, password, and one saved address at `/account/profile` (`GET/PUT /api/profile`); checkout prefill uses those rows.
 
 **Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
 

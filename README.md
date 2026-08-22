@@ -1,7 +1,7 @@
 # I Love Shopping
 
-`i-love-shopping` is a backend-first B2C e-commerce project. `i-love-shopping1` is the foundation. The whole project is being built in stages, starting with the core system: authentication, database design, product catalog structure, carts, orders, payments, and the supporting domain model needed for a larger storefront later.
-`i-love-shopping2 ` is the implementation of shopping experience for the customer, including carts, checkout options and handling payments safely, basically managing the customers orders from start to finish.
+`i-love-shopping` is a backend-first B2C e-commerce project. The whole project is being built in stages, starting with the core system: authentication, database design, product catalog structure, carts, orders, payments, and the supporting domain model needed for a larger storefront later. `i-love-shopping1` laid out the foundation. It implemented database structure and secure user account to support the entire functionality of the e-commerce site later.  
+`i-love-shopping2 ` is the implementation of shopping experience for the customer, including carts, checkout options and handling payments safely, managing the customers orders from start to finish.
 
 ## Prerequisites
 
@@ -27,40 +27,6 @@ Optional host development (not required to run the stack):
 - PostgreSQL
 - Docker Compose
 - Lombok
-
-## Docker-first quick start
-
-Host tools needed: Docker and Stripe CLI. Copy the env template, fill the three encryption secrets, then start everything:
-
-```powershell
-cp .env.example .env
-# set JWT_ACCESS_SECRET, TWO_FACTOR_ENCRYPTION_KEY, ORDER_DATA_ENCRYPTION_KEY
-.\start.ps1
-# or: docker compose up --build
-```
-
-```sh
-cp .env.example .env
-# set JWT_ACCESS_SECRET, TWO_FACTOR_ENCRYPTION_KEY, ORDER_DATA_ENCRYPTION_KEY
-./start.sh
-```
-
-If `.env` is missing, `start.ps1` / `start.sh` copies `.env.example` and exits so you can fill secrets.
-
-- Storefront: http://localhost:5173
-- API: http://localhost:8080
-- Mailpit (outbound email UI in Compose): http://localhost:8025
-- RabbitMQ management: http://localhost:15672
-
-In a second terminal, forward Stripe webhooks:
-
-```powershell
-stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe
-```
-
-Put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET` and restart the backend container if the secret changed.
-
-Compose runs PostgreSQL, RabbitMQ, Mailpit, the Spring Boot API, and an nginx-built frontend. Java and Node are not required on the host. Gmail SMTP is not required in Docker; Mailpit captures mail.
 
 ## Local Setup (optional host-dev)
 
@@ -231,12 +197,4 @@ OpenAPI specification: [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
 ## Deployment
 
-Run the same Compose stack used for review. Host prerequisites remain Docker and Stripe CLI.
-
-```powershell
-cp .env.example .env
-# fill secrets, Stripe keys, OAuth, and APP_CORS_ALLOWED_ORIGINS for the public frontend origin
-docker compose up --build -d
-```
-
-Set `CART_GUEST_COOKIE_SECURE=true` and HTTPS frontend origins in `APP_CORS_ALLOWED_ORIGINS` when the site is served over TLS. Do not put Stripe secret keys (`sk_`, `whsec_`) in `VITE_*` variables.
+TBD

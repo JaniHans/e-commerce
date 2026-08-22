@@ -1,6 +1,7 @@
 # I Love Shopping
 
-`i-love-shopping` is a backend-first B2C e-commerce project. It is being built in stages, starting with the core system: authentication, database design, product catalog structure, carts, orders, payments, and the supporting domain model needed for a larger storefront later.
+`i-love-shopping` is a backend-first B2C e-commerce project. `i-love-shopping1` is the foundation. The whole project is being built in stages, starting with the core system: authentication, database design, product catalog structure, carts, orders, payments, and the supporting domain model needed for a larger storefront later.
+`i-love-shopping2 ` is the implementation of shopping experience for the customer, including carts, checkout options and handling payments safely, basically managing the customers orders from start to finish.
 
 ## Prerequisites
 
@@ -184,18 +185,6 @@ Gateway timeout is returned as HTTP 503 with ProblemDetail `code=GATEWAY_TIMEOUT
 
 Management UI (Compose): `http://localhost:15672`. Local backend without Compose: `docker compose up -d postgres rabbitmq`.
 
-**Logging**:
-
-- `LOGGING_LEVEL_ROOT` — default `INFO`
-- `LOGGING_FILE_NAME` — rolling file, default `LOGS/application.log`
-- Requests log method, path, status, and duration only. Correlation id uses header `X-Correlation-Id` (also returned on the response). Do not log PAN, CVC, client secrets, or full email addresses.
-
-**Order confirmation email** (sent after payment succeeds) and **payment-failed email**:
-
-- `ORDER_CONFIRMATION_EMAIL_FROM`
-- `ORDER_CONFIRMATION_EMAIL_SUBJECT`
-- `ORDER_PAYMENT_FAILED_EMAIL_SUBJECT`
-- `ORDER_REFUND_EMAIL_SUBJECT`
 
 Local/non-prod profiles log the email instead of SMTP. Docker Compose routes SMTP to Mailpit (`http://localhost:8025`). Host-dev production profile can use Gmail SMTP as for password recovery.
 

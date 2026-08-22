@@ -14,6 +14,7 @@ import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.checkout.CheckoutOrderMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,8 +54,11 @@ public class AdminOrderQueryService {
     public AdminOrderListResponse list(String status, Instant from, Instant to, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        Page<Order> result = orderRepository.findAdminFiltered(
-                status, from, to, PageRequest.of(safePage, safeSize));
+        Specification<Order> spec = OrderRepository.hasStatus(status)
+                .and(OrderRepository.createdFrom(from))
+                .and(OrderRepository.createdTo(to))
+                .and(OrderRepository.unprocessedFirst());
+        Page<Order> result = orderRepository.findAllWithAdminGraph(spec, PageRequest.of(safePage, safeSize));
         List<AdminOrderSummaryResponse> items = result.getContent().stream()
                 .map(AdminOrderQueryService::toSummary)
                 .toList();

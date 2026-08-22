@@ -34,6 +34,7 @@ import backend.repository.GuestUserRepository;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
+import backend.security.RefreshTokenGenerator;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
 import backend.service.inventory.InventoryStockService;
@@ -88,6 +89,8 @@ class CheckoutServiceTest {
     private HttpServletRequest request;
     @Mock
     private HttpServletResponse response;
+    @Mock
+    private jakarta.persistence.EntityManager entityManager;
 
     private CheckoutService checkoutService;
     private CheckoutProperties checkoutProperties;
@@ -101,6 +104,9 @@ class CheckoutServiceTest {
         checkoutProperties.setAllowedCountries(List.of("EE", "FI"));
         checkoutProperties.setShippingStandardAmount(new BigDecimal("4.90"));
         checkoutProperties.setShippingExpressAmount(new BigDecimal("9.90"));
+        checkoutProperties.setGuestOrderCookieName("checkout_guest_order");
+        checkoutProperties.setGuestOrderTtlDays(2);
+        checkoutProperties.setGuestOrderCookieSecure(false);
         stripeProperties = new StripeProperties();
         stripeProperties.setSecretKey("sk_test_placeholder");
         stripeProperties.setCurrency("eur");
@@ -125,8 +131,9 @@ class CheckoutServiceTest {
                 stripePaymentClient,
                 orderPaymentSettlementService,
                 paymentStatusPublisher,
-                new CheckoutGuestOrderCookieService(),
-                checkoutHoldService
+                new CheckoutGuestOrderCookieService(checkoutProperties),
+                checkoutHoldService,
+                entityManager
         );
         SecurityContextHolder.clearContext();
     }
@@ -157,6 +164,8 @@ class CheckoutServiceTest {
         ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
         verify(orderRepository, org.mockito.Mockito.atLeastOnce()).save(orderCaptor.capture());
         assertThat(orderCaptor.getValue().getPayment().getProviderReference()).isEqualTo("pi_test");
+        String accessHash = lastSavedOrder.getCheckoutAccessTokenHash();
+        assertThat(accessHash).isNotBlank().isNotEqualTo("42");
         verify(cartService).clearLineItems(cart);
         verify(inventoryStockService).decrementForCartItems(cart.getCartItems());
         verify(orderPaymentSettlementService, never()).settle(any());
@@ -308,7 +317,7 @@ class CheckoutServiceTest {
     @Test
     void confirmPaymentMarksOrderPaidWhenStripeSucceeded() {
         Order order = pendingGuestOrder(BigInteger.valueOf(42), "pi_test");
-        bindGuestOrderCookie(BigInteger.valueOf(42));
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.valueOf(42))).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_test"))
                 .thenReturn(new StripePaymentIntent("pi_test", null, "succeeded"));
@@ -330,11 +339,31 @@ class CheckoutServiceTest {
     }
 
     @Test
+    void confirmPaymentDoesNotPublishWhenSettlementAlreadyApplied() {
+        Order order = pendingGuestOrder(BigInteger.valueOf(42), "pi_test");
+        bindGuestOrderCookie(order);
+        when(orderRepository.findById(BigInteger.valueOf(42))).thenReturn(Optional.of(order));
+        when(stripePaymentClient.retrievePaymentIntent("pi_test"))
+                .thenReturn(new StripePaymentIntent("pi_test", null, "succeeded"));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class))).thenAnswer(invocation -> {
+            order.setStatus(CheckoutOrderFactory.ORDER_PAID);
+            order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+            return OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL;
+        });
+
+        OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(42), request, response);
+
+        assertThat(result.status()).isEqualTo("paid");
+        verify(orderPaymentSettlementService).settle(any(PaymentStatusMessage.class));
+        verify(paymentStatusPublisher, never()).publish(any());
+    }
+
+    @Test
     void confirmPaymentIsIdempotentWhenAlreadyPaid() {
         Order order = pendingGuestOrder(BigInteger.valueOf(7), "pi_done");
         order.setStatus(CheckoutOrderFactory.ORDER_PAID);
         order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
-        bindGuestOrderCookie(BigInteger.valueOf(7));
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.valueOf(7))).thenReturn(Optional.of(order));
 
         OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(7), request, response);
@@ -348,7 +377,7 @@ class CheckoutServiceTest {
     @Test
     void confirmPaymentRejectsWhenStripeHasNotSucceeded() {
         Order order = pendingGuestOrder(BigInteger.TWO, "pi_open");
-        bindGuestOrderCookie(BigInteger.TWO);
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.TWO)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_open"))
                 .thenReturn(new StripePaymentIntent("pi_open", null, "requires_payment_method"));
@@ -365,7 +394,7 @@ class CheckoutServiceTest {
     @Test
     void confirmPaymentDoesNotCancelOnInsufficientFunds() {
         Order order = pendingGuestOrder(BigInteger.TEN, "pi_declined");
-        bindGuestOrderCookie(BigInteger.TEN);
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_declined"))
                 .thenReturn(new StripePaymentIntent("pi_declined", null, "requires_payment_method", "insufficient_funds"));
@@ -382,7 +411,7 @@ class CheckoutServiceTest {
     @Test
     void confirmPaymentSettlesCanceledPaymentIntent() {
         Order order = pendingGuestOrder(BigInteger.valueOf(8), "pi_canceled");
-        bindGuestOrderCookie(BigInteger.valueOf(8));
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.valueOf(8))).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_canceled"))
                 .thenReturn(new StripePaymentIntent("pi_canceled", null, "canceled"));
@@ -402,7 +431,7 @@ class CheckoutServiceTest {
         UUID userId = UUID.randomUUID();
         authenticate(userId);
         Order order = pendingGuestOrder(BigInteger.valueOf(11), "pi_guest_login");
-        bindGuestOrderCookie(BigInteger.valueOf(11));
+        bindGuestOrderCookie(order);
         when(orderRepository.findById(BigInteger.valueOf(11))).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_guest_login"))
                 .thenReturn(new StripePaymentIntent("pi_guest_login", null, "succeeded"));
@@ -425,6 +454,60 @@ class CheckoutServiceTest {
         assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.valueOf(3), request, response))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(stripePaymentClient, never()).retrievePaymentIntent(any());
+    }
+
+    @Test
+    void confirmPaymentRejectsGuestWhenCookieTokenIsWrong() {
+        Order order = pendingGuestOrder(BigInteger.valueOf(4), "pi_guest");
+        bindGuestOrderCookie(order);
+        byte[] otherBytes = RefreshTokenGenerator.refreshToken();
+        when(request.getCookies()).thenReturn(new Cookie[]{
+                new Cookie(checkoutProperties.getGuestOrderCookieName(),
+                        RefreshTokenGenerator.transportToken(otherBytes))
+        });
+        when(orderRepository.findById(BigInteger.valueOf(4))).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.valueOf(4), request, response))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(stripePaymentClient, never()).retrievePaymentIntent(any());
+    }
+
+    @Test
+    void confirmPaymentRejectsGuestWhenCookieIsOrderIdString() {
+        Order order = pendingGuestOrder(BigInteger.valueOf(5), "pi_guest");
+        byte[] tokenBytes = RefreshTokenGenerator.refreshToken();
+        order.setCheckoutAccessTokenHash(RefreshTokenGenerator.hashToken(tokenBytes));
+        when(request.getCookies()).thenReturn(new Cookie[]{
+                new Cookie(checkoutProperties.getGuestOrderCookieName(), order.getId().toString())
+        });
+        when(orderRepository.findById(BigInteger.valueOf(5))).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> checkoutService.confirmPayment(BigInteger.valueOf(5), request, response))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(stripePaymentClient, never()).retrievePaymentIntent(any());
+    }
+
+    @Test
+    void confirmPaymentAllowsOwnerWithoutCheckoutCookie() {
+        UUID userId = UUID.randomUUID();
+        authenticate(userId);
+        User user = new User();
+        user.setId(userId);
+        Order order = pendingGuestOrder(BigInteger.valueOf(6), "pi_owner");
+        order.setUser(user);
+        when(orderRepository.findById(BigInteger.valueOf(6))).thenReturn(Optional.of(order));
+        when(stripePaymentClient.retrievePaymentIntent("pi_owner"))
+                .thenReturn(new StripePaymentIntent("pi_owner", null, "succeeded"));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class))).thenAnswer(invocation -> {
+            order.setStatus(CheckoutOrderFactory.ORDER_PAID);
+            order.getPayment().setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
+            return OrderPaymentSettlementService.Outcome.APPLIED_PAID;
+        });
+
+        OrderResponse result = checkoutService.confirmPayment(BigInteger.valueOf(6), request, response);
+
+        assertThat(result.status()).isEqualTo("paid");
+        verify(stripePaymentClient).retrievePaymentIntent("pi_owner");
     }
 
     private void stubPersistedOrder() {
@@ -468,9 +551,13 @@ class CheckoutServiceTest {
         return order;
     }
 
-    private void bindGuestOrderCookie(BigInteger orderId) {
+    private void bindGuestOrderCookie(Order order) {
+        byte[] tokenBytes = RefreshTokenGenerator.refreshToken();
+        order.setCheckoutAccessTokenHash(RefreshTokenGenerator.hashToken(tokenBytes));
         when(request.getCookies()).thenReturn(new Cookie[]{
-                new Cookie(CheckoutGuestOrderCookieService.COOKIE_NAME, orderId.toString())
+                new Cookie(
+                        checkoutProperties.getGuestOrderCookieName(),
+                        RefreshTokenGenerator.transportToken(tokenBytes))
         });
     }
 

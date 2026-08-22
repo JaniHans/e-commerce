@@ -69,6 +69,12 @@ public class Order {
     @Column(name = "guest_cart_token")
     private UUID guestCartToken;
 
+    /**
+     * SHA-256 hash of the guest confirm cookie token. Null for signed-in orders.
+     */
+    @Column(name = "checkout_access_token_hash", length = 64)
+    private String checkoutAccessTokenHash;
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems = new ArrayList<>();
 

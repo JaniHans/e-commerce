@@ -235,6 +235,16 @@ class AuthControllerTest {
     }
 
     @Test
+    void loginMalformedJsonReturnsBadRequestProblemDetail() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{email:broken}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Malformed request body"))
+                .andExpect(jsonPath("$.detail").value("Malformed request body"));
+    }
+
+    @Test
     void loginAuthenticationFailureReturnsUnauthorizedProblemDetail() throws Exception {
         when(authService.login(any())).thenThrow(new BadCredentialsException("bad credentials"));
 

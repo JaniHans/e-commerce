@@ -1,7 +1,9 @@
 package backend.repository;
 
 import backend.entity.Order;
+import backend.service.checkout.CheckoutOrderFactory;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.criteria.Expression;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -18,7 +20,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface OrderRepository extends JpaRepository<Order, BigInteger>, JpaSpecificationExecutor<Order> {
+public interface OrderRepository extends JpaRepository<Order, BigInteger>,
+        JpaSpecificationExecutor<Order>,
+        OrderRepositoryCustom {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :id")
@@ -36,29 +40,6 @@ public interface OrderRepository extends JpaRepository<Order, BigInteger>, JpaSp
 
     @EntityGraph(attributePaths = {"orderItems", "orderItems.product", "payment", "shippingAddress", "user"})
     Page<Order> findAll(Specification<Order> spec, Pageable pageable);
-
-    @EntityGraph(attributePaths = {
-            "orderItems", "orderItems.product", "payment", "shippingAddress", "user", "customerDetails"
-    })
-    @Query(
-            value = """
-                    SELECT o FROM Order o
-                    WHERE (:status IS NULL OR o.status = :status)
-                      AND (:fromInstant IS NULL OR o.createdAt >= :fromInstant)
-                      AND (:toInstant IS NULL OR o.createdAt <= :toInstant)
-                    ORDER BY CASE WHEN o.status IN ('pending', 'paid') THEN 0 ELSE 1 END ASC, o.createdAt DESC
-                    """,
-            countQuery = """
-                    SELECT COUNT(o) FROM Order o
-                    WHERE (:status IS NULL OR o.status = :status)
-                      AND (:fromInstant IS NULL OR o.createdAt >= :fromInstant)
-                      AND (:toInstant IS NULL OR o.createdAt <= :toInstant)
-                    """)
-    Page<Order> findAdminFiltered(
-            @Param("status") String status,
-            @Param("fromInstant") Instant fromInstant,
-            @Param("toInstant") Instant toInstant,
-            Pageable pageable);
 
     @Query("""
             SELECT o.id FROM Order o
@@ -88,5 +69,27 @@ public interface OrderRepository extends JpaRepository<Order, BigInteger>, JpaSp
         return (root, query, cb) -> to == null
                 ? cb.conjunction()
                 : cb.lessThanOrEqualTo(root.get("createdAt"), to);
+    }
+
+    /**
+     * Unprocessed ({@code pending}/{@code paid}) first, then newest {@code createdAt}.
+     * Skips {@code orderBy} on count queries so pagination totals stay valid.
+     */
+    static Specification<Order> unprocessedFirst() {
+        return (root, query, cb) -> {
+            if (query != null && !isCountQuery(query.getResultType())) {
+                Expression<Object> bucket = cb.selectCase()
+                        .when(root.get("status").in(
+                                CheckoutOrderFactory.ORDER_PENDING,
+                                CheckoutOrderFactory.ORDER_PAID), 0)
+                        .otherwise(1);
+                query.orderBy(cb.asc(bucket), cb.desc(root.get("createdAt")));
+            }
+            return cb.conjunction();
+        };
+    }
+
+    private static boolean isCountQuery(Class<?> resultType) {
+        return resultType == Long.class || resultType == long.class;
     }
 }

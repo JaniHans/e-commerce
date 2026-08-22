@@ -53,7 +53,8 @@ public class AdminOrderCommandService {
     public AdminOrderDetailResponse patch(BigInteger orderId, AdminOrderPatchRequest request) {
         String target = normalizeStatus(request == null ? null : request.status());
         if (CheckoutOrderFactory.ORDER_CANCELLED.equals(target)) {
-            Order current = locked(orderId);
+            Order current = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
             if (CheckoutOrderFactory.ORDER_PENDING.equals(current.getStatus())) {
                 orderCancellationService.cancelAsAdmin(orderId);
             } else if (CheckoutOrderFactory.ORDER_PAID.equals(current.getStatus())) {

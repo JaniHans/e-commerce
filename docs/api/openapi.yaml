@@ -909,18 +909,17 @@ paths:
         consumer: paid on `succeeded`; cancelled + stock restore on terminal
         failure. Publishes a payment-status message after settlement.
         Idempotent when the order is already paid. Does not accept card
-        details. Guest or optional JWT, matching cart security.
-        Failed confirms return 402 with ProblemDetail `code`
+        details. Guests must send the checkout access cookie issued at
+        `POST /api/checkout`. Signed-in owners use Bearer JWT and do not
+        need the cookie. Failed confirms return 402 with ProblemDetail `code`
         (`INSUFFICIENT_FUNDS`, `INVALID_CARD`, `EXPIRED_CARD`). Stripe
         timeouts return 503 with `GATEWAY_TIMEOUT`.
       security:
         - bearerAuth: []
-        - cartGuestCookie: []
-        - {}
+        - checkoutGuestOrderCookie: []
       parameters:
         - $ref: "#/components/parameters/OrderId"
-        - $ref: "#/components/parameters/CartGuestHeader"
-        - $ref: "#/components/parameters/CartGuestCookie"
+        - $ref: "#/components/parameters/CheckoutGuestOrderCookie"
       responses:
         "200":
           description: Order paid.
@@ -1028,6 +1027,7 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
+  /api/orders/{orderId}/cancel:
     post:
       tags: [Orders]
       operationId: cancelOrder
@@ -1372,6 +1372,15 @@ components:
         Guest cart UUID token (HttpOnly). Optional when Bearer JWT is present.
         Example cookie name matches `.env.example` (`CART_GUEST_COOKIE_NAME`);
         the running app uses whatever that env var is set to.
+    checkoutGuestOrderCookie:
+      type: apiKey
+      in: cookie
+      name: checkout_guest_order
+      description: >
+        Guest checkout access token (HttpOnly). Issued on `POST /api/checkout`
+        for anonymous orders. Confirm compares SHA-256 of this value to
+        `customer_order.checkout_access_token_hash`. Example cookie name
+        matches `.env.example` (`CHECKOUT_GUEST_ORDER_COOKIE_NAME`).
   parameters:
     RefreshCookie:
       name: refresh
@@ -1424,6 +1433,15 @@ components:
       schema:
         type: string
         format: uuid
+    CheckoutGuestOrderCookie:
+      name: checkout_guest_order
+      in: cookie
+      required: false
+      description: >
+        Guest checkout access token as HttpOnly cookie. Parameter name shown
+        is the `.env.example` value of `CHECKOUT_GUEST_ORDER_COOKIE_NAME`.
+      schema:
+        type: string
     OrderId:
       name: orderId
       in: path

@@ -54,7 +54,7 @@ class PendingOrderExpiryTaskTest {
     @Test
     void expireOneCancelsOpenIntentAndSettlesCanceled() {
         Order order = pendingOrder("pi_stale");
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_stale"))
                 .thenReturn(new StripePaymentIntent("pi_stale", null, "requires_payment_method"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
@@ -72,7 +72,7 @@ class PendingOrderExpiryTaskTest {
     @Test
     void expireOneSettlesPaidWhenStripeAlreadySucceeded() {
         Order order = pendingOrder("pi_paid");
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_paid"))
                 .thenReturn(new StripePaymentIntent("pi_paid", null, "succeeded"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
@@ -91,7 +91,7 @@ class PendingOrderExpiryTaskTest {
     void expireOneSkipsOrdersThatAreNoLongerPending() {
         Order order = pendingOrder("pi_done");
         order.setStatus(CheckoutOrderFactory.ORDER_PAID);
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
 
         expiryTask.expireOne(BigInteger.TEN);
 

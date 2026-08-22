@@ -1,5 +1,6 @@
 package backend.entity;
 
+import backend.security.crypto.EncryptedStringUserType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -11,6 +12,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
+import org.hibernate.annotations.Type;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -29,11 +31,17 @@ public class GuestUser  {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "first_name", length = 1024)
     private String firstName;
+
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "last_name", length = 1024)
     private String lastName;
 
     @Email
-    @Column(nullable = false)
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "email", nullable = false, length = 1024)
     private String email;
 
     private Instant createdAt;

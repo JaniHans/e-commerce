@@ -89,6 +89,36 @@ public class SmtpOrderConfirmationEmailService implements OrderConfirmationEmail
         }
     }
 
+    @Override
+    public void sendRefundConfirmation(String email, BigInteger orderId) {
+        String maskedRecipient = maskEmail(email);
+        log.info(
+                "Sending refund confirmation email from={} subject=\"{}\" to={} orderId={}",
+                orderConfirmationProperties.getEmailFrom(),
+                orderConfirmationProperties.getRefundEmailSubject(),
+                maskedRecipient,
+                orderId);
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(orderConfirmationProperties.getEmailFrom());
+        message.setTo(email);
+        message.setSubject(orderConfirmationProperties.getRefundEmailSubject());
+        message.setText("""
+                Your refund has been processed.
+
+                Order number: %s
+
+                The payment for this order was returned. Card details are never stored by this shop.
+                """.formatted(orderId));
+
+        try {
+            mailSender.send(message);
+            log.info("Refund confirmation email handed off to SMTP for to={} orderId={}", maskedRecipient, orderId);
+        } catch (MailException exception) {
+            log.error("Failed to send refund confirmation email to={} orderId={}", maskedRecipient, orderId, exception);
+        }
+    }
+
     private static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
             return "<none>";

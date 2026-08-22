@@ -18,4 +18,10 @@ public interface OrderConfirmationEmailService {
      * @param orderId cancelled order id
      */
     void sendPaymentFailed(String email, BigInteger orderId);
+
+    /**
+     * @param email   recipient from the order contact snapshot
+     * @param orderId refunded order id
+     */
+    void sendRefundConfirmation(String email, BigInteger orderId);
 }

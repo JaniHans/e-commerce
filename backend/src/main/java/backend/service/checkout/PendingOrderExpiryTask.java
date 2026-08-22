@@ -77,7 +77,7 @@ public class PendingOrderExpiryTask {
     }
 
     void expireOne(BigInteger orderId) {
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
+        Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null || !CheckoutOrderFactory.ORDER_PENDING.equals(order.getStatus())) {
             return;
         }

@@ -24,6 +24,11 @@ public class LoggingOrderConfirmationEmailService implements OrderConfirmationEm
         log.info("Local payment-failed email for to={} orderId={}", maskEmail(email), orderId);
     }
 
+    @Override
+    public void sendRefundConfirmation(String email, BigInteger orderId) {
+        log.info("Local refund confirmation email for to={} orderId={}", maskEmail(email), orderId);
+    }
+
     private static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
             return "<none>";

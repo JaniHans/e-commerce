@@ -16,6 +16,7 @@ import backend.service.checkout.CheckoutOrderMapper;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
+import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,18 +40,21 @@ public class OrderCancellationService {
     private final StripePaymentClient stripePaymentClient;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
     private final PaymentStatusPublisher paymentStatusPublisher;
+    private final EntityManager entityManager;
 
     public OrderCancellationService(
             OrderRepository orderRepository,
             OrderStatusEventRepository orderStatusEventRepository,
             StripePaymentClient stripePaymentClient,
             OrderPaymentSettlementService orderPaymentSettlementService,
-            PaymentStatusPublisher paymentStatusPublisher) {
+            PaymentStatusPublisher paymentStatusPublisher,
+            EntityManager entityManager) {
         this.orderRepository = orderRepository;
         this.orderStatusEventRepository = orderStatusEventRepository;
         this.stripePaymentClient = stripePaymentClient;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
         this.paymentStatusPublisher = paymentStatusPublisher;
+        this.entityManager = entityManager;
     }
 
     /**
@@ -95,6 +99,10 @@ public class OrderCancellationService {
     @Transactional
     public OrderResponse refund(BigInteger orderId, String actor) {
         Order order = locked(orderId);
+        if (alreadyRefunded(order)) {
+            refundOnStripe(order);
+            return mapped(orderId);
+        }
         if (!CheckoutOrderFactory.ORDER_PAID.equals(order.getStatus())) {
             log.info("Refund rejected; not paid [orderId={}, status={}]", orderId, order.getStatus());
             throw new OrderNotRefundableException();
@@ -112,6 +120,10 @@ public class OrderCancellationService {
         }
         if (CheckoutOrderFactory.ORDER_PAID.equals(status)) {
             applyPaidRefund(order, actor);
+            return;
+        }
+        if (alreadyRefunded(order)) {
+            refundOnStripe(order);
             return;
         }
         log.info("Cancel rejected; processed [orderId={}, status={}]", orderId, status);
@@ -143,13 +155,14 @@ public class OrderCancellationService {
                 null,
                 actor);
         OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
+        entityManager.clear();
         if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED
                 || outcome == OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL) {
             AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
             if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
                 return;
             }
-            if (CheckoutOrderFactory.ORDER_CANCELLED.equals(locked(orderId).getStatus())) {
+            if (CheckoutOrderFactory.ORDER_CANCELLED.equals(loadOrder(orderId).getStatus())) {
                 return;
             }
         }
@@ -161,9 +174,6 @@ public class OrderCancellationService {
         BigInteger orderId = order.getId();
         Payment payment = order.getPayment();
         String paymentIntentId = payment == null ? null : payment.getProviderReference();
-        if (paymentIntentId != null && !paymentIntentId.isBlank()) {
-            stripePaymentClient.createRefund(paymentIntentId, orderId, "refund-" + orderId);
-        }
         PaymentStatusMessage message = new PaymentStatusMessage(
                 "refund:" + orderId,
                 orderId,
@@ -172,24 +182,55 @@ public class OrderCancellationService {
                 null,
                 actor);
         OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
-        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED
-                || outcome == OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL) {
-            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
-            if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED) {
-                return;
-            }
-            Payment settledPayment = locked(orderId).getPayment();
-            if (settledPayment != null
-                    && CheckoutOrderFactory.PAYMENT_REFUNDED.equals(settledPayment.getStatus())) {
-                return;
-            }
+        entityManager.clear();
+        if (!settlementRefunded(orderId, outcome)) {
+            log.info("Refund rejected; settlement did not refund [orderId={}, outcome={}]", orderId, outcome);
+            throw new OrderNotRefundableException();
         }
-        log.info("Refund rejected; settlement did not refund [orderId={}, outcome={}]", orderId, outcome);
-        throw new OrderNotRefundableException();
+        AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
+        refundOnStripe(orderId, paymentIntentId);
+    }
+
+    private boolean settlementRefunded(BigInteger orderId, OrderPaymentSettlementService.Outcome outcome) {
+        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED) {
+            return true;
+        }
+        if (outcome != OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL) {
+            return false;
+        }
+        return alreadyRefunded(loadOrder(orderId));
+    }
+
+    private void refundOnStripe(Order order) {
+        Payment payment = order.getPayment();
+        refundOnStripe(order.getId(), payment == null ? null : payment.getProviderReference());
+    }
+
+    private void refundOnStripe(BigInteger orderId, String paymentIntentId) {
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            return;
+        }
+        try {
+            stripePaymentClient.createRefund(paymentIntentId, orderId, "refund-" + orderId);
+        } catch (RuntimeException exception) {
+            log.error("Stripe refund failed after settlement [orderId={}]", orderId, exception);
+            throw exception;
+        }
+    }
+
+    private static boolean alreadyRefunded(Order order) {
+        Payment payment = order.getPayment();
+        return CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
+                && payment != null
+                && CheckoutOrderFactory.PAYMENT_REFUNDED.equals(payment.getStatus());
     }
 
     private Order locked(BigInteger orderId) {
-        return orderRepository.findByIdForUpdate(orderId)
+        return loadOrder(orderId);
+    }
+
+    private Order loadOrder(BigInteger orderId) {
+        return orderRepository.findWithSettlementGraphById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 

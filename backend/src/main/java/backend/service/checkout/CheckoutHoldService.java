@@ -14,6 +14,7 @@ import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
+import backend.security.RefreshTokenGenerator;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
 import backend.service.inventory.InventoryStockService;
@@ -93,12 +94,18 @@ public class CheckoutHoldService {
         BigDecimal total = OrderTotals.total(subtotal, shippingAmount);
         User user = currentUser().orElse(null);
         Order order = checkoutOrderFactory.create(cart, normalized, user, shippingAmount, total);
+        String guestAccessToken = null;
+        if (user == null) {
+            byte[] tokenBytes = RefreshTokenGenerator.refreshToken();
+            guestAccessToken = RefreshTokenGenerator.transportToken(tokenBytes);
+            order.setCheckoutAccessTokenHash(RefreshTokenGenerator.hashToken(tokenBytes));
+        }
         Order saved = orderRepository.save(order);
         orderRepository.flush();
         inventoryStockService.decrementForCartItems(cart.getCartItems());
         cartService.clearLineItems(cart);
         log.info("Checkout hold created [orderId={}, cartId={}]", saved.getId(), cart.getId());
-        return new HeldCheckout(saved.getId(), total, saved.getUser() == null);
+        return new HeldCheckout(saved.getId(), total, saved.getUser() == null, guestAccessToken);
     }
 
     /**

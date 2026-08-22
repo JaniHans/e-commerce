@@ -23,4 +23,7 @@ public class OrderConfirmationProperties {
 
     @NotBlank
     private String paymentFailedEmailSubject;
+
+    @NotBlank
+    private String refundEmailSubject;
 }

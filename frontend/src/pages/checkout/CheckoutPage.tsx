@@ -7,10 +7,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import {
-    CardCvcElement,
-    CardExpiryElement,
-    CardNumberElement,
     Elements,
+    PaymentElement,
     useElements,
     useStripe,
 } from "@stripe/react-stripe-js";
@@ -33,29 +31,8 @@ const PLACEHOLDER_PUBLISHABLE_KEY = "pk_test_your_stripe_publishable_key";
 const STRIPE_LOAD_ERROR =
     "Payment form could not be loaded. Set a real VITE_STRIPE_PUBLISHABLE_KEY and rebuild the frontend.";
 
-const CARD_ELEMENT_OPTIONS = {
-    style: {
-        base: {
-            fontSize: "16px",
-            color: "#1c1917",
-            fontFamily: "inherit",
-            "::placeholder": {
-                color: "#a8a29e",
-            },
-        },
-        invalid: {
-            color: "#b91c1c",
-        },
-    },
-};
-
-const CARD_ELEMENT_CLASS =
-    "mt-1 min-h-[42px] w-full rounded-md border border-amber-200 bg-white px-3 py-2";
-
-type CardFieldComplete = {
-    number: boolean;
-    expiry: boolean;
-    cvc: boolean;
+const PAYMENT_ELEMENT_OPTIONS = {
+    layout: "tabs" as const,
 };
 
 /**
@@ -105,6 +82,7 @@ const RETRYABLE_PAYMENT_CODES = new Set([
     "INSUFFICIENT_FUNDS",
     "EXPIRED_CARD",
     "INVALID_CARD",
+    "PAYMENT_FAILED",
     "PAYMENT_INCOMPLETE",
     "GATEWAY_TIMEOUT",
 ]);
@@ -311,37 +289,11 @@ function CheckoutForm({
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-    const [cardFields, setCardFields] = useState<CardFieldComplete>({
-        number: false,
-        expiry: false,
-        cvc: false,
-    });
     const [pendingPayment, setPendingPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
-    const cardComplete = cardFields.number && cardFields.expiry && cardFields.cvc;
     const paymentLocked = Boolean(pendingPayment) || submitting;
 
     function update<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]): void {
         setForm((current) => ({ ...current, [key]: value }));
-    }
-
-    /**
-     * Tracks completeness of one Stripe card iframe so Pay now waits for number, expiry, and CVC.
-     *
-     * @param field - which Stripe Card Element changed
-     * @param complete - Stripe `event.complete`
-     */
-    function onCardFieldChange(field: keyof CardFieldComplete, complete: boolean): void {
-        setCardFields((current) => ({ ...current, [field]: complete }));
-        if (complete) {
-            setFieldErrors((errors) => {
-                if (!errors.payment) {
-                    return errors;
-                }
-                const cleared = { ...errors };
-                delete cleared.payment;
-                return cleared;
-            });
-        }
     }
 
     async function reloadSession(): Promise<void> {
@@ -385,9 +337,6 @@ function CheckoutForm({
     async function handleSubmit(event: FormEvent): Promise<void> {
         event.preventDefault();
         const validationErrors = validateCheckoutForm(form);
-        if (!cardComplete) {
-            validationErrors.payment = "Enter a valid card number, expiry date, and CVC";
-        }
         if (Object.keys(validationErrors).length > 0) {
             setFieldErrors(validationErrors);
             onBannerError("Please correct the highlighted fields before paying");
@@ -656,31 +605,8 @@ function CheckoutForm({
                         Enter card number, expiry, and CVC. Details stay in Stripe&apos;s secure fields.
                         This shop never stores PAN or CVC.
                     </p>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                        <label className="text-sm sm:col-span-2">
-                            Card number
-                            <CardNumberElement
-                                className={CARD_ELEMENT_CLASS}
-                                options={CARD_ELEMENT_OPTIONS}
-                                onChange={(event) => onCardFieldChange("number", event.complete)}
-                            />
-                        </label>
-                        <label className="text-sm">
-                            Expiry
-                            <CardExpiryElement
-                                className={CARD_ELEMENT_CLASS}
-                                options={CARD_ELEMENT_OPTIONS}
-                                onChange={(event) => onCardFieldChange("expiry", event.complete)}
-                            />
-                        </label>
-                        <label className="text-sm">
-                            CVC
-                            <CardCvcElement
-                                className={CARD_ELEMENT_CLASS}
-                                options={CARD_ELEMENT_OPTIONS}
-                                onChange={(event) => onCardFieldChange("cvc", event.complete)}
-                            />
-                        </label>
+                    <div className="mt-4">
+                        <PaymentElement options={PAYMENT_ELEMENT_OPTIONS} />
                     </div>
                     <FieldError message={fieldErrors.payment} />
                 </section>
@@ -741,13 +667,35 @@ function CheckoutForm({
                     <span>Total</span>
                     <span>{money(payable, currency)}</span>
                 </p>
-                <button
-                    type="submit"
-                    disabled={submitting || !stripe || !elements}
-                    className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
-                >
-                    {submitting ? "Processing payment…" : "Pay now"}
-                </button>
+                {submitting ? (
+                    <div role="status" className="mt-6 flex w-full justify-center">
+                        <svg
+                            aria-hidden="true"
+                            className="h-12 w-12 animate-spin fill-red-600 text-red-200"
+                            viewBox="0 0 100 101"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <path
+                                d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
+                                fill="currentColor"
+                            />
+                            <path
+                                d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
+                                fill="currentFill"
+                            />
+                        </svg>
+                        <span className="sr-only">Processing payment…</span>
+                    </div>
+                ) : (
+                    <button
+                        type="submit"
+                        disabled={!stripe || !elements}
+                        className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
+                    >
+                        Pay now
+                    </button>
+                )}
             </aside>
         </form>
     );

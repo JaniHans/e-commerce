@@ -72,12 +72,14 @@ public class StripeWebhookService {
             log.info("Stripe webhook ignored [eventId={}, type={}]", event.getId(), event.getType());
             return false;
         }
-        orderPaymentSettlementService.settle(message.get());
+        OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message.get());
         if (!persistEvent(event)) {
             log.info("Stripe webhook duplicate [eventId={}, type={}]", event.getId(), event.getType());
             return false;
         }
-        AfterCommitPaymentStatus.publish(paymentStatusPublisher, message.get());
+        if (outcome.isApplied()) {
+            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message.get());
+        }
         return true;
     }
 

@@ -46,6 +46,7 @@ class OrderConfirmationEmailServiceProfileTest {
             properties.setEmailFrom("no-reply@example.test");
             properties.setEmailSubject("Your order confirmation");
             properties.setPaymentFailedEmailSubject("Your payment could not be completed");
+            properties.setRefundEmailSubject("Your refund has been processed");
             return properties;
         }
 

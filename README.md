@@ -127,6 +127,9 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 - `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — shipping prices in EUR added to the merchandise subtotal
 - `CHECKOUT_PENDING_TTL` — how long a pending order may hold stock (default `30m`); a scheduled worker cancels the Stripe PaymentIntent and restores stock
 - `CHECKOUT_EXPIRY_INTERVAL` — how often that worker runs (default `5m`)
+- `CHECKOUT_GUEST_ORDER_COOKIE_NAME` — HttpOnly cookie that authorizes guest payment confirm (random token, not the order id)
+- `CHECKOUT_GUEST_ORDER_TTL_DAYS` — guest confirm cookie lifetime in days
+- `CHECKOUT_GUEST_ORDER_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS
 
 **Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
 
@@ -192,6 +195,7 @@ Management UI (Compose): `http://localhost:15672`. Local backend without Compose
 - `ORDER_CONFIRMATION_EMAIL_FROM`
 - `ORDER_CONFIRMATION_EMAIL_SUBJECT`
 - `ORDER_PAYMENT_FAILED_EMAIL_SUBJECT`
+- `ORDER_REFUND_EMAIL_SUBJECT`
 
 Local/non-prod profiles log the email instead of SMTP. Docker Compose routes SMTP to Mailpit (`http://localhost:8025`). Host-dev production profile can use Gmail SMTP as for password recovery.
 

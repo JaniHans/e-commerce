@@ -5,6 +5,8 @@ import backend.entity.OrderItem;
 import backend.entity.Payment;
 import backend.event.OrderPaymentFailedEvent;
 import backend.event.OrderPlacedEvent;
+import backend.event.OrderRefundedEvent;
+import backend.exception.InsufficientStockException;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
@@ -14,6 +16,7 @@ import backend.service.inventory.InventoryStockService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -25,7 +28,8 @@ import java.util.List;
  * <p>
  * A retryable Stripe decline ({@code failed}) does not cancel the order.
  * {@code succeeded} may follow {@code cancelled} when the shopper pays after a
- * prior cancel; stock is held again and re-hold failure is not swallowed.
+ * prior cancel; stock is held again. Re-hold failure refunds Stripe instead of
+ * marking the order paid.
  * </p>
  */
 @Slf4j
@@ -37,30 +41,40 @@ public class OrderPaymentSettlementService {
         APPLIED_FAILED,
         APPLIED_REFUNDED,
         ALREADY_TERMINAL,
-        IGNORED_RETRYABLE
+        IGNORED_RETRYABLE;
+
+        /**
+         * @return {@code true} when this call performed a first status transition
+         */
+        public boolean isApplied() {
+            return this == APPLIED_PAID || this == APPLIED_FAILED || this == APPLIED_REFUNDED;
+        }
     }
 
     private final OrderRepository orderRepository;
     private final InventoryStockService inventoryStockService;
     private final ApplicationEventPublisher eventPublisher;
     private final CartService cartService;
+    private final StripePaymentClient stripePaymentClient;
 
     public OrderPaymentSettlementService(
             OrderRepository orderRepository,
             InventoryStockService inventoryStockService,
             ApplicationEventPublisher eventPublisher,
-            CartService cartService) {
+            CartService cartService,
+            StripePaymentClient stripePaymentClient) {
         this.orderRepository = orderRepository;
         this.inventoryStockService = inventoryStockService;
         this.eventPublisher = eventPublisher;
         this.cartService = cartService;
+        this.stripePaymentClient = stripePaymentClient;
     }
 
     /**
      * @param message queue, webhook, or confirm payload (no PII)
      * @return whether this call applied a first transition
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Outcome settle(PaymentStatusMessage message) {
         Order order = orderRepository.findByIdForUpdate(message.orderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
@@ -89,7 +103,12 @@ public class OrderPaymentSettlementService {
                 return Outcome.ALREADY_TERMINAL;
             }
             if (alreadyFailed) {
-                inventoryStockService.decrementForOrderItems(order.getOrderItems());
+                try {
+                    inventoryStockService.decrementForOrderItems(order.getOrderItems());
+                } catch (InsufficientStockException exception) {
+                    refundLateSuccess(order, payment, message);
+                    return Outcome.APPLIED_REFUNDED;
+                }
             }
             applyPaid(order, payment, message);
             return Outcome.APPLIED_PAID;
@@ -134,6 +153,23 @@ public class OrderPaymentSettlementService {
         return Outcome.IGNORED_RETRYABLE;
     }
 
+    private void refundLateSuccess(Order order, Payment payment, PaymentStatusMessage message) {
+        String paymentIntentId = payment.getProviderReference();
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            paymentIntentId = message.paymentIntentId();
+        }
+        try {
+            stripePaymentClient.createRefund(
+                    paymentIntentId,
+                    order.getId(),
+                    "late-success-refund-" + order.getId());
+        } catch (RuntimeException exception) {
+            log.error("Late-success Stripe refund failed [orderId={}]", order.getId(), exception);
+            throw exception;
+        }
+        applyRefunded(order, payment, message);
+    }
+
     private void applyPaid(Order order, Payment payment, PaymentStatusMessage message) {
         Instant now = Instant.now();
         payment.setStatus(CheckoutOrderFactory.PAYMENT_SUCCEEDED);
@@ -160,16 +196,19 @@ public class OrderPaymentSettlementService {
     }
 
     private void applyRefunded(Order order, Payment payment, PaymentStatusMessage message) {
+        boolean restoreStock = !CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus());
         Instant now = Instant.now();
         payment.setStatus(CheckoutOrderFactory.PAYMENT_REFUNDED);
         payment.setUpdatedAt(now);
         order.setStatus(CheckoutOrderFactory.ORDER_CANCELLED);
         order.setUpdatedAt(now);
         order.addStatusEvent(CheckoutOrderFactory.ORDER_CANCELLED, actor(message), now, "refunded");
-        inventoryStockService.restoreForOrderItems(order.getOrderItems());
+        if (restoreStock) {
+            inventoryStockService.restoreForOrderItems(order.getOrderItems());
+        }
         log.info("Order refunded [orderId={}, paymentIntentId={}, eventId={}]",
                 order.getId(), message.paymentIntentId(), message.eventId());
-        eventPublisher.publishEvent(new OrderPaymentFailedEvent(order.getId(), order.getStatus()));
+        eventPublisher.publishEvent(new OrderRefundedEvent(order.getId(), order.getStatus()));
     }
 
     private static String actor(PaymentStatusMessage message) {

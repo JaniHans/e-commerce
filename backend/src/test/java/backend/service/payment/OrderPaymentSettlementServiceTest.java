@@ -1,8 +1,8 @@
 package backend.service.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,6 +40,8 @@ class OrderPaymentSettlementServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private backend.service.cart.CartService cartService;
+    @Mock
+    private StripePaymentClient stripePaymentClient;
 
     @InjectMocks
     private OrderPaymentSettlementService settlementService;
@@ -56,6 +58,7 @@ class OrderPaymentSettlementServiceTest {
         assertThat(second).isEqualTo(OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL);
         assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_PAID);
         verify(eventPublisher).publishEvent(any(OrderPlacedEvent.class));
+        verify(eventPublisher, org.mockito.Mockito.times(1)).publishEvent(any(OrderPlacedEvent.class));
         verify(inventoryStockService, never()).restoreForOrderItems(any());
     }
 
@@ -115,10 +118,15 @@ class OrderPaymentSettlementServiceTest {
                 .decrementForOrderItems(any());
 
         settlementService.settle(canceled());
-        assertThatThrownBy(() -> settlementService.settle(succeeded()))
-                .isInstanceOf(InsufficientStockException.class);
+        OrderPaymentSettlementService.Outcome outcome = settlementService.settle(succeeded());
+
+        assertThat(outcome).isEqualTo(OrderPaymentSettlementService.Outcome.APPLIED_REFUNDED);
         assertThat(order.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_CANCELLED);
+        assertThat(order.getPayment().getStatus()).isEqualTo(CheckoutOrderFactory.PAYMENT_REFUNDED);
+        verify(stripePaymentClient).createRefund(
+                eq("pi_1"), eq(BigInteger.TEN), eq("late-success-refund-" + BigInteger.TEN));
         verify(eventPublisher, never()).publishEvent(any(OrderPlacedEvent.class));
+        verify(eventPublisher).publishEvent(any(backend.event.OrderRefundedEvent.class));
     }
 
     @Test
@@ -139,6 +147,9 @@ class OrderPaymentSettlementServiceTest {
         assertThat(order.getPayment().getStatus()).isEqualTo(CheckoutOrderFactory.PAYMENT_REFUNDED);
         verify(inventoryStockService).restoreForOrderItems(order.getOrderItems());
         verify(cartService, never()).restoreOrderItems(any());
+        verify(eventPublisher).publishEvent(any(backend.event.OrderRefundedEvent.class));
+        verify(eventPublisher, never()).publishEvent(any(OrderPaymentFailedEvent.class));
+        verify(eventPublisher, never()).publishEvent(any(OrderPlacedEvent.class));
     }
 
     private static PaymentStatusMessage succeeded() {

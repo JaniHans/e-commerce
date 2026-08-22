@@ -77,6 +77,23 @@ class StripeWebhookServiceTest {
     }
 
     @Test
+    void alreadyTerminalSettlementDoesNotPublish() {
+        Event event = event("evt_done", StripeWebhookService.PAYMENT_INTENT_SUCCEEDED, paymentIntent("42", null), true);
+        when(stripeWebhookVerifier.verify("payload", "sig")).thenReturn(event);
+        when(processedStripeEventRepository.findByEventId("evt_done")).thenReturn(Optional.empty());
+        when(processedStripeEventRepository.saveAndFlush(any(ProcessedStripeEvent.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
+                .thenReturn(OrderPaymentSettlementService.Outcome.ALREADY_TERMINAL);
+
+        boolean published = stripeWebhookService.handle("payload", "sig");
+
+        assertThat(published).isTrue();
+        verify(orderPaymentSettlementService).settle(any(PaymentStatusMessage.class));
+        verify(paymentStatusPublisher, never()).publish(any());
+    }
+
+    @Test
     void duplicateEventStillSettlesButDoesNotPublishAgain() {
         Event event = event(
                 "evt_dup", StripeWebhookService.PAYMENT_INTENT_FAILED, paymentIntent("7", "insufficient_funds"), true);

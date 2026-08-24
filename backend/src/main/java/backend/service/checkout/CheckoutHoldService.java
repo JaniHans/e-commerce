@@ -14,6 +14,7 @@ import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
+import backend.security.RefreshTokenGenerator;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
 import backend.service.inventory.InventoryStockService;
@@ -93,12 +94,18 @@ public class CheckoutHoldService {
         BigDecimal total = OrderTotals.total(subtotal, shippingAmount);
         User user = currentUser().orElse(null);
         Order order = checkoutOrderFactory.create(cart, normalized, user, shippingAmount, total);
+        String guestAccessToken = null;
+        if (user == null) {
+            byte[] tokenBytes = RefreshTokenGenerator.refreshToken();
+            guestAccessToken = RefreshTokenGenerator.transportToken(tokenBytes);
+            order.setCheckoutAccessTokenHash(RefreshTokenGenerator.hashToken(tokenBytes));
+        }
         Order saved = orderRepository.save(order);
         orderRepository.flush();
         inventoryStockService.decrementForCartItems(cart.getCartItems());
         cartService.clearLineItems(cart);
         log.info("Checkout hold created [orderId={}, cartId={}]", saved.getId(), cart.getId());
-        return new HeldCheckout(saved.getId(), total, saved.getUser() == null);
+        return new HeldCheckout(saved.getId(), total, saved.getUser() == null, guestAccessToken);
     }
 
     /**
@@ -119,14 +126,11 @@ public class CheckoutHoldService {
     }
 
     /**
-     * Releases the hold when Stripe create/attach fails. Restores stock and cart lines.
+     * Releases the hold when Stripe create/attach fails. Restores stock and cart lines
+     * inside settlement.
      */
     @Transactional
-    public void abortHold(
-            BigInteger orderId,
-            String paymentIntentId,
-            HttpServletRequest request,
-            HttpServletResponse response) {
+    public void abortHold(BigInteger orderId, String paymentIntentId) {
         PaymentStatusMessage message = new PaymentStatusMessage(
                 "abort:" + orderId,
                 orderId,
@@ -134,12 +138,6 @@ public class CheckoutHoldService {
                 PaymentStatusMessage.CANCELED,
                 null);
         OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
-        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-            Order order = orderRepository.findWithSettlementGraphById(orderId).orElse(null);
-            if (order != null) {
-                cartService.restoreOrderItems(order, request, response);
-            }
-        }
         log.info("Checkout hold aborted [orderId={}, outcome={}]", orderId, outcome);
     }
 

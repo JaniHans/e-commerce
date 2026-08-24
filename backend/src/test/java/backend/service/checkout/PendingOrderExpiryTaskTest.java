@@ -10,7 +10,6 @@ import backend.entity.Order;
 import backend.entity.Payment;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
-import backend.service.cart.CartService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
@@ -35,8 +34,6 @@ class PendingOrderExpiryTaskTest {
     @Mock
     private OrderPaymentSettlementService orderPaymentSettlementService;
     @Mock
-    private CartService cartService;
-    @Mock
     private PlatformTransactionManager transactionManager;
 
     private PendingOrderExpiryTask expiryTask;
@@ -51,19 +48,17 @@ class PendingOrderExpiryTaskTest {
                 properties,
                 stripePaymentClient,
                 orderPaymentSettlementService,
-                cartService,
                 transactionManager);
     }
 
     @Test
     void expireOneCancelsOpenIntentAndSettlesCanceled() {
         Order order = pendingOrder("pi_stale");
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_stale"))
                 .thenReturn(new StripePaymentIntent("pi_stale", null, "requires_payment_method"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
                 .thenReturn(OrderPaymentSettlementService.Outcome.APPLIED_FAILED);
-        when(orderRepository.findWithSettlementGraphById(BigInteger.TEN)).thenReturn(Optional.of(order));
 
         expiryTask.expireOne(BigInteger.TEN);
 
@@ -72,13 +67,12 @@ class PendingOrderExpiryTaskTest {
         verify(orderPaymentSettlementService).settle(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().status())
                 .isEqualTo(PaymentStatusMessage.CANCELED);
-        verify(cartService).restoreOrderItems(order, null, null);
     }
 
     @Test
     void expireOneSettlesPaidWhenStripeAlreadySucceeded() {
         Order order = pendingOrder("pi_paid");
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
         when(stripePaymentClient.retrievePaymentIntent("pi_paid"))
                 .thenReturn(new StripePaymentIntent("pi_paid", null, "succeeded"));
         when(orderPaymentSettlementService.settle(any(PaymentStatusMessage.class)))
@@ -91,14 +85,13 @@ class PendingOrderExpiryTaskTest {
         verify(orderPaymentSettlementService).settle(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().status())
                 .isEqualTo(PaymentStatusMessage.SUCCEEDED);
-        verify(cartService, never()).restoreOrderItems(any(), any(), any());
     }
 
     @Test
     void expireOneSkipsOrdersThatAreNoLongerPending() {
         Order order = pendingOrder("pi_done");
         order.setStatus(CheckoutOrderFactory.ORDER_PAID);
-        when(orderRepository.findByIdForUpdate(BigInteger.TEN)).thenReturn(Optional.of(order));
+        when(orderRepository.findById(BigInteger.TEN)).thenReturn(Optional.of(order));
 
         expiryTask.expireOne(BigInteger.TEN);
 

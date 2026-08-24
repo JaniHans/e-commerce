@@ -5,6 +5,7 @@ import backend.dto.order.OrderListResponse;
 import backend.enums.OrderSort;
 import backend.enums.OrderStatusFilter;
 import backend.service.order.OrderCancellationService;
+import backend.service.order.OrderInstantRange;
 import backend.service.order.OrderQueryService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,7 @@ import java.math.BigInteger;
 import java.util.UUID;
 
 /**
- * Authenticated order history, detail, and pending-only cancel.
+ * Authenticated order history, detail, and cancel/refund for unprocessed orders.
  * <p>
  * Responses are not stored in shared caches. Wrong owner is 404.
  * </p>
@@ -46,12 +47,16 @@ public class OrderController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) String status,
             @RequestParam(required = false, defaultValue = "date_desc") String sort,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         OrderListResponse body = orderQueryService.list(
                 currentUserId(jwt),
                 OrderStatusFilter.fromQuery(status),
                 OrderSort.fromQuery(sort),
+                OrderInstantRange.parseFrom(from),
+                OrderInstantRange.parseTo(to),
                 page,
                 size);
         return ResponseEntity.ok()

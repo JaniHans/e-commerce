@@ -1,17 +1,23 @@
 /**
- * Single-page checkout: contact, shipping, Stripe Payment Element, and order summary.
+ * Single-page checkout: contact, shipping, Stripe card fields, and order summary.
  *
- * Card PAN/expiry/CVC never leave Stripe's iframe (PCI DSS SAQ A). Empty carts
+ * Card PAN/expiry/CVC never leave Stripe's iframes (PCI DSS SAQ A). Empty carts
  * redirect to /cart. Successful payment navigates to the confirmation page.
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type StripePaymentElementChangeEvent } from "@stripe/stripe-js";
+import {
+    Elements,
+    PaymentElement,
+    useElements,
+    useStripe,
+} from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
 import { cartApi } from "../../cart/api.ts";
+import { notifyCartUpdated } from "../../cart/cartEvents.ts";
 import { isCartError } from "../../cart/types.ts";
 import { checkoutApi } from "../../checkout/api.ts";
 import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
@@ -21,8 +27,35 @@ import {
     type CheckoutFormValues,
 } from "../../checkout/validateCheckoutForm.ts";
 
+const PLACEHOLDER_PUBLISHABLE_KEY = "pk_test_your_stripe_publishable_key";
+const STRIPE_LOAD_ERROR =
+    "Payment form could not be loaded. Set a real VITE_STRIPE_PUBLISHABLE_KEY and rebuild the frontend.";
+
+const PAYMENT_ELEMENT_OPTIONS = {
+    layout: "tabs" as const,
+};
+
+/**
+ * Rejects missing, placeholder, and non-publishable Stripe keys so Elements never mounts empty.
+ *
+ * @param key - Vite `VITE_STRIPE_PUBLISHABLE_KEY`
+ * @returns true when the key looks like a Stripe publishable key
+ */
+function isUsableStripePublishableKey(key: string | undefined): boolean {
+    if (!key) {
+        return false;
+    }
+    const trimmed = key.trim();
+    if (!trimmed || trimmed === PLACEHOLDER_PUBLISHABLE_KEY) {
+        return false;
+    }
+    return trimmed.startsWith("pk_test_") || trimmed.startsWith("pk_live_");
+}
+
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
+const stripePromise = isUsableStripePublishableKey(stripePublishableKey)
+    ? loadStripe(stripePublishableKey as string)
+    : null;
 
 const EMPTY_FORM: CheckoutFormValues = {
     email: "",
@@ -45,6 +78,32 @@ function money(amount: number, currency: string): string {
     }).format(amount);
 }
 
+const RETRYABLE_PAYMENT_CODES = new Set([
+    "INSUFFICIENT_FUNDS",
+    "EXPIRED_CARD",
+    "INVALID_CARD",
+    "PAYMENT_FAILED",
+    "PAYMENT_INCOMPLETE",
+    "GATEWAY_TIMEOUT",
+]);
+
+function mapCheckoutFieldErrors(errors: Record<string, string>): Record<string, string> {
+    const mapped: Record<string, string> = { ...errors };
+    const aliases: Array<[string, string]> = [
+        ["shippingAddress.street", "street"],
+        ["shippingAddress.city", "city"],
+        ["shippingAddress.state", "state"],
+        ["shippingAddress.postalCode", "postalCode"],
+        ["shippingAddress.country", "country"],
+    ];
+    for (const [from, to] of aliases) {
+        if (mapped[from] && !mapped[to]) {
+            mapped[to] = mapped[from];
+        }
+    }
+    return mapped;
+}
+
 function FieldError({ message }: { message?: string }): ReactNode {
     if (!message) {
         return null;
@@ -61,6 +120,22 @@ function CheckoutPage() {
     const [form, setForm] = useState<CheckoutFormValues>(EMPTY_FORM);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [stripeLoadError, setStripeLoadError] = useState(false);
+
+    useEffect(() => {
+        if (!stripePromise) {
+            return;
+        }
+        let cancelled = false;
+        void stripePromise.then((stripe) => {
+            if (!cancelled && !stripe) {
+                setStripeLoadError(true);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -122,6 +197,7 @@ function CheckoutPage() {
             mode: "payment" as const,
             amount: amountCents,
             currency,
+            paymentMethodTypes: ["card"],
             appearance: { theme: "stripe" as const },
         }),
         [amountCents, currency],
@@ -139,6 +215,15 @@ function CheckoutPage() {
                 <Link to="/cart" className="mt-3 inline-block text-sm font-semibold text-amber-800 hover:underline">
                     ← Back to cart
                 </Link>
+                {!accessToken && (
+                    <p className="mt-2 text-sm text-stone-600">
+                        Already have an account?{" "}
+                        <Link to="/login" className="font-semibold text-amber-800 hover:underline">
+                            Sign in
+                        </Link>{" "}
+                        to prefill your details.
+                    </p>
+                )}
 
                 {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout…</p>}
                 {error && (
@@ -146,13 +231,15 @@ function CheckoutPage() {
                         {error}
                     </div>
                 )}
-                {!stripePromise && !loading && (
+                {(!stripePromise || stripeLoadError) && !loading && (
                     <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        Payment is not configured. Set VITE_STRIPE_PUBLISHABLE_KEY in the frontend environment.
+                        {stripeLoadError
+                            ? STRIPE_LOAD_ERROR
+                            : "Payment is not configured. Set a real VITE_STRIPE_PUBLISHABLE_KEY (pk_test_ or pk_live_) in the frontend environment and rebuild."}
                     </div>
                 )}
 
-                {!loading && session && stripePromise && currency && (
+                {!loading && session && stripePromise && !stripeLoadError && currency && (
                     <Elements
                         key={`${amountCents}-${currency}`}
                         stripe={stripePromise}
@@ -166,6 +253,7 @@ function CheckoutPage() {
                             shippingAmount={shippingAmount}
                             accessToken={accessToken}
                             onBannerError={setError}
+                            onSessionChange={setSession}
                         />
                     </Elements>
                 )}
@@ -183,6 +271,7 @@ type CheckoutFormProps = {
     shippingAmount: number;
     accessToken?: string;
     onBannerError: (message: string | null) => void;
+    onSessionChange: (session: CheckoutSession) => void;
 };
 
 function CheckoutForm({
@@ -193,36 +282,61 @@ function CheckoutForm({
     shippingAmount,
     accessToken,
     onBannerError,
+    onSessionChange,
 }: CheckoutFormProps) {
     const stripe = useStripe();
     const elements = useElements();
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-    const [cardComplete, setCardComplete] = useState(false);
     const [pendingPayment, setPendingPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
+    const paymentLocked = Boolean(pendingPayment) || submitting;
 
     function update<K extends keyof CheckoutFormValues>(key: K, value: CheckoutFormValues[K]): void {
         setForm((current) => ({ ...current, [key]: value }));
     }
 
-    function onCardChange(event: StripePaymentElementChangeEvent): void {
-        setCardComplete(event.complete);
-        if (event.complete) {
-            setFieldErrors((current) => {
-                const next = { ...current };
-                delete next.payment;
-                return next;
-            });
+    async function reloadSession(): Promise<void> {
+        const result = await checkoutApi.getSession(accessToken);
+        if (isCheckoutError(result)) {
+            onBannerError(result.message);
+            return;
         }
+        if (result.cart.items.length === 0) {
+            navigate("/cart", { replace: true });
+            return;
+        }
+        onSessionChange(result);
+        notifyCartUpdated();
+    }
+
+    async function handleSummaryQuantity(itemId: string, quantity: number): Promise<void> {
+        if (pendingPayment || quantity < 1) {
+            return;
+        }
+        const result = await cartApi.updateItemQuantity(itemId, { quantity }, accessToken);
+        if (isCartError(result)) {
+            onBannerError(result.message);
+            return;
+        }
+        await reloadSession();
+    }
+
+    async function handleSummaryRemove(itemId: string): Promise<void> {
+        if (pendingPayment) {
+            return;
+        }
+        const result = await cartApi.removeItem(itemId, accessToken);
+        if (isCartError(result)) {
+            onBannerError(result.message);
+            return;
+        }
+        await reloadSession();
     }
 
     async function handleSubmit(event: FormEvent): Promise<void> {
         event.preventDefault();
         const validationErrors = validateCheckoutForm(form);
-        if (!cardComplete) {
-            validationErrors.payment = "Enter a valid card number, expiry date, and CVC";
-        }
         if (Object.keys(validationErrors).length > 0) {
             setFieldErrors(validationErrors);
             onBannerError("Please correct the highlighted fields before paying");
@@ -274,7 +388,7 @@ function CheckoutForm({
                 );
                 if (isCheckoutError(placed)) {
                     if (placed.errors) {
-                        setFieldErrors(placed.errors);
+                        setFieldErrors(mapCheckoutFieldErrors(placed.errors));
                     }
                     onBannerError(paymentErrorMessage(undefined, placed.problemCode, placed.message));
                     return;
@@ -296,24 +410,41 @@ function CheckoutForm({
                 },
                 redirect: "if_required",
             });
+            if (confirmed.error) {
+                const message = paymentErrorMessage(
+                    confirmed.error.decline_code,
+                    undefined,
+                    confirmed.error.message ?? "Payment could not be completed",
+                );
+                setFieldErrors({
+                    payment: message,
+                });
+                onBannerError(message);
+                return;
+            }
             const paid = await checkoutApi.confirmPayment(orderId, accessToken);
             if (!isCheckoutError(paid)) {
                 setPendingPayment(null);
+                notifyCartUpdated();
                 navigate("/checkout/confirmation", { state: { order: paid } });
                 return;
             }
             const message = paymentErrorMessage(
-                confirmed.error?.decline_code,
+                undefined,
                 paid.problemCode,
-                paid.message ?? confirmed.error?.message ?? "Payment could not be completed",
+                paid.message ?? "Payment could not be completed",
             );
             setFieldErrors({
                 payment: message,
             });
             onBannerError(message);
-            if (paid.problemCode === "PAYMENT_FAILED") {
+            const retryable = paid.problemCode != null && RETRYABLE_PAYMENT_CODES.has(paid.problemCode);
+            if (!retryable) {
                 setPendingPayment(null);
                 for (const item of session.cart.items) {
+                    if (!item.productId) {
+                        continue;
+                    }
                     const restored = await cartApi.addItem(
                         { productId: item.productId, quantity: item.quantity },
                         accessToken,
@@ -322,6 +453,7 @@ function CheckoutForm({
                         break;
                     }
                 }
+                notifyCartUpdated();
             }
         } finally {
             setSubmitting(false);
@@ -450,6 +582,7 @@ function CheckoutForm({
                                     name="shippingMethod"
                                     value={method.code}
                                     checked={form.shippingMethod === method.code}
+                                    disabled={paymentLocked}
                                     onChange={() => update("shippingMethod", method.code)}
                                 />
                                 <span>
@@ -458,16 +591,22 @@ function CheckoutForm({
                             </label>
                         ))}
                     </div>
+                    {pendingPayment && (
+                        <p className="mt-2 text-xs text-stone-500">
+                            Shipping method is locked while payment is in progress.
+                        </p>
+                    )}
                     <FieldError message={fieldErrors.shippingMethod} />
                 </section>
 
                 <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
                     <h2 className="text-lg font-semibold text-stone-950">Payment</h2>
                     <p className="mt-2 text-sm text-stone-600">
-                        Card details stay in Stripe&apos;s secure form. This shop never stores PAN or CVC.
+                        Enter card number, expiry, and CVC. Details stay in Stripe&apos;s secure fields.
+                        This shop never stores PAN or CVC.
                     </p>
                     <div className="mt-4">
-                        <PaymentElement onChange={onCardChange} />
+                        <PaymentElement options={PAYMENT_ELEMENT_OPTIONS} />
                     </div>
                     <FieldError message={fieldErrors.payment} />
                 </section>
@@ -477,14 +616,45 @@ function CheckoutForm({
                 <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>
                 <ul className="mt-4 divide-y divide-amber-100 text-sm">
                     {session.cart.items.map((item) => (
-                        <li key={item.id} className="flex justify-between gap-3 py-2">
-                            <span>
-                                {item.productName} × {item.quantity}
-                            </span>
-                            <span>{money(item.lineTotal, currency)}</span>
+                        <li key={item.id} className="flex flex-col gap-2 py-2">
+                            <div className="flex justify-between gap-3">
+                                <span>{item.productName}</span>
+                                <span>{money(item.lineTotal, currency)}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                                <label className="flex items-center gap-2 text-xs text-stone-600">
+                                    Qty
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={item.quantity}
+                                        disabled={paymentLocked}
+                                        onChange={(event) => {
+                                            const next = Number(event.target.value);
+                                            if (Number.isFinite(next)) {
+                                                void handleSummaryQuantity(item.id, next);
+                                            }
+                                        }}
+                                        className="w-16 rounded-md border border-amber-200 px-2 py-1 text-sm"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    disabled={paymentLocked}
+                                    onClick={() => void handleSummaryRemove(item.id)}
+                                    className="text-xs font-semibold text-red-800 hover:underline disabled:opacity-50"
+                                >
+                                    Remove
+                                </button>
+                            </div>
                         </li>
                     ))}
                 </ul>
+                {pendingPayment && (
+                    <p className="mt-2 text-xs text-stone-500">
+                        Quantities are locked while payment is in progress.
+                    </p>
+                )}
                 <p className="mt-4 flex justify-between text-sm">
                     <span>Subtotal</span>
                     <span>{money(session.cart.subtotal, currency)}</span>
@@ -497,13 +667,35 @@ function CheckoutForm({
                     <span>Total</span>
                     <span>{money(payable, currency)}</span>
                 </p>
-                <button
-                    type="submit"
-                    disabled={submitting || !stripe || !elements}
-                    className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
-                >
-                    {submitting ? "Processing payment…" : "Pay now"}
-                </button>
+                {submitting ? (
+                    <div role="status" className="mt-6 flex w-full justify-center">
+                        <svg
+                            aria-hidden="true"
+                            className="h-12 w-12 animate-spin fill-red-600 text-red-200"
+                            viewBox="0 0 100 101"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <path
+                                d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
+                                fill="currentColor"
+                            />
+                            <path
+                                d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
+                                fill="currentFill"
+                            />
+                        </svg>
+                        <span className="sr-only">Processing payment…</span>
+                    </div>
+                ) : (
+                    <button
+                        type="submit"
+                        disabled={!stripe || !elements}
+                        className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
+                    >
+                        Pay now
+                    </button>
+                )}
             </aside>
         </form>
     );

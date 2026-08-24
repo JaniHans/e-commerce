@@ -70,6 +70,8 @@ public class InventoryStockService {
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
             int updated = productRepository.decrementIfAvailable(line.productId(), line.quantity());
             if (updated == 0) {
+                log.info("Stock decrement rejected [productId={}, qty={}, stockAfter={}]",
+                        line.productId(), line.quantity(), product.getStockQuantity());
                 throw new InsufficientStockException("Requested quantity exceeds available stock");
             }
             product.setStockQuantity(product.getStockQuantity() - line.quantity());

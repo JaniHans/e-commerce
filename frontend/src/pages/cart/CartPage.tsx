@@ -1,14 +1,17 @@
 /**
  * Shopping cart page: line items, quantity updates, remove, and live subtotal.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAuth } from "../../context/useAuth.ts";
 import { cartApi } from "../../cart/api.ts";
+import { notifyCartUpdated } from "../../cart/cartEvents.ts";
 import { isCartError, type Cart, type CartItem } from "../../cart/types.ts";
 import ProductImage from "../product/components/ProductImage.tsx";
+
+const QUANTITY_DEBOUNCE_MS = 400;
 
 /**
  * Renders the caller's cart from GET /api/cart and supports update/remove.
@@ -21,6 +24,8 @@ function CartPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [busyItemId, setBusyItemId] = useState<string | null>(null);
+    const [draftQuantities, setDraftQuantities] = useState<Record<string, number>>({});
+    const debounceTimers = useRef<Record<string, number>>({});
 
     useEffect(() => {
         let cancelled = false;
@@ -47,7 +52,14 @@ function CartPage() {
         };
     }, [accessToken]);
 
-    async function handleQuantityChange(item: CartItem, quantity: number): Promise<void> {
+    useEffect(() => {
+        const timers = debounceTimers.current;
+        return () => {
+            Object.values(timers).forEach((timerId) => window.clearTimeout(timerId));
+        };
+    }, []);
+
+    async function persistQuantity(item: CartItem, quantity: number): Promise<void> {
         if (quantity < 1) {
             return;
         }
@@ -58,8 +70,28 @@ function CartPage() {
             setError(result.message);
         } else {
             setCart(result);
+            setDraftQuantities((current) => {
+                const next = { ...current };
+                delete next[item.id];
+                return next;
+            });
+            notifyCartUpdated();
         }
         setBusyItemId(null);
+    }
+
+    function handleQuantityInput(item: CartItem, quantity: number): void {
+        if (!Number.isFinite(quantity)) {
+            return;
+        }
+        setDraftQuantities((current) => ({ ...current, [item.id]: quantity }));
+        const existing = debounceTimers.current[item.id];
+        if (existing) {
+            window.clearTimeout(existing);
+        }
+        debounceTimers.current[item.id] = window.setTimeout(() => {
+            void persistQuantity(item, quantity);
+        }, QUANTITY_DEBOUNCE_MS);
     }
 
     async function handleRemove(item: CartItem): Promise<void> {
@@ -74,6 +106,7 @@ function CartPage() {
                 setError(refreshed.message);
             } else {
                 setCart(refreshed);
+                notifyCartUpdated();
             }
         }
         setBusyItemId(null);
@@ -97,6 +130,19 @@ function CartPage() {
                 {error && (
                     <div className="mt-8 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                         {error}
+                    </div>
+                )}
+
+                {cart && cart.warnings.length > 0 && (
+                    <div className="mt-6 space-y-2">
+                        {cart.warnings.map((warning) => (
+                            <div
+                                key={warning}
+                                className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                            >
+                                {warning}
+                            </div>
+                        ))}
                     </div>
                 )}
 
@@ -125,6 +171,8 @@ function CartPage() {
                                     currency: "EUR",
                                 }).format(item.lineTotal);
                                 const busy = busyItemId === item.id;
+                                const quantity = draftQuantities[item.id] ?? item.quantity;
+                                const productHref = item.productId ? `/product/${item.productId}` : null;
 
                                 return (
                                     <li
@@ -138,12 +186,18 @@ function CartPage() {
                                             />
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <Link
-                                                to={`/product/${item.productId}`}
-                                                className="text-base font-semibold text-stone-950 hover:underline"
-                                            >
-                                                {item.productName}
-                                            </Link>
+                                            {productHref ? (
+                                                <Link
+                                                    to={productHref}
+                                                    className="text-base font-semibold text-stone-950 hover:underline"
+                                                >
+                                                    {item.productName}
+                                                </Link>
+                                            ) : (
+                                                <p className="text-base font-semibold text-stone-950">
+                                                    {item.productName}
+                                                </p>
+                                            )}
                                             <p className="mt-1 text-sm text-stone-600">
                                                 {unitLabel} each
                                             </p>
@@ -154,13 +208,11 @@ function CartPage() {
                                                 <input
                                                     type="number"
                                                     min={1}
-                                                    value={item.quantity}
+                                                    value={quantity}
                                                     disabled={busy}
                                                     onChange={(event) => {
                                                         const next = Number(event.target.value);
-                                                        if (Number.isFinite(next)) {
-                                                            void handleQuantityChange(item, next);
-                                                        }
+                                                        handleQuantityInput(item, next);
                                                     }}
                                                     className="w-20 rounded-md border border-amber-200 bg-white px-2 py-1.5 text-sm"
                                                 />
@@ -201,6 +253,33 @@ function CartPage() {
                                 </Link>
                             </div>
                         </div>
+                    </section>
+                )}
+
+                {!loading && cart && cart.recommendations.length > 0 && (
+                    <section className="mt-12">
+                        <h2 className="text-xl font-semibold text-stone-950">You might also like</h2>
+                        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {cart.recommendations.map((item) => (
+                                <li
+                                    key={item.productId}
+                                    className="rounded-md border border-amber-100 bg-white p-4 shadow-sm"
+                                >
+                                    <Link to={`/product/${item.productId}`} className="block">
+                                        <div className="h-32 overflow-hidden rounded-md bg-[#fffaf0]">
+                                            <ProductImage imageUrl={item.imageUrl} name={item.name} />
+                                        </div>
+                                        <p className="mt-3 text-sm font-semibold text-stone-950">{item.name}</p>
+                                        <p className="mt-1 text-sm text-stone-600">
+                                            {new Intl.NumberFormat("en-US", {
+                                                style: "currency",
+                                                currency: "EUR",
+                                            }).format(item.price)}
+                                        </p>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
                     </section>
                 )}
             </main>

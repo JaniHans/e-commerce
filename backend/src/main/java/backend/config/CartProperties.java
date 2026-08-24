@@ -30,4 +30,8 @@ public class CartProperties {
     @NotNull
     @Min(1)
     private Integer guestTtlDays;
+
+    /** Cookie Secure flag. False for local HTTP; true behind HTTPS. */
+    @NotNull
+    private Boolean guestCookieSecure;
 }

@@ -90,13 +90,15 @@ Automated tests exist for:
 - Critical User Flow tests (registration, checkout process)
 
 ## feature/extras/SC-12.0
-- [] Ensure the quality of the following , no bugs , errors and logical holes
-- [] Shopping cart implementation quality, user experience, and data persistence across guest/logged-in scenarios.
-- [] Checkout process flow, error handling, and user guidance throughout the payment journey.
-- [] Payment integration security, transaction handling, and proper response to various payment scenarios.
-- [] Order management functionality, status tracking, and message queue implementation.
-- [] Project application is containerized using Docker.
-- [] The project uses Docker to containerize the application and its dependencies. Host prerequisites are limited to Docker and payment simulation CLI — all other dependencies are managed within containers.
+- [x] Ensure the quality of the following , no bugs , errors and logical holes
+- [x] Shopping cart implementation quality, user experience, and data persistence across guest/logged-in scenarios.
+- [x] Checkout process flow, error handling, and user guidance throughout the payment journey.
+- [x] Payment integration security, transaction handling, and proper response to various payment scenarios.
+- [x] Order management functionality, status tracking, and message queue implementation.
+- [x] Project application is containerized using Docker.
+- [x] The project uses Docker to containerize the application and its dependencies. Host prerequisites are limited to Docker and payment simulation CLI — all other dependencies are managed within containers.
+- [x] Signed-in customers can fill missing profile name, email, password, and one saved address (`GET/PUT /api/profile`, `/account/profile`); checkout prefill uses those rows.
+- [x] Registered-user `profile` / `address` PII is encrypted at rest with the same AES-GCM `UserType` as order snapshots (`ORDER_DATA_ENCRYPTION_KEY`). Passwords and session tokens stay hashed.
 
 ## feature/docs/SC-14.0
 

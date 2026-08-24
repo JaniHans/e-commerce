@@ -17,6 +17,9 @@ function cancelErrorMessage(code: number, problemCode: string | undefined, fallb
     if (code === 409 || problemCode === "ORDER_NOT_CANCELLABLE") {
         return "This order can no longer be cancelled.";
     }
+    if (problemCode === "ORDER_NOT_REFUNDABLE") {
+        return "This order cannot be refunded.";
+    }
     return fallback;
 }
 
@@ -66,6 +69,14 @@ function OrderDetailPage() {
         if (!accessToken || !orderId || cancelling) {
             return;
         }
+        if (order?.status === "paid") {
+            const confirmed = window.confirm(
+                "Cancel this paid order? The card payment will be refunded.",
+            );
+            if (!confirmed) {
+                return;
+            }
+        }
         setCancelling(true);
         setCancelError(null);
         const result = await orderApi.cancelOrder(accessToken, orderId);
@@ -113,6 +124,11 @@ function OrderDetailPage() {
                         <p className="mt-1 text-sm capitalize text-stone-600">
                             Payment: {order.paymentStatus} ({order.paymentMethod})
                         </p>
+                        {order.trackingNumber ? (
+                            <p className="mt-1 text-sm text-stone-600">
+                                Tracking: {order.trackingNumber}
+                            </p>
+                        ) : null}
 
                         <ul className="mt-6 divide-y divide-amber-100 text-sm">
                             {order.items.map((item) => (
@@ -177,7 +193,11 @@ function OrderDetailPage() {
                                 disabled={cancelling}
                                 className="mt-6 rounded-md border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-800 shadow-sm transition hover:bg-red-50 disabled:cursor-not-allowed disabled:text-stone-400"
                             >
-                                {cancelling ? "Cancelling…" : "Cancel order"}
+                                {cancelling
+                                    ? "Cancelling…"
+                                    : order.status === "paid"
+                                      ? "Cancel and refund"
+                                      : "Cancel order"}
                             </button>
                         )}
                     </section>

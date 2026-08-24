@@ -1,5 +1,7 @@
 package backend.entity;
 
+import backend.security.crypto.EncryptedStringUserType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -9,6 +11,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Type;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigInteger;
@@ -25,9 +28,13 @@ public class Profile {
     private BigInteger id;
 
     @NotEmpty(message = "First name must not be empty")
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "first_name", length = 1024)
     private String firstName;
 
     @NotEmpty(message = "Last name must not be empty")
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "last_name", length = 1024)
     private String lastName;
 
     @DateTimeFormat // check what this means actually

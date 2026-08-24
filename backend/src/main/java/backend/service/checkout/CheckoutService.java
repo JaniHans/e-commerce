@@ -18,11 +18,13 @@ import backend.messaging.PaymentStatusPublisher;
 import backend.repository.OrderRepository;
 import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
+import backend.security.RefreshTokenGenerator;
 import backend.service.cart.CartService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.PaymentDeclineMapper;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -56,6 +60,7 @@ public class CheckoutService {
     private final PaymentStatusPublisher paymentStatusPublisher;
     private final CheckoutGuestOrderCookieService checkoutGuestOrderCookieService;
     private final CheckoutHoldService checkoutHoldService;
+    private final EntityManager entityManager;
 
     public CheckoutService(
             CartService cartService,
@@ -68,7 +73,8 @@ public class CheckoutService {
             OrderPaymentSettlementService orderPaymentSettlementService,
             PaymentStatusPublisher paymentStatusPublisher,
             CheckoutGuestOrderCookieService checkoutGuestOrderCookieService,
-            CheckoutHoldService checkoutHoldService) {
+            CheckoutHoldService checkoutHoldService,
+            EntityManager entityManager) {
         this.cartService = cartService;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
@@ -80,6 +86,7 @@ public class CheckoutService {
         this.paymentStatusPublisher = paymentStatusPublisher;
         this.checkoutGuestOrderCookieService = checkoutGuestOrderCookieService;
         this.checkoutHoldService = checkoutHoldService;
+        this.entityManager = entityManager;
     }
 
     /**
@@ -108,7 +115,7 @@ public class CheckoutService {
             HttpServletResponse response) {
         HeldCheckout held = checkoutHoldService.hold(body, request, response);
         if (held.guest()) {
-            checkoutGuestOrderCookieService.writeOrderCookie(held.orderId(), response);
+            checkoutGuestOrderCookieService.writeToken(held.guestAccessToken(), response);
         }
         String paymentIntentId = null;
         try {
@@ -120,7 +127,7 @@ public class CheckoutService {
             return CheckoutOrderMapper.toResponse(attached, intent.clientSecret());
         } catch (RuntimeException exception) {
             cancelCreatedIntent(paymentIntentId);
-            checkoutHoldService.abortHold(held.orderId(), paymentIntentId, request, response);
+            checkoutHoldService.abortHold(held.orderId(), paymentIntentId);
             throw exception;
         }
     }
@@ -163,8 +170,11 @@ public class CheckoutService {
                     intent.id(),
                     PaymentStatusMessage.SUCCEEDED,
                     null);
-            orderPaymentSettlementService.settle(message);
-            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
+            OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
+            if (outcome.isApplied()) {
+                AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
+            }
+            entityManager.clear();
             Order paid = orderRepository.findById(order.getId()).orElse(order);
             log.info("Payment confirmed [orderId={}, paymentIntentId={}]", paid.getId(), intent.id());
             return CheckoutOrderMapper.toResponse(paid);
@@ -178,10 +188,8 @@ public class CheckoutService {
                     PaymentStatusMessage.CANCELED,
                     code);
             OrderPaymentSettlementService.Outcome outcome = orderPaymentSettlementService.settle(message);
-            AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
-            if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-                Order cancelled = orderRepository.findWithSettlementGraphById(order.getId()).orElse(order);
-                cartService.restoreOrderItems(cancelled, request, response);
+            if (outcome.isApplied()) {
+                AfterCommitPaymentStatus.publish(paymentStatusPublisher, message);
             }
             throw new PaymentAuthorizationFailedException(code, PaymentDeclineMapper.userMessage(code));
         }
@@ -218,9 +226,25 @@ public class CheckoutService {
             }
             return;
         }
-        Optional<BigInteger> cookieOrderId = checkoutGuestOrderCookieService.readOrderId(request);
-        if (cookieOrderId.isEmpty() || !cookieOrderId.get().equals(order.getId())) {
+        Optional<String> cookieToken = checkoutGuestOrderCookieService.readToken(request);
+        String storedHash = order.getCheckoutAccessTokenHash();
+        if (cookieToken.isEmpty() || storedHash == null || storedHash.isBlank()) {
             throw new ResourceNotFoundException("Order not found");
+        }
+        if (!accessTokenMatches(cookieToken.get(), storedHash)) {
+            throw new ResourceNotFoundException("Order not found");
+        }
+    }
+
+    private static boolean accessTokenMatches(String transportToken, String storedHash) {
+        try {
+            byte[] tokenBytes = RefreshTokenGenerator.transportedTokenToBytes(transportToken);
+            String cookieHash = RefreshTokenGenerator.hashToken(tokenBytes);
+            return MessageDigest.isEqual(
+                    cookieHash.getBytes(StandardCharsets.UTF_8),
+                    storedHash.getBytes(StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException exception) {
+            return false;
         }
     }
 

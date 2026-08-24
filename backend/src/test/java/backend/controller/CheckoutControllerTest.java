@@ -257,7 +257,8 @@ class CheckoutControllerTest {
                 "secret_test",
                 List.of(new OrderStatusUpdateResponse(
                         "pending", Instant.parse("2026-08-16T12:00:00Z"))),
-                true
+                true,
+                null
         );
     }
 
@@ -286,7 +287,8 @@ class CheckoutControllerTest {
                         new OrderStatusUpdateResponse(
                                 "paid", Instant.parse("2026-08-16T12:05:00Z"))
                 ),
-                false
+                true,
+                null
         );
     }
 }

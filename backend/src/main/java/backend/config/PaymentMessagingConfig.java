@@ -1,7 +1,10 @@
 package backend.config;
 
+import backend.messaging.NoOpOrderStatusPublisher;
 import backend.messaging.NoOpPaymentStatusPublisher;
+import backend.messaging.OrderStatusPublisher;
 import backend.messaging.PaymentStatusPublisher;
+import backend.messaging.RabbitOrderStatusPublisher;
 import backend.messaging.RabbitPaymentStatusPublisher;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
@@ -20,7 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * RabbitMQ topology for payment status, plus a no-op publisher when the queue is disabled.
+ * RabbitMQ topology for payment and order status, plus no-op publishers when disabled.
  */
 @Configuration
 @EnableConfigurationProperties(PaymentQueueProperties.class)
@@ -30,6 +33,12 @@ public class PaymentMessagingConfig {
     @ConditionalOnProperty(prefix = "app.payments.queue", name = "enabled", havingValue = "false", matchIfMissing = true)
     public PaymentStatusPublisher noOpPaymentStatusPublisher() {
         return new NoOpPaymentStatusPublisher();
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "app.payments.queue", name = "enabled", havingValue = "false", matchIfMissing = true)
+    public OrderStatusPublisher noOpOrderStatusPublisher() {
+        return new NoOpOrderStatusPublisher();
     }
 
     @Configuration
@@ -56,11 +65,32 @@ public class PaymentMessagingConfig {
         }
 
         @Bean
+        Queue orderStatusQueue(PaymentQueueProperties properties) {
+            return QueueBuilder.durable(properties.getOrderQueueName())
+                    .withArgument("x-dead-letter-exchange", "")
+                    .withArgument("x-dead-letter-routing-key", properties.getOrderDlq())
+                    .build();
+        }
+
+        @Bean
+        Queue orderStatusDlq(PaymentQueueProperties properties) {
+            return QueueBuilder.durable(properties.getOrderDlq()).build();
+        }
+
+        @Bean
         Binding paymentStatusBinding(
                 Queue paymentStatusQueue,
                 DirectExchange paymentsExchange,
                 PaymentQueueProperties properties) {
             return BindingBuilder.bind(paymentStatusQueue).to(paymentsExchange).with(properties.getRoutingKey());
+        }
+
+        @Bean
+        Binding orderStatusBinding(
+                Queue orderStatusQueue,
+                DirectExchange paymentsExchange,
+                PaymentQueueProperties properties) {
+            return BindingBuilder.bind(orderStatusQueue).to(paymentsExchange).with(properties.getOrderRoutingKey());
         }
 
         @Bean
@@ -94,6 +124,13 @@ public class PaymentMessagingConfig {
                 RabbitTemplate rabbitTemplate,
                 PaymentQueueProperties properties) {
             return new RabbitPaymentStatusPublisher(rabbitTemplate, properties);
+        }
+
+        @Bean
+        OrderStatusPublisher rabbitOrderStatusPublisher(
+                RabbitTemplate rabbitTemplate,
+                PaymentQueueProperties properties) {
+            return new RabbitOrderStatusPublisher(rabbitTemplate, properties);
         }
     }
 }

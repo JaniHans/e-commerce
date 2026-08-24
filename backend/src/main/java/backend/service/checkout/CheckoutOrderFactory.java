@@ -31,11 +31,17 @@ public class CheckoutOrderFactory {
 
     public static final String ORDER_PENDING = "pending";
     public static final String ORDER_PAID = "paid";
+    public static final String ORDER_SHIPPED = "shipped";
+    public static final String ORDER_DELIVERED = "delivered";
     public static final String ORDER_CANCELLED = "cancelled";
     public static final String PAYMENT_PENDING = "pending";
     public static final String PAYMENT_SUCCEEDED = "succeeded";
     public static final String PAYMENT_FAILED = "failed";
+    public static final String PAYMENT_REFUNDED = "refunded";
     public static final String PROVIDER_STRIPE = "stripe";
+    public static final String ACTOR_USER = "USER";
+    public static final String ACTOR_ADMIN = "ADMIN";
+    public static final String ACTOR_SYSTEM = "SYSTEM";
 
     private final GuestUserRepository guestUserRepository;
 
@@ -62,10 +68,14 @@ public class CheckoutOrderFactory {
         order.setShippingMethod(request.shippingMethod().toLowerCase(Locale.ROOT));
         order.setShippingAmount(shippingAmount);
         attachOwner(order, request, user, now);
+        if (user == null) {
+            order.setGuestCartToken(cart.getGuestToken());
+        }
         attachPayment(order, total, now);
         attachCustomerDetails(order, request);
         attachShippingAddress(order, request);
         attachItems(order, cart, now);
+        order.addStatusEvent(ORDER_PENDING, ACTOR_SYSTEM, now, null);
         return order;
     }
 

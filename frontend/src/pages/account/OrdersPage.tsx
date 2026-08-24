@@ -46,24 +46,40 @@ function money(amount: number): string {
 function parseSearchParams(params: URLSearchParams): {
     status: OrderStatus | "";
     sort: OrderSort;
+    from: string;
+    to: string;
     page: number;
 } {
     const statusRaw = params.get("status") ?? "";
     const status: OrderStatus | "" = isOrderStatus(statusRaw) ? statusRaw : "";
     const sortRaw = params.get("sort") ?? DEFAULT_ORDER_SORT;
     const sort: OrderSort = isOrderSort(sortRaw) ? sortRaw : DEFAULT_ORDER_SORT;
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
     const pageRaw = Number(params.get("page") ?? "0");
     const page = Number.isFinite(pageRaw) && pageRaw >= 0 ? Math.floor(pageRaw) : 0;
-    return { status, sort, page };
+    return { status, sort, from, to, page };
 }
 
-function buildSearchParams(status: OrderStatus | "", sort: OrderSort, page: number): URLSearchParams {
+function buildSearchParams(
+    status: OrderStatus | "",
+    sort: OrderSort,
+    from: string,
+    to: string,
+    page: number,
+): URLSearchParams {
     const next = new URLSearchParams();
     if (status) {
         next.set("status", status);
     }
     if (sort !== DEFAULT_ORDER_SORT) {
         next.set("sort", sort);
+    }
+    if (from) {
+        next.set("from", from);
+    }
+    if (to) {
+        next.set("to", to);
     }
     if (page > 0) {
         next.set("page", String(page));
@@ -82,6 +98,10 @@ function OrdersPage() {
 
     const [draftStatus, setDraftStatus] = useState<OrderStatus | "">(parsed.status);
     const [appliedStatus, setAppliedStatus] = useState<OrderStatus | "">(parsed.status);
+    const [draftFrom, setDraftFrom] = useState(parsed.from);
+    const [draftTo, setDraftTo] = useState(parsed.to);
+    const [appliedFrom, setAppliedFrom] = useState(parsed.from);
+    const [appliedTo, setAppliedTo] = useState(parsed.to);
     const [sort, setSort] = useState<OrderSort>(parsed.sort);
     const [page, setPage] = useState(parsed.page);
     const [orders, setOrders] = useState<Order[]>([]);
@@ -94,39 +114,49 @@ function OrdersPage() {
         const next = parseSearchParams(searchParams);
         setDraftStatus(next.status);
         setAppliedStatus(next.status);
+        setDraftFrom(next.from);
+        setDraftTo(next.to);
+        setAppliedFrom(next.from);
+        setAppliedTo(next.to);
         setSort(next.sort);
         setPage(next.page);
     }, [searchParams]);
 
     const syncUrl = useCallback(
-        (nextStatus: OrderStatus | "", nextSort: OrderSort, nextPage: number) => {
-            setSearchParams(buildSearchParams(nextStatus, nextSort, nextPage), { replace: true });
+        (nextStatus: OrderStatus | "", nextSort: OrderSort, nextFrom: string, nextTo: string, nextPage: number) => {
+            setSearchParams(buildSearchParams(nextStatus, nextSort, nextFrom, nextTo, nextPage), { replace: true });
         },
         [setSearchParams],
     );
 
     function handleApplyFilters(): void {
         setAppliedStatus(draftStatus);
+        setAppliedFrom(draftFrom);
+        setAppliedTo(draftTo);
         setPage(0);
-        syncUrl(draftStatus, sort, 0);
+        syncUrl(draftStatus, sort, draftFrom, draftTo, 0);
     }
 
     function handleClearFilters(): void {
         setDraftStatus("");
         setAppliedStatus("");
+        setDraftFrom("");
+        setDraftTo("");
+        setAppliedFrom("");
+        setAppliedTo("");
         setPage(0);
-        syncUrl("", sort, 0);
+        syncUrl("", sort, "", "", 0);
     }
 
     function handleSortChange(nextSort: OrderSort): void {
         setSort(nextSort);
         setPage(0);
-        syncUrl(appliedStatus, nextSort, 0);
+        syncUrl(appliedStatus, nextSort, appliedFrom, appliedTo, 0);
     }
 
     function handlePageChange(nextPage: number): void {
         setPage(nextPage);
-        syncUrl(appliedStatus, sort, nextPage);
+        syncUrl(appliedStatus, sort, appliedFrom, appliedTo, nextPage);
     }
 
     useEffect(() => {
@@ -141,6 +171,8 @@ function OrdersPage() {
             const result = await orderApi.listOrders(accessToken, {
                 status: appliedStatus || undefined,
                 sort,
+                from: appliedFrom || undefined,
+                to: appliedTo || undefined,
                 page,
                 size: DEFAULT_PAGE_SIZE,
             });
@@ -164,7 +196,7 @@ function OrdersPage() {
         return () => {
             cancelled = true;
         };
-    }, [accessToken, appliedStatus, sort, page]);
+    }, [accessToken, appliedStatus, appliedFrom, appliedTo, sort, page]);
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
@@ -176,7 +208,7 @@ function OrdersPage() {
                     </p>
                     <h1 className="mt-1 text-3xl font-semibold text-stone-950">Orders</h1>
                     <p className="mt-2 max-w-2xl text-sm text-stone-600">
-                        Filter by status and sort by date or status. Only signed-in orders appear here.
+                        Filter by status and date, and sort by date or status. Only signed-in orders appear here.
                     </p>
                 </header>
 
@@ -212,6 +244,27 @@ function OrdersPage() {
                                 ))}
                             </select>
                         </label>
+                        <label className="mt-5 block text-sm text-stone-700">
+                            <span className="font-semibold">From</span>
+                            <input
+                                type="date"
+                                value={draftFrom}
+                                onChange={(event) => setDraftFrom(event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-sm text-stone-800 shadow-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                            />
+                        </label>
+                        <label className="mt-5 block text-sm text-stone-700">
+                            <span className="font-semibold">To</span>
+                            <input
+                                type="date"
+                                value={draftTo}
+                                onChange={(event) => setDraftTo(event.target.value)}
+                                className="mt-1 w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-sm text-stone-800 shadow-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                            />
+                        </label>
+                        <p className="mt-2 text-xs text-stone-500">
+                            Unprocessed orders are pending payment or paid and not yet shipped.
+                        </p>
                         <button
                             type="button"
                             onClick={handleApplyFilters}

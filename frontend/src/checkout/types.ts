@@ -71,6 +71,7 @@ export type Order = {
     paymentClientSecret?: string | null;
     statusUpdates?: readonly OrderStatusUpdate[];
     cancellable?: boolean;
+    trackingNumber?: string | null;
 };
 
 export type CheckoutSessionResult = CheckoutSession | ErrorResponse;

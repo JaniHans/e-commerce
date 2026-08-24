@@ -5,7 +5,6 @@ import backend.entity.Order;
 import backend.entity.Payment;
 import backend.messaging.PaymentStatusMessage;
 import backend.repository.OrderRepository;
-import backend.service.cart.CartService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
@@ -37,7 +36,6 @@ public class PendingOrderExpiryTask {
     private final CheckoutProperties checkoutProperties;
     private final StripePaymentClient stripePaymentClient;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
-    private final CartService cartService;
     private final TransactionTemplate transactionTemplate;
 
     public PendingOrderExpiryTask(
@@ -45,13 +43,11 @@ public class PendingOrderExpiryTask {
             CheckoutProperties checkoutProperties,
             StripePaymentClient stripePaymentClient,
             OrderPaymentSettlementService orderPaymentSettlementService,
-            CartService cartService,
             PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.checkoutProperties = checkoutProperties;
         this.stripePaymentClient = stripePaymentClient;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
-        this.cartService = cartService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -81,7 +77,7 @@ public class PendingOrderExpiryTask {
     }
 
     void expireOne(BigInteger orderId) {
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
+        Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null || !CheckoutOrderFactory.ORDER_PENDING.equals(order.getStatus())) {
             return;
         }
@@ -99,12 +95,7 @@ public class PendingOrderExpiryTask {
         }
         OrderPaymentSettlementService.Outcome outcome =
                 settle(orderId, paymentIntentId, PaymentStatusMessage.CANCELED);
-        if (outcome == OrderPaymentSettlementService.Outcome.APPLIED_FAILED) {
-            Order graph = orderRepository.findWithSettlementGraphById(orderId).orElse(null);
-            if (graph != null) {
-                cartService.restoreOrderItems(graph, null, null);
-            }
-        }
+        log.info("Pending order expiry settled [orderId={}, outcome={}]", orderId, outcome);
     }
 
     private OrderPaymentSettlementService.Outcome settle(

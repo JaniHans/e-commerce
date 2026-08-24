@@ -32,4 +32,21 @@ public interface StripePaymentClient {
      * @param paymentIntentId Stripe {@code pi_...} id
      */
     void cancelPaymentIntent(String paymentIntentId);
+
+    /**
+     * Refunds a succeeded PaymentIntent. Idempotent per {@code idempotencyKey}.
+     *
+     * @param paymentIntentId Stripe {@code pi_...} id
+     * @param orderId         shop order id stored on refund metadata
+     * @param idempotencyKey  Stripe idempotency key
+     */
+    void createRefund(String paymentIntentId, BigInteger orderId, String idempotencyKey);
+
+    /**
+     * Reads {@code metadata.orderId} from a PaymentIntent.
+     *
+     * @param paymentIntentId Stripe {@code pi_...} id
+     * @return order id when present
+     */
+    BigInteger orderIdFromPaymentIntent(String paymentIntentId);
 }

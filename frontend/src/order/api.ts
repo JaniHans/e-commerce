@@ -23,6 +23,12 @@ function toQueryParams(params: OrderListParams = {}): Record<string, string | nu
     if (params.sort) {
         query.sort = params.sort;
     }
+    if (params.from) {
+        query.from = params.from;
+    }
+    if (params.to) {
+        query.to = params.to;
+    }
     if (params.page !== undefined) {
         query.page = Math.max(0, params.page);
     }
@@ -47,6 +53,7 @@ function normalizeOrder(raw: Order): Order {
         })),
         statusUpdates: raw.statusUpdates ?? [],
         cancellable: Boolean(raw.cancellable),
+        trackingNumber: raw.trackingNumber ?? null,
     };
 }
 

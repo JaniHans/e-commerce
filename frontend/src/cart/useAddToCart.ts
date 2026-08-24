@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/useAuth.ts";
 import { cartApi } from "./api.ts";
+import { notifyCartUpdated } from "./cartEvents.ts";
 import { isCartError } from "./types.ts";
 
 const ADD_QUANTITY = 1;
@@ -66,6 +67,7 @@ export function useAddToCart(): UseAddToCartResult {
             return;
         }
         setAdded(true);
+        notifyCartUpdated();
         addedTimerRef.current = window.setTimeout(() => {
             setAdded(false);
             addedTimerRef.current = null;

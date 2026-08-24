@@ -81,14 +81,8 @@ function RegisterPage() {
         let captchaToken: string | undefined;
         try {
             captchaToken = await captchaProvider.execute("register");
-            // #region agent log
-            fetch('http://127.0.0.1:7426/ingest/6a60227b-5432-4488-b50e-adcda68e8cbd',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'2ee3f2'},body:JSON.stringify({sessionId:'2ee3f2',location:'RegisterPage.tsx:handleSubmit:after-execute',message:'execute resolved',data:{hasToken:!!captchaToken,tokenLength:captchaToken?.length??0,hostname:window.location.hostname},timestamp:Date.now(),hypothesisId:'B,D'})}).catch(()=>{});
-            // #endregion
         } catch (captchaError) {
             console.log(captchaError)
-            // #region agent log
-            fetch('http://127.0.0.1:7426/ingest/6a60227b-5432-4488-b50e-adcda68e8cbd',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'2ee3f2'},body:JSON.stringify({sessionId:'2ee3f2',location:'RegisterPage.tsx:handleSubmit:captcha-catch',message:'captcha execute threw',data:{error:String(captchaError),hostname:window.location.hostname,origin:window.location.origin},timestamp:Date.now(),hypothesisId:'A,C,E'})}).catch(()=>{});
-            // #endregion
             setIsLoading(false);
             setErrorMessage("CAPTCHA verification could not be started. Try again.");
             return;

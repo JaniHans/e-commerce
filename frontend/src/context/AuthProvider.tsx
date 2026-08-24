@@ -7,6 +7,7 @@
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { authApi } from "../auth/api.ts";
+import { registerAccessTokenRefresh } from "../auth/accessTokenRefresh.ts";
 import { readAccessTokenClaims } from "../auth/accessTokenClaims.ts";
 import {
     clearSessionHint,
@@ -118,6 +119,37 @@ function AuthProvider({ children }: AuthContextProps) {
         }
 
         void restoreSession();
+    }, []);
+
+    useEffect(() => {
+        registerAccessTokenRefresh(async () => {
+            try {
+                const response = await authApi.refresh();
+                if (!response.accessToken) {
+                    throw new Error("Refresh response did not include an access token");
+                }
+                const session = sessionFromAccessToken(
+                    response.accessToken,
+                    response.tokenType,
+                    response.expiresIn,
+                    response.message,
+                );
+                if (!session) {
+                    throw new Error("Access token claims could not be read");
+                }
+                setSessionHint();
+                setIsGuest(false);
+                setAuthenticatedSession(session);
+                return session.accessToken;
+            } catch {
+                clearSessionHint();
+                setAuthenticatedSession(null);
+                return null;
+            }
+        });
+        return () => {
+            registerAccessTokenRefresh(null);
+        };
     }, []);
 
     if (!authReady) {

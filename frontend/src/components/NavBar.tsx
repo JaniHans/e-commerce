@@ -7,8 +7,12 @@
  * account menu that routes them through the login flow when they pick account
  * settings.
  */
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
 import { authApi } from "../auth/api.ts";
+import { cartApi } from "../cart/api.ts";
+import { CART_UPDATED_EVENT } from "../cart/cartEvents.ts";
+import { isCartError } from "../cart/types.ts";
 import { useAuth } from "../context/useAuth.ts";
 
 const ADMIN_AUTHORITY = "ADMIN";
@@ -21,9 +25,33 @@ const ADMIN_AUTHORITY = "ADMIN";
 function NavBar() {
     const { authenticatedSession, logout } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
     const isAuthenticated = authenticatedSession !== null;
     const isAdmin = authenticatedSession?.authority === ADMIN_AUTHORITY;
     const greetingName = authenticatedSession?.displayName?.trim();
+    const [cartLineCount, setCartLineCount] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadCount(): Promise<void> {
+            const result = await cartApi.getCart(authenticatedSession?.accessToken);
+            if (cancelled || isCartError(result)) {
+                return;
+            }
+            setCartLineCount(result.items.length);
+        }
+
+        void loadCount();
+        function onCartUpdated(): void {
+            void loadCount();
+        }
+        window.addEventListener(CART_UPDATED_EVENT, onCartUpdated);
+        return () => {
+            cancelled = true;
+            window.removeEventListener(CART_UPDATED_EVENT, onCartUpdated);
+        };
+    }, [authenticatedSession?.accessToken, location.pathname]);
 
     /**
      * Revokes the server session, clears the in-memory session, and returns home.
@@ -125,13 +153,18 @@ function NavBar() {
 
                     <Link
                         to="/cart"
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
-                        aria-label="Cart"
+                        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
+                        aria-label={cartLineCount > 0 ? `Cart, ${cartLineCount} items` : "Cart"}
                     >
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M6.5 6h14l-1.4 8.4a2 2 0 0 1-2 1.6H9a2 2 0 0 1-2-1.7L5.3 3H3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                             <path d="M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" fill="currentColor"/>
                         </svg>
+                        {cartLineCount > 0 && (
+                            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-stone-900 px-1 text-[11px] font-semibold text-white">
+                                {cartLineCount}
+                            </span>
+                        )}
                     </Link>
 
                     {isAuthenticated && (

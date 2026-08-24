@@ -30,17 +30,24 @@ function optionalBearer(accessToken?: string): { headers?: { Authorization: stri
 /**
  * Maps API cart payloads so numeric ids are always strings for the UI.
  */
-function normalizeCart(raw: Cart): Cart {
+export function normalizeCart(raw: Cart): Cart {
     return {
         id: cartIdString(raw.id),
         subtotal: Number(raw.subtotal),
         items: (raw.items ?? []).map((item: CartItem) => ({
             id: cartIdString(item.id),
-            productId: cartIdString(item.productId),
+            productId: item.productId != null ? cartIdString(item.productId) : "",
             productName: item.productName,
             quantity: item.quantity,
             unitPrice: Number(item.unitPrice),
             lineTotal: Number(item.lineTotal),
+            imageUrl: item.imageUrl ?? null,
+        })),
+        warnings: raw.warnings ?? [],
+        recommendations: (raw.recommendations ?? []).map((item) => ({
+            productId: cartIdString(item.productId),
+            name: item.name,
+            price: Number(item.price),
             imageUrl: item.imageUrl ?? null,
         })),
     };

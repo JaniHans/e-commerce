@@ -21,6 +21,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Placed order header. Holds non-PII fields used for later list filters.
@@ -58,6 +59,22 @@ public class Order {
     @Column(name = "shipping_amount", nullable = false)
     private BigDecimal shippingAmount;
 
+    @Column(name = "tracking_number", length = 64)
+    private String trackingNumber;
+
+    /**
+     * Guest cart cookie token at checkout. Null for signed-in orders.
+     * Lets settlement restore the guest cart without an HTTP request.
+     */
+    @Column(name = "guest_cart_token")
+    private UUID guestCartToken;
+
+    /**
+     * SHA-256 hash of the guest confirm cookie token. Null for signed-in orders.
+     */
+    @Column(name = "checkout_access_token_hash", length = 64)
+    private String checkoutAccessTokenHash;
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems = new ArrayList<>();
 
@@ -78,4 +95,28 @@ public class Order {
 
     @OneToOne(mappedBy = "order", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private OrderShippingAddress shippingAddress;
+
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderStatusEvent> statusEvents = new ArrayList<>();
+
+    /**
+     * Appends a timeline row. Caller must persist the order graph.
+     *
+     * @param status    allow-listed order status
+     * @param actor     {@code USER}, {@code ADMIN}, or {@code SYSTEM}
+     * @param occurredAt event time
+     * @param note      optional note (tracking, refund reason)
+     */
+    public void addStatusEvent(String status, String actor, Instant occurredAt, String note) {
+        OrderStatusEvent event = new OrderStatusEvent();
+        event.setOrder(this);
+        event.setStatus(status);
+        event.setActor(actor);
+        event.setOccurredAt(occurredAt);
+        event.setNote(note);
+        if (statusEvents == null) {
+            statusEvents = new ArrayList<>();
+        }
+        statusEvents.add(event);
+    }
 }

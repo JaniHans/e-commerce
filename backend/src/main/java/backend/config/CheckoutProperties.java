@@ -2,6 +2,7 @@ package backend.config;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -53,6 +54,19 @@ public class CheckoutProperties {
     /** How often the pending-order expiry worker runs. */
     @NotNull
     private Duration expiryInterval = Duration.ofMinutes(5);
+
+    /** HttpOnly cookie that carries the guest checkout access token. */
+    @NotBlank
+    private String guestOrderCookieName;
+
+    /** How many days the guest checkout access cookie remains valid. */
+    @NotNull
+    @Min(1)
+    private Integer guestOrderTtlDays;
+
+    /** Cookie Secure flag. False for local HTTP; true behind HTTPS. */
+    @NotNull
+    private Boolean guestOrderCookieSecure;
 
     /**
      * @param countryCode ISO country from the form (any case)

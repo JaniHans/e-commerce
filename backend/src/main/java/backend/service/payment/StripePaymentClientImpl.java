@@ -42,10 +42,7 @@ public class StripePaymentClientImpl implements StripePaymentClient {
                     .setAmount(cents)
                     .setCurrency(stripeProperties.getCurrency())
                     .putMetadata(METADATA_ORDER_ID, orderId.toString())
-                    .setAutomaticPaymentMethods(
-                            PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
-                                    .setEnabled(true)
-                                    .build())
+                    .addPaymentMethodType("card")
                     .build();
             RequestOptions options = requestOptions("order-" + orderId);
             PaymentIntent paymentIntent = stripeClient.v1().paymentIntents().create(params, options);

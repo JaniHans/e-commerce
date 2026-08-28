@@ -197,7 +197,7 @@ function CheckoutPage() {
             mode: "payment" as const,
             amount: amountCents,
             currency,
-            paymentMethodTypes: ["card"],
+            paymentMethodTypes: ["card"] as string[],
             appearance: { theme: "stripe" as const },
         }),
         [amountCents, currency],
@@ -213,7 +213,7 @@ function CheckoutPage() {
                     not by this shop (PCI DSS).
                 </p>
                 <Link to="/cart" className="mt-3 inline-block text-sm font-semibold text-amber-800 hover:underline">
-                    ← Back to cart
+                    ? Back to cart
                 </Link>
                 {!accessToken && (
                     <p className="mt-2 text-sm text-stone-600">
@@ -225,7 +225,7 @@ function CheckoutPage() {
                     </p>
                 )}
 
-                {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout…</p>}
+                {loading && <p className="mt-10 text-sm text-stone-600">Loading checkout?</p>}
                 {error && (
                     <div className="mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                         {error}
@@ -343,7 +343,7 @@ function CheckoutForm({
             return;
         }
         if (!stripe || !elements) {
-            onBannerError("Payment form is still loading — please try again");
+            onBannerError("Payment form is still loading ? please try again");
             return;
         }
         setSubmitting(true);
@@ -586,7 +586,7 @@ function CheckoutForm({
                                     onChange={() => update("shippingMethod", method.code)}
                                 />
                                 <span>
-                                    {method.label} — {money(method.amount, currency)}
+                                    {method.label} ? {money(method.amount, currency)}
                                 </span>
                             </label>
                         ))}
@@ -685,7 +685,7 @@ function CheckoutForm({
                                 fill="currentFill"
                             />
                         </svg>
-                        <span className="sr-only">Processing payment…</span>
+                        <span className="sr-only">Processing payment?</span>
                     </div>
                 ) : (
                     <button

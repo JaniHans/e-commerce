@@ -10,7 +10,10 @@ import java.math.BigInteger;
 public interface StripePaymentClient {
 
     /**
-     * Creates a PaymentIntent for the order total.
+     * Creates a card-only PaymentIntent for the order total.
+     * Uses {@code payment_method_types=card} so Stripe.js Elements with the same
+     * types can confirm it. Klarna, Satispay, Bancontact and other Dashboard methods
+     * are excluded.
      *
      * @param orderId persisted order id (Stripe metadata + idempotency key)
      * @param amount  major currency units (e.g. 23.90 EUR)

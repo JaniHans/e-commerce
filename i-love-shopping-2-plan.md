@@ -100,6 +100,3 @@ Automated tests exist for:
 - [x] Signed-in customers can fill missing profile name, email, password, and one saved address (`GET/PUT /api/profile`, `/account/profile`); checkout prefill uses those rows.
 - [x] Registered-user `profile` / `address` PII is encrypted at rest with the same AES-GCM `UserType` as order snapshots (`ORDER_DATA_ENCRYPTION_KEY`). Passwords and session tokens stay hashed.
 
-## feature/docs/SC-14.0
-
-- [] The README file contains updated project overview, entity relationship diagram, setup instructions, and usage guide for the commerce functionality.

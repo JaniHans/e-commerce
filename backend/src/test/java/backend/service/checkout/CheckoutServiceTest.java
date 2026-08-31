@@ -39,6 +39,7 @@ import backend.security.AuthenticatedUserIdResolver;
 import backend.security.RefreshTokenGenerator;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.delivery.DeliveryOptionService;
 import backend.service.inventory.InventoryStockService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.PaymentDeclineMapper;
@@ -93,6 +94,8 @@ class CheckoutServiceTest {
     private HttpServletResponse response;
     @Mock
     private jakarta.persistence.EntityManager entityManager;
+    @Mock
+    private DeliveryOptionService deliveryOptionService;
 
     private CheckoutService checkoutService;
     private CheckoutProperties checkoutProperties;
@@ -121,7 +124,8 @@ class CheckoutServiceTest {
                 checkoutProperties,
                 new AuthenticatedUserIdResolver(),
                 inventoryStockService,
-                orderPaymentSettlementService
+                orderPaymentSettlementService,
+                deliveryOptionService
         );
         checkoutService = new CheckoutService(
                 cartService,
@@ -135,8 +139,15 @@ class CheckoutServiceTest {
                 paymentStatusPublisher,
                 new CheckoutGuestOrderCookieService(checkoutProperties),
                 checkoutHoldService,
-                entityManager
+                entityManager,
+                deliveryOptionService
         );
+        lenient().when(deliveryOptionService.amountForActive("standard"))
+                .thenReturn(new BigDecimal("4.90"));
+        lenient().when(deliveryOptionService.listActiveShippingMethods()).thenReturn(List.of(
+                new backend.dto.checkout.ShippingMethodResponse("standard", "Standard", new BigDecimal("4.90")),
+                new backend.dto.checkout.ShippingMethodResponse("express", "Express", new BigDecimal("9.90"))
+        ));
         SecurityContextHolder.clearContext();
     }
 
@@ -295,6 +306,10 @@ class CheckoutServiceTest {
         assertThat(session.prefill().lastName()).isEmpty();
         assertThat(session.prefill().shippingAddress().street()).isEmpty();
         assertThat(session.paymentCurrency()).isEqualTo("eur");
+        assertThat(session.shippingMethods()).extracting(backend.dto.checkout.ShippingMethodResponse::code)
+                .containsExactly("standard", "express");
+        assertThat(session.shippingMethods()).extracting(backend.dto.checkout.ShippingMethodResponse::amount)
+                .containsExactly(new BigDecimal("4.90"), new BigDecimal("9.90"));
     }
 
     @Test

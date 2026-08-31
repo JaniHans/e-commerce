@@ -17,6 +17,7 @@ import backend.security.AuthenticatedUserIdResolver;
 import backend.security.RefreshTokenGenerator;
 import backend.service.address.AddressValidationService;
 import backend.service.cart.CartService;
+import backend.service.delivery.DeliveryOptionService;
 import backend.service.inventory.InventoryStockService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentIntent;
@@ -52,6 +53,7 @@ public class CheckoutHoldService {
     private final AuthenticatedUserIdResolver authenticatedUserIdResolver;
     private final InventoryStockService inventoryStockService;
     private final OrderPaymentSettlementService orderPaymentSettlementService;
+    private final DeliveryOptionService deliveryOptionService;
 
     public CheckoutHoldService(
             CartService cartService,
@@ -62,7 +64,8 @@ public class CheckoutHoldService {
             CheckoutProperties checkoutProperties,
             AuthenticatedUserIdResolver authenticatedUserIdResolver,
             InventoryStockService inventoryStockService,
-            OrderPaymentSettlementService orderPaymentSettlementService) {
+            OrderPaymentSettlementService orderPaymentSettlementService,
+            DeliveryOptionService deliveryOptionService) {
         this.cartService = cartService;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
@@ -72,6 +75,7 @@ public class CheckoutHoldService {
         this.authenticatedUserIdResolver = authenticatedUserIdResolver;
         this.inventoryStockService = inventoryStockService;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
+        this.deliveryOptionService = deliveryOptionService;
     }
 
     /**
@@ -89,7 +93,7 @@ public class CheckoutHoldService {
         CheckoutRequest normalized = normalizedAddress(body);
         CheckoutAddressRules.requireSyntacticValid(normalized, checkoutProperties);
         addressValidationService.validate(normalized.shippingAddress());
-        BigDecimal shippingAmount = checkoutProperties.amountFor(normalized.shippingMethod());
+        BigDecimal shippingAmount = deliveryOptionService.amountForActive(normalized.shippingMethod());
         BigDecimal subtotal = OrderTotals.subtotal(cart.getCartItems());
         BigDecimal total = OrderTotals.total(subtotal, shippingAmount);
         User user = currentUser().orElse(null);

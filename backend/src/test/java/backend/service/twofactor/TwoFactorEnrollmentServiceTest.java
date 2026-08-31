@@ -54,7 +54,13 @@ class TwoFactorEnrollmentServiceTest {
         properties.setIssuer("NaturalMente Amati");
         properties.setRecoveryCodeCount(8);
         enrollmentService = new TwoFactorEnrollmentService(
-                credentialRepository, userRepository, totpService, secretEncryptor, recoveryCodeService, properties);
+                credentialRepository,
+                userRepository,
+                totpService,
+                secretEncryptor,
+                recoveryCodeService,
+                properties,
+                new backend.config.SecurityProperties());
     }
 
     @Test

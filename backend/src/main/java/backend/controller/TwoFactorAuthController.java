@@ -84,7 +84,8 @@ public class TwoFactorAuthController {
                 true,
                 user.getAuthority().getRole().toString(),
                 false,
-                null);
+                null,
+                false);
         return ResponseEntity.ok(response);
     }
 }

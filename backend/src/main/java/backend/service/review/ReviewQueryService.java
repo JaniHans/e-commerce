@@ -5,6 +5,7 @@ import backend.dto.product.PageResponse;
 import backend.dto.review.ReviewSummaryResponse;
 import backend.entity.Review;
 import backend.entity.User;
+import backend.enums.ReviewModerationStatus;
 import backend.enums.ReviewSort;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.ProductRepository;
@@ -86,8 +87,8 @@ public class ReviewQueryService {
         int safePage = page == null ? 0 : Math.max(page, 0);
         int safeSize = reviewProperties.resolvePageSize(size);
 
-        Page<Review> reviews = reviewRepository.findByProduct_Id(
-                productId, PageRequest.of(safePage, safeSize, sort.toSort()));
+        Page<Review> reviews = reviewRepository.findByProduct_IdAndModerationStatus(
+                productId, ReviewModerationStatus.APPROVED, PageRequest.of(safePage, safeSize, sort.toSort()));
 
         Set<BigInteger> votedReviewIds = votedReviewIds(reviews.getContent(), currentUserId);
 

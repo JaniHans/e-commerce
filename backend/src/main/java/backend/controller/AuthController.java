@@ -57,7 +57,9 @@ public class AuthController {
         LoginResponse response = authService.login(loginRequest);
         // When a second factor is pending the client holds no app credential: no access
         // token (already null) and, critically, no refresh cookie is issued here.
-        if (response.isTwoFactorRequired()) {
+        // Admin TOTP enrolment is the same: an access token is enough to reach
+        // /api/account/2fa/**; a refresh cookie would mint a full session too early.
+        if (response.isTwoFactorRequired() || response.isAdminTwoFactorEnrollmentRequired()) {
             return ResponseEntity.ok(response);
         }
         RefreshTokenDto tokenDto = refreshTokenService.issueInitialRefreshToken(UUID.fromString(response.getId()));

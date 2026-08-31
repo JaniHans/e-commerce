@@ -51,4 +51,6 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
             @Param("categoryIds") Collection<Long> categoryIds,
             @Param("excludeIds") Collection<BigInteger> excludeIds,
             Pageable pageable);
+
+    long countByCategory_IdAndDeletedAtIsNull(Long categoryId);
 }

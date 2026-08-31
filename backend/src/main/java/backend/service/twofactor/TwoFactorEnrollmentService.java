@@ -1,9 +1,11 @@
 package backend.service.twofactor;
 
+import backend.config.SecurityProperties;
 import backend.config.TwoFactorProperties;
 import backend.dto.twofactor.TotpSetupResponse;
 import backend.entity.TwoFactorCredential;
 import backend.entity.User;
+import backend.enums.Role;
 import backend.enums.TwoFactorType;
 import backend.exception.TwoFactorException;
 import backend.repository.TwoFactorCredentialRepository;
@@ -36,6 +38,7 @@ public class TwoFactorEnrollmentService {
     private final TwoFactorSecretEncryptor secretEncryptor;
     private final RecoveryCodeService recoveryCodeService;
     private final TwoFactorProperties properties;
+    private final SecurityProperties securityProperties;
 
     public TwoFactorEnrollmentService(
             TwoFactorCredentialRepository credentialRepository,
@@ -43,13 +46,15 @@ public class TwoFactorEnrollmentService {
             TotpService totpService,
             TwoFactorSecretEncryptor secretEncryptor,
             RecoveryCodeService recoveryCodeService,
-            TwoFactorProperties properties) {
+            TwoFactorProperties properties,
+            SecurityProperties securityProperties) {
         this.credentialRepository = credentialRepository;
         this.userRepository = userRepository;
         this.totpService = totpService;
         this.secretEncryptor = secretEncryptor;
         this.recoveryCodeService = recoveryCodeService;
         this.properties = properties;
+        this.securityProperties = securityProperties;
     }
 
     /**
@@ -138,6 +143,9 @@ public class TwoFactorEnrollmentService {
         if (!totpService.verifyCode(secret, code)) {
             throw TwoFactorException.invalidCode();
         }
+        if (isProtectedAdmin(credential.getUser())) {
+            throw TwoFactorException.adminCannotDisable();
+        }
         Instant now = Instant.now();
         credential.setEnabled(false);
         credential.setDisabledAt(now);
@@ -174,6 +182,13 @@ public class TwoFactorEnrollmentService {
     private User loadUser(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
+    }
+
+    private boolean isProtectedAdmin(User user) {
+        return Boolean.TRUE.equals(securityProperties.getAdmin2faRequired())
+                && user != null
+                && user.getAuthority() != null
+                && user.getAuthority().getRole() == Role.ADMIN;
     }
 
     private String accountLabel(User user) {

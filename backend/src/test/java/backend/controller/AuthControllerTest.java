@@ -212,7 +212,8 @@ class AuthControllerTest {
                 true,
                 "USER",
                 false,
-                null
+                null,
+                false
         ));
         when(refreshTokenService.issueInitialRefreshToken(userId))
                 .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
@@ -232,6 +233,36 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.authority").value("USER"))
                 .andExpect(cookie().value("refresh", "refresh-token"))
                 .andExpect(cookie().httpOnly("refresh", true));
+    }
+
+    @Test
+    void adminEnrolmentLoginDoesNotIssueRefreshCookie() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(authService.login(any())).thenReturn(new LoginResponse(
+                userId.toString(),
+                "enrolment-token",
+                "Bearer",
+                Duration.ofMinutes(15).getSeconds(),
+                "Admin two-factor enrollment required",
+                true,
+                "ADMIN",
+                false,
+                null,
+                true
+        ));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userNameOrEmail": "admin@example.test",
+                                  "password": "ValidPassword123!"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.adminTwoFactorEnrollmentRequired").value(true))
+                .andExpect(jsonPath("$.accessToken").value("enrolment-token"))
+                .andExpect(cookie().doesNotExist("refresh"));
     }
 
     @Test

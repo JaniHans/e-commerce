@@ -1,10 +1,12 @@
 package backend.repository;
 
 import backend.entity.Review;
+import backend.enums.ReviewModerationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ReviewRepository extends JpaRepository<Review, BigInteger> {
+public interface ReviewRepository extends JpaRepository<Review, BigInteger>, JpaSpecificationExecutor<Review> {
 
     boolean existsByUser_IdAndProduct_Id(UUID userId, BigInteger productId);
 
@@ -31,6 +33,15 @@ public interface ReviewRepository extends JpaRepository<Review, BigInteger> {
      */
     @EntityGraph(attributePaths = "user")
     Page<Review> findByProduct_Id(BigInteger productId, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    Page<Review> findByProduct_IdAndModerationStatus(
+            BigInteger productId, ReviewModerationStatus moderationStatus, Pageable pageable);
+
+    @Query("SELECT r.rating FROM Review r WHERE r.product.id = :productId AND r.moderationStatus = :status")
+    List<Integer> findRatingsByProductIdAndModerationStatus(
+            @Param("productId") BigInteger productId,
+            @Param("status") ReviewModerationStatus status);
 
     /**
      * Increments the denormalized helpfulness counter without a read-modify-write cycle,

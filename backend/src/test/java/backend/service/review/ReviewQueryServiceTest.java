@@ -14,6 +14,7 @@ import backend.dto.review.ReviewSummaryResponse;
 import backend.entity.Product;
 import backend.entity.Review;
 import backend.entity.User;
+import backend.enums.ReviewModerationStatus;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.ProductRepository;
 import backend.repository.ReviewHelpfulVoteRepository;
@@ -62,7 +63,7 @@ class ReviewQueryServiceTest {
     @Test
     void defaultsToHelpfulnessOrderAndConfiguredPageSize() {
         productExists();
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         reviewQueryService.listReviews(PRODUCT_ID, null, null, null, null);
@@ -77,7 +78,7 @@ class ReviewQueryServiceTest {
     @Test
     void newestSortOrdersByCreationDate() {
         productExists();
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         reviewQueryService.listReviews(PRODUCT_ID, "newest", 0, 5, null);
@@ -89,7 +90,7 @@ class ReviewQueryServiceTest {
     @Test
     void pageSizeIsClampedToTheConfiguredMaximum() {
         productExists();
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         reviewQueryService.listReviews(PRODUCT_ID, "helpful", -3, 5000, null);
@@ -114,13 +115,13 @@ class ReviewQueryServiceTest {
         assertThatThrownBy(() -> reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        verify(reviewRepository, never()).findByProduct_Id(any(), any());
+        verify(reviewRepository, never()).findByProduct_IdAndModerationStatus(any(), any(), any());
     }
 
     @Test
     void anonymousReaderSkipsTheVoteLookupAndSeesNoVotes() {
         productExists();
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review(BigInteger.ONE, 2))));
 
         PageResponse<ReviewSummaryResponse> page =
@@ -138,7 +139,7 @@ class ReviewQueryServiceTest {
     @Test
     void signedInReaderSeesOwnVotesMarked() {
         productExists();
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review(BigInteger.ONE, 2), review(BigInteger.TWO, 9))));
         when(helpfulVoteRepository.findVotedReviewIds(eq(READER_ID), any()))
                 .thenReturn(List.of(BigInteger.TWO));
@@ -159,7 +160,7 @@ class ReviewQueryServiceTest {
         Review review = review(BigInteger.ONE, 0);
         // Email registration never populates app_user.username, so this is the common case.
         review.getUser().setUsername(null);
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
         PageResponse<ReviewSummaryResponse> page =
@@ -175,7 +176,7 @@ class ReviewQueryServiceTest {
         productExists();
         Review review = review(BigInteger.ONE, 0);
         review.getUser().setDeletedAt(Instant.parse("2026-08-10T00:00:00Z"));
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
         PageResponse<ReviewSummaryResponse> page =
@@ -191,7 +192,7 @@ class ReviewQueryServiceTest {
         productExists();
         Review review = review(BigInteger.ONE, 0);
         review.getUser().setEmail("buyer@example.test");
-        when(reviewRepository.findByProduct_Id(eq(PRODUCT_ID), any(Pageable.class)))
+        when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
         PageResponse<ReviewSummaryResponse> page =
@@ -211,7 +212,8 @@ class ReviewQueryServiceTest {
 
     private Pageable capturePageable() {
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(reviewRepository).findByProduct_Id(eq(PRODUCT_ID), captor.capture());
+        verify(reviewRepository).findByProduct_IdAndModerationStatus(
+                eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), captor.capture());
         return captor.getValue();
     }
 

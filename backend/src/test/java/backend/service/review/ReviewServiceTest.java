@@ -75,11 +75,11 @@ class ReviewServiceTest {
         assertThat(response.rating()).isEqualTo(5);
         assertThat(response.comment()).isEqualTo("Solid build");
 
-        ArgumentCaptor<Product> savedProduct = ArgumentCaptor.forClass(Product.class);
-        verify(productRepository).save(savedProduct.capture());
-        // (4.0 * 3 + 5) / 4 = 4.25, rounded HALF_UP to one decimal.
-        assertThat(savedProduct.getValue().getRatingAvg()).isEqualByComparingTo("4.3");
-        assertThat(savedProduct.getValue().getRatingCount()).isEqualTo(4);
+        ArgumentCaptor<Review> savedReview = ArgumentCaptor.forClass(Review.class);
+        verify(reviewRepository).save(savedReview.capture());
+        assertThat(savedReview.getValue().getModerationStatus())
+                .isEqualTo(backend.enums.ReviewModerationStatus.PENDING);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test

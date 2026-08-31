@@ -29,6 +29,10 @@ public class TwoFactorException extends RuntimeException {
         return new TwoFactorException("Two-factor authentication is not enabled");
     }
 
+    public static TwoFactorException adminCannotDisable() {
+        return new TwoFactorException("Admin accounts cannot disable two-factor authentication");
+    }
+
     public static TwoFactorException invalidChallenge() {
         return new TwoFactorException("Invalid or expired verification challenge");
     }

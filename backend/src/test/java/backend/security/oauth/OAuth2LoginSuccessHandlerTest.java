@@ -8,8 +8,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.OAuthLoginProperties;
+import backend.config.SecurityProperties;
 import backend.dto.login.user.RefreshTokenDto;
+import backend.entity.Authority;
 import backend.entity.User;
+import backend.enums.Role;
 import backend.repository.TwoFactorCredentialRepository;
 import backend.service.AuthCookieService;
 import backend.service.OAuthAccountService;
@@ -51,6 +54,8 @@ class OAuth2LoginSuccessHandlerTest {
         oAuthLoginProperties.setSuccessRedirectUrl("http://localhost:5173/oauth/callback");
         oAuthLoginProperties.setFailureRedirectUrl("http://localhost:5173/login?oauth=failed");
         oAuthLoginProperties.setTwoFactorRedirectUrl("http://localhost:5173/2fa/verify");
+        SecurityProperties securityProperties = new SecurityProperties();
+        securityProperties.setAdmin2faRequired(true);
 
         handler = new OAuth2LoginSuccessHandler(
                 oAuthAccountService,
@@ -59,7 +64,8 @@ class OAuth2LoginSuccessHandlerTest {
                 oAuthLoginProperties,
                 failureHandler,
                 twoFactorCredentialRepository,
-                twoFactorChallengeService);
+                twoFactorChallengeService,
+                securityProperties);
     }
 
     @Test
@@ -128,6 +134,29 @@ class OAuth2LoginSuccessHandlerTest {
         assertThat(response.getRedirectedUrl())
                 .isEqualTo("http://localhost:5173/2fa/verify?challenge=opaque-challenge-id");
         verify(refreshTokenService, never()).issueInitialRefreshToken(any());
+    }
+
+    @Test
+    void adminWithoutTwoFactorGetsRefreshCookieAndEnrolmentFlagOnRedirect() throws Exception {
+        UUID userId = UUID.randomUUID();
+        User user = userWithId(userId);
+        Authority authority = new Authority();
+        authority.setRole(Role.ADMIN);
+        user.setAuthority(authority);
+        Authentication authentication = mock(Authentication.class);
+        when(oAuthAccountService.resolveInternalUser(authentication)).thenReturn(user);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
+        when(refreshTokenService.issueInitialRefreshToken(userId))
+                .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getCookie("refresh")).isNotNull();
+        assertThat(response.getRedirectedUrl()).contains("admin2fa=required");
+        verify(twoFactorChallengeService, never()).createLoginChallenge(any());
     }
 
     @Test

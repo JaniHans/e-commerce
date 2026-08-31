@@ -5,6 +5,7 @@ import backend.dto.review.ReviewResponse;
 import backend.entity.Product;
 import backend.entity.Review;
 import backend.entity.User;
+import backend.enums.ReviewModerationStatus;
 import backend.exception.DuplicateException;
 import backend.exception.ResourceNotFoundException;
 import backend.exception.ReviewNotPurchasedException;
@@ -14,9 +15,7 @@ import backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
@@ -81,9 +80,9 @@ public class ReviewService {
         review.setRating(request.rating());
         review.setComment(comment);
         review.setCreatedAt(Timestamp.from(now));
+        review.setModerationStatus(ReviewModerationStatus.PENDING);
 
         Review saved = reviewRepository.save(review);
-        updateProductRatingAggregate(product, request.rating());
 
         return new ReviewResponse(
                 saved.getId().toString(),
@@ -130,20 +129,6 @@ public class ReviewService {
     public Optional<ReviewResponse> findMyReview(UUID userId, BigInteger productId) {
         return reviewRepository.findByUser_IdAndProduct_Id(userId, productId)
                 .map(ReviewService::toResponse);
-    }
-
-    private void updateProductRatingAggregate(Product product, int newRating) {
-        int previousCount = product.getRatingCount();
-        BigDecimal previousAvg = product.getRatingAvg() == null ? BigDecimal.ZERO : product.getRatingAvg();
-
-        BigDecimal newAvg = previousAvg
-                .multiply(BigDecimal.valueOf(previousCount))
-                .add(BigDecimal.valueOf(newRating))
-                .divide(BigDecimal.valueOf(previousCount + 1L), 1, RoundingMode.HALF_UP);
-
-        product.setRatingAvg(newAvg);
-        product.setRatingCount(previousCount + 1);
-        productRepository.save(product);
     }
 
     private static ReviewResponse toResponse(Review review) {

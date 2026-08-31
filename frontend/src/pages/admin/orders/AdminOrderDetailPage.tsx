@@ -7,8 +7,14 @@ import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
 import { useAuth } from "../../../context/useAuth.ts";
 import { adminOrderApi } from "../../../admin/orders/api.ts";
-import { isAdminOrderError, type AdminOrderDetail } from "../../../admin/orders/types.ts";
-import type { AdminOrderResult } from "../../../admin/orders/types.ts";
+import {
+    DELIVERY_WINDOWS,
+    isAdminOrderError,
+    isDeliveryWindow,
+    type AdminOrderDetail,
+    type AdminOrderResult,
+    type DeliveryWindow,
+} from "../../../admin/orders/types.ts";
 
 function money(amount: number): string {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(amount);
@@ -24,6 +30,7 @@ function AdminOrderDetailPage() {
 
     const [order, setOrder] = useState<AdminOrderDetail | null>(null);
     const [tracking, setTracking] = useState("");
+    const [deliveryWindow, setDeliveryWindow] = useState<DeliveryWindow | "">("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -36,8 +43,6 @@ function AdminOrderDetailPage() {
         let cancelled = false;
 
         async function load(): Promise<void> {
-            setLoading(true);
-            setError(null);
             const result = await adminOrderApi.getOrder(accessToken, orderId as string);
             if (cancelled) {
                 return;
@@ -167,18 +172,37 @@ function AdminOrderDetailPage() {
                                         className="mt-1 w-full rounded-md border border-amber-200 px-3 py-2 text-sm"
                                     />
                                 </label>
+                                <label className="block text-sm text-stone-700">
+                                    <span className="font-semibold">Delivery time frame</span>
+                                    <select
+                                        value={deliveryWindow}
+                                        onChange={(event) => {
+                                            const next = event.target.value;
+                                            setDeliveryWindow(isDeliveryWindow(next) ? next : "");
+                                        }}
+                                        className="mt-1 w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-sm text-stone-800"
+                                    >
+                                        <option value="">Select a time frame</option>
+                                        {DELIVERY_WINDOWS.map((window) => (
+                                            <option key={window} value={window}>
+                                                {window}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
                                 <button
                                     type="button"
-                                    disabled={busy}
+                                    disabled={busy || deliveryWindow === ""}
                                     onClick={() =>
                                         void runAction(() =>
                                             adminOrderApi.patchOrder(accessToken, order.id, {
                                                 status: "shipped",
                                                 trackingNumber: tracking.trim() || undefined,
+                                                deliveryWindow,
                                             }),
                                         )
                                     }
-                                    className="rounded-md bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white disabled:text-stone-400"
+                                    className="rounded-md bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-stone-400 disabled:text-stone-100"
                                 >
                                     {busy ? "Updating…" : "Mark shipped"}
                                 </button>
@@ -202,18 +226,26 @@ function AdminOrderDetailPage() {
                         )}
 
                         {order.status === "shipped" && (
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                    void runAction(() =>
-                                        adminOrderApi.patchOrder(accessToken, order.id, { status: "delivered" }),
-                                    )
-                                }
-                                className="rounded-md bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white"
-                            >
-                                {busy ? "Updating…" : "Mark delivered"}
-                            </button>
+                            <div className="space-y-3">
+                                {order.deliveryWindow && (
+                                    <p className="text-sm text-stone-600">
+                                        Delivery time frame:{" "}
+                                        <span className="font-semibold text-stone-800">{order.deliveryWindow}</span>
+                                    </p>
+                                )}
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        void runAction(() =>
+                                            adminOrderApi.patchOrder(accessToken, order.id, { status: "delivered" }),
+                                        )
+                                    }
+                                    className="rounded-md bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white"
+                                >
+                                    {busy ? "Updating…" : "Mark delivered"}
+                                </button>
+                            </div>
                         )}
 
                         {order.status === "pending" && (

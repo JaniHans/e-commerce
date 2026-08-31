@@ -22,11 +22,11 @@ export function useReviewEligibility(productIds: readonly string[]): ReviewEligi
     const accessToken = authenticatedSession?.accessToken;
     const idsKey = productIds.join(",");
 
+    const skip = !accessToken || idsKey.length === 0;
     const [eligibility, setEligibility] = useState<ReviewEligibilityMap>(EMPTY);
 
     useEffect(() => {
         if (!accessToken || idsKey.length === 0) {
-            setEligibility(EMPTY);
             return;
         }
 
@@ -52,5 +52,5 @@ export function useReviewEligibility(productIds: readonly string[]): ReviewEligi
         };
     }, [accessToken, idsKey]);
 
-    return eligibility;
+    return skip ? EMPTY : eligibility;
 }

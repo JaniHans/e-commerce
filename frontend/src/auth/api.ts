@@ -108,7 +108,12 @@ class AuthApi {
             (data) =>
                 data.twoFactorRequired && data.challengeId
                     ? { kind: "two_factor_required", challengeId: data.challengeId, expiresIn: data.expiresIn }
-                    : { ...data, kind: "login", message: "logging in..." },
+                    : {
+                          ...data,
+                          kind: "login",
+                          message: "logging in...",
+                          adminTwoFactorEnrollmentRequired: data.adminTwoFactorEnrollmentRequired === true,
+                      },
             "Login failed",
         );
     }

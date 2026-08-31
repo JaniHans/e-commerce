@@ -24,8 +24,11 @@ import AccountSecurityPage from "../pages/AccountSecurityPage.tsx";
 import OrdersPage from "../pages/account/OrdersPage.tsx";
 import OrderDetailPage from "../pages/account/OrderDetailPage.tsx";
 import ProfilePage from "../pages/account/ProfilePage.tsx";
+import AdminProfilePage from "../pages/account/AdminProfilePage.tsx";
 import AdminOrdersPage from "../pages/admin/orders/AdminOrdersPage.tsx";
 import AdminOrderDetailPage from "../pages/admin/orders/AdminOrderDetailPage.tsx";
+import AdminUsersPage from "../pages/admin/users/AdminUsersPage.tsx";
+import AdminUserDetailPage from "../pages/admin/users/AdminUserDetailPage.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -49,6 +52,7 @@ function App() {
             <Route path="/account/orders" element={<PrivateRoute><OrdersPage/></PrivateRoute>}></Route>
             <Route path="/account/orders/:orderId" element={<PrivateRoute><OrderDetailPage/></PrivateRoute>}></Route>
             <Route path="/account/profile" element={<PrivateRoute><ProfilePage/></PrivateRoute>}></Route>
+            <Route path="/account/admin-profile" element={<PrivateRoute><AdminProfilePage/></PrivateRoute>}></Route>
             <Route path="/cart" element={<CartPage/>}></Route>
             <Route path="/checkout" element={<CheckoutPage/>}></Route>
             <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage/>}></Route>
@@ -101,6 +105,22 @@ function App() {
                 element={
                     <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
                         <AdminProductEditPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/users"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminUsersPage/>
+                    </PrivateRoute>
+                }
+            ></Route>
+            <Route
+                path="/admin/users/:userId"
+                element={
+                    <PrivateRoute requiredAuthority={ADMIN_AUTHORITY}>
+                        <AdminUserDetailPage/>
                     </PrivateRoute>
                 }
             ></Route>

@@ -65,6 +65,7 @@ function OAuthCallbackPage() {
                 );
 
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
+                const adminEnrolmentRequired = searchParams.get("admin2fa") === "required";
                 const session: LoginResponse = {
                     id: claims.id,
                     accessToken: response.accessToken,
@@ -75,10 +76,11 @@ function OAuthCallbackPage() {
                     message: response.message,
                     kind: "login",
                     displayName,
+                    adminTwoFactorEnrollmentRequired: adminEnrolmentRequired,
                 };
 
                 auth.login(session);
-                navigate("/");
+                navigate(adminEnrolmentRequired ? "/account/security" : "/");
             } catch {
                 setMessage("Google sign-in failed. Redirecting to login...");
                 setTimeout(() => navigate("/login?oauth=failed"), 1200);

@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import backend.dto.product.PageResponse;
+import backend.dto.review.ProductReviewPageResponse;
 import backend.dto.review.ReviewSummaryResponse;
 import backend.exception.GlobalExceptionHandler;
 import backend.exception.ResourceNotFoundException;
@@ -54,7 +54,7 @@ class ProductReviewControllerTest {
     @Test
     void anonymousReaderGetsTheListWithoutAToken() throws Exception {
         when(reviewQueryService.listReviews(eq(PRODUCT_ID), isNull(), isNull(), isNull(), isNull()))
-                .thenReturn(new PageResponse<>(List.of(sampleReview()), 0, 10, 1, 1));
+                .thenReturn(new ProductReviewPageResponse(List.of(sampleReview()), 0, 10, 1, 1, List.of()));
 
         mockMvc.perform(get("/api/products/42/reviews"))
                 .andExpect(status().isOk())
@@ -67,7 +67,7 @@ class ProductReviewControllerTest {
     @Test
     void listNeverExposesTheAuthorEmail() throws Exception {
         when(reviewQueryService.listReviews(eq(PRODUCT_ID), isNull(), isNull(), isNull(), isNull()))
-                .thenReturn(new PageResponse<>(List.of(sampleReview()), 0, 10, 1, 1));
+                .thenReturn(new ProductReviewPageResponse(List.of(sampleReview()), 0, 10, 1, 1, List.of()));
 
         mockMvc.perform(get("/api/products/42/reviews"))
                 .andExpect(status().isOk())
@@ -78,7 +78,7 @@ class ProductReviewControllerTest {
     @Test
     void sortAndPagingParametersAreForwarded() throws Exception {
         when(reviewQueryService.listReviews(eq(PRODUCT_ID), eq("newest"), eq(2), eq(5), isNull()))
-                .thenReturn(new PageResponse<>(List.of(), 2, 5, 0, 0));
+                .thenReturn(new ProductReviewPageResponse(List.of(), 2, 5, 0, 0, List.of()));
 
         mockMvc.perform(get("/api/products/42/reviews")
                         .param("sort", "newest")
@@ -93,7 +93,7 @@ class ProductReviewControllerTest {
     void signedInReaderIsIdentifiedToTheService() throws Exception {
         authenticate();
         when(reviewQueryService.listReviews(eq(PRODUCT_ID), isNull(), isNull(), isNull(), eq(currentUserId)))
-                .thenReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
+                .thenReturn(new ProductReviewPageResponse(List.of(), 0, 10, 0, 0, List.of()));
 
         mockMvc.perform(get("/api/products/42/reviews"))
                 .andExpect(status().isOk());
@@ -137,6 +137,7 @@ class ProductReviewControllerTest {
                 Instant.parse("2026-08-01T10:00:00Z"),
                 "buyer",
                 3,
-                false);
+                false,
+                List.of());
     }
 }

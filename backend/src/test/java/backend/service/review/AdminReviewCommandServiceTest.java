@@ -1,6 +1,7 @@
 package backend.service.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,29 @@ class AdminReviewCommandServiceTest {
 
         verify(ratingAggregator).rebuild(review.getProduct());
         assertThat(review.getModerationStatus()).isEqualTo(ReviewModerationStatus.REJECTED);
+    }
+
+    @Test
+    void deletingAnApprovedReviewRebuildsTheProductAggregate() {
+        Review review = pendingReview();
+        review.setModerationStatus(ReviewModerationStatus.APPROVED);
+        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
+
+        commandService.delete(review.getId());
+
+        verify(reviewRepository).delete(review);
+        verify(ratingAggregator).rebuild(review.getProduct());
+    }
+
+    @Test
+    void deletingAPendingReviewDoesNotRebuildTheAggregate() {
+        Review review = pendingReview();
+        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
+
+        commandService.delete(review.getId());
+
+        verify(reviewRepository).delete(review);
+        verify(ratingAggregator, never()).rebuild(review.getProduct());
     }
 
     private static Review pendingReview() {

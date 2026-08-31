@@ -1,8 +1,9 @@
 package backend.service.review;
 
 import backend.config.ReviewProperties;
-import backend.dto.product.PageResponse;
+import backend.dto.review.ProductReviewPageResponse;
 import backend.dto.review.ReviewSummaryResponse;
+import backend.dto.review.StaffCommentResponse;
 import backend.entity.Review;
 import backend.entity.User;
 import backend.enums.ReviewModerationStatus;
@@ -10,6 +11,7 @@ import backend.enums.ReviewSort;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.ProductRepository;
 import backend.repository.ReviewHelpfulVoteRepository;
+import backend.repository.ReviewReplyRepository;
 import backend.repository.ReviewRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,8 +23,10 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Read side of the review system.
@@ -47,16 +51,19 @@ public class ReviewQueryService {
 
     private final ReviewRepository reviewRepository;
     private final ReviewHelpfulVoteRepository helpfulVoteRepository;
+    private final ReviewReplyRepository reviewReplyRepository;
     private final ProductRepository productRepository;
     private final ReviewProperties reviewProperties;
 
     public ReviewQueryService(
             ReviewRepository reviewRepository,
             ReviewHelpfulVoteRepository helpfulVoteRepository,
+            ReviewReplyRepository reviewReplyRepository,
             ProductRepository productRepository,
             ReviewProperties reviewProperties) {
         this.reviewRepository = reviewRepository;
         this.helpfulVoteRepository = helpfulVoteRepository;
+        this.reviewReplyRepository = reviewReplyRepository;
         this.productRepository = productRepository;
         this.reviewProperties = reviewProperties;
     }
@@ -69,11 +76,11 @@ public class ReviewQueryService {
      * @param page          zero-based page index; negatives are clamped to the first page
      * @param size          page size; clamped into the configured range
      * @param currentUserId caller, or {@code null} for anonymous readers
-     * @return one page of reviews, newest-first within equal sort keys
+     * @return one page of reviews, newest-first within equal sort keys, plus product-level store comments
      * @throws ResourceNotFoundException when the product does not exist or is soft-deleted
      */
     @Transactional(readOnly = true)
-    public PageResponse<ReviewSummaryResponse> listReviews(
+    public ProductReviewPageResponse listReviews(
             BigInteger productId, String rawSort, Integer page, Integer size, UUID currentUserId) {
 
         boolean productExists = productRepository.findById(productId)
@@ -91,17 +98,41 @@ public class ReviewQueryService {
                 productId, ReviewModerationStatus.APPROVED, PageRequest.of(safePage, safeSize, sort.toSort()));
 
         Set<BigInteger> votedReviewIds = votedReviewIds(reviews.getContent(), currentUserId);
+        Map<BigInteger, List<StaffCommentResponse>> repliesByReviewId = repliesByReviewId(reviews.getContent());
 
         List<ReviewSummaryResponse> content = reviews.getContent().stream()
-                .map(review -> toSummary(review, votedReviewIds.contains(review.getId())))
+                .map(review -> toSummary(
+                        review,
+                        votedReviewIds.contains(review.getId()),
+                        repliesByReviewId.getOrDefault(review.getId(), List.of())))
                 .toList();
 
-        return new PageResponse<>(
+        return new ProductReviewPageResponse(
                 content,
                 reviews.getNumber(),
                 reviews.getSize(),
                 reviews.getTotalElements(),
-                reviews.getTotalPages());
+                reviews.getTotalPages(),
+                productStaffComments(productId));
+    }
+
+    private Map<BigInteger, List<StaffCommentResponse>> repliesByReviewId(List<Review> reviews) {
+        if (reviews.isEmpty()) {
+            return Map.of();
+        }
+        List<BigInteger> reviewIds = reviews.stream().map(Review::getId).toList();
+        return reviewReplyRepository.findByReview_IdInAndDeletedAtIsNullOrderByCreatedAtAsc(reviewIds).stream()
+                .collect(Collectors.groupingBy(
+                        reply -> reply.getReview().getId(),
+                        Collectors.mapping(AdminStaffCommentService::toResponse, Collectors.toList())));
+    }
+
+    private List<StaffCommentResponse> productStaffComments(BigInteger productId) {
+        return reviewReplyRepository
+                .findByProduct_IdAndReviewIsNullAndDeletedAtIsNullOrderByCreatedAtAsc(productId)
+                .stream()
+                .map(AdminStaffCommentService::toResponse)
+                .toList();
     }
 
     private Set<BigInteger> votedReviewIds(List<Review> reviews, UUID currentUserId) {
@@ -112,7 +143,8 @@ public class ReviewQueryService {
         return new HashSet<>(helpfulVoteRepository.findVotedReviewIds(currentUserId, reviewIds));
     }
 
-    private static ReviewSummaryResponse toSummary(Review review, boolean votedByCurrentUser) {
+    private static ReviewSummaryResponse toSummary(
+            Review review, boolean votedByCurrentUser, List<StaffCommentResponse> staffReplies) {
         return new ReviewSummaryResponse(
                 review.getId().toString(),
                 review.getProduct().getId().toString(),
@@ -121,7 +153,8 @@ public class ReviewQueryService {
                 toInstant(review.getCreatedAt()),
                 authorDisplayName(review.getUser()),
                 review.getHelpfulCount(),
-                votedByCurrentUser);
+                votedByCurrentUser,
+                staffReplies);
     }
 
     private static Instant toInstant(Timestamp createdAt) {

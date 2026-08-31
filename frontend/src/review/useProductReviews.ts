@@ -7,12 +7,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth.ts";
 import { reviewApi } from "./api.ts";
-import { isReviewError, type ReviewSort, type ReviewSummaryResponse } from "./types.ts";
+import { isReviewError, type ReviewSort, type ReviewSummaryResponse, type StaffCommentResponse } from "./types.ts";
 
 const PAGE_SIZE = 5;
 
 export type UseProductReviewsResult = {
     reviews: ReviewSummaryResponse[];
+    staffComments: readonly StaffCommentResponse[];
     sort: ReviewSort;
     page: number;
     totalPages: number;
@@ -38,6 +39,7 @@ export function useProductReviews(productId: string | undefined): UseProductRevi
     const [sort, setSort] = useState<ReviewSort>("helpful");
     const [page, setPage] = useState(0);
     const [reviews, setReviews] = useState<ReviewSummaryResponse[]>([]);
+    const [staffComments, setStaffComments] = useState<readonly StaffCommentResponse[]>([]);
     const [totalPages, setTotalPages] = useState(0);
     const [totalElements, setTotalElements] = useState(0);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,11 +73,13 @@ export function useProductReviews(productId: string | undefined): UseProductRevi
             if (isReviewError(result)) {
                 setErrorMessage(result.message);
                 setReviews([]);
+                setStaffComments([]);
                 setTotalPages(0);
                 setTotalElements(0);
             } else {
                 setErrorMessage(null);
                 setReviews(result.content);
+                setStaffComments(result.staffComments ?? []);
                 setTotalPages(result.totalPages);
                 setTotalElements(result.totalElements);
             }
@@ -127,6 +131,7 @@ export function useProductReviews(productId: string | undefined): UseProductRevi
 
     return {
         reviews,
+        staffComments,
         sort,
         page,
         totalPages,

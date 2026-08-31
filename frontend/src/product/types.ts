@@ -91,6 +91,10 @@ export type CategoryResponse = {
     name: string;
 };
 
+export type CategoryCreateRequest = {
+    name: string;
+};
+
 export type ProductListParams = {
     q?: string;
     brand?: string;
@@ -145,6 +149,7 @@ export type ProductListResult = ProductSummaryPageResponse | ErrorResponse;
 export type ProductFacetsResult = FacetResponse | ErrorResponse;
 export type ProductDetailResult = ProductDetailResponse | ErrorResponse;
 export type CategoryListResult = CategoryResponse[] | ErrorResponse;
+export type CategoryMutationResult = CategoryResponse | ErrorResponse;
 export type ProductMutationResult = ProductDetailResponse | ErrorResponse;
 export type BulkProductMutationResult = BulkProductResponse | ErrorResponse;
 export type ProductDeleteResult = { success: true; kind: "deleted" } | ErrorResponse;

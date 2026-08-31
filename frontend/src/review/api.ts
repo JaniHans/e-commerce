@@ -12,6 +12,7 @@ import type { ErrorResponse } from "../auth/types.ts";
 import type {
     CreateReviewRequest,
     CreateReviewResult,
+    DeleteReviewResult,
     ListReviewsParams,
     ListReviewsResult,
     MyReviewResult,
@@ -21,6 +22,8 @@ import type {
     ReviewHelpfulResult,
     ReviewPageResponse,
     ReviewResponse,
+    StaffCommentResponse,
+    StaffCommentResult,
     UpdateCommentResult,
     UpdateReviewCommentRequest,
 } from "./types.ts";
@@ -187,6 +190,54 @@ class ReviewApi {
             }),
             (data) => data,
             "Could not check review eligibility",
+        );
+    }
+
+    /**
+     * Posts a store comment on a product (ADMIN). Does not affect rating aggregates.
+     */
+    async createProductComment(
+        accessToken: string,
+        productId: string,
+        body: string,
+    ): Promise<StaffCommentResult> {
+        return this.handleResponse<StaffCommentResponse, StaffCommentResponse>(
+            httpClient.post(`/admin/products/${productId}/comments`, { body }, bearer(accessToken)),
+            (data) => data,
+            "Could not post store comment",
+        );
+    }
+
+    /**
+     * Replies to a customer review as the store (ADMIN).
+     */
+    async replyToReview(accessToken: string, reviewId: string, body: string): Promise<StaffCommentResult> {
+        return this.handleResponse<StaffCommentResponse, StaffCommentResponse>(
+            httpClient.post(`/admin/reviews/${reviewId}/replies`, { body }, bearer(accessToken)),
+            (data) => data,
+            "Could not post reply",
+        );
+    }
+
+    /**
+     * Permanently deletes a customer review (ADMIN).
+     */
+    async deleteReview(accessToken: string, reviewId: string): Promise<DeleteReviewResult> {
+        return this.handleResponse<void, { success: true; kind: "deleted" }>(
+            httpClient.delete(`/admin/reviews/${reviewId}`, bearer(accessToken)),
+            () => ({ success: true, kind: "deleted" }),
+            "Could not delete review",
+        );
+    }
+
+    /**
+     * Soft-deletes a store comment or reply (ADMIN).
+     */
+    async deleteStaffComment(accessToken: string, commentId: string): Promise<DeleteReviewResult> {
+        return this.handleResponse<void, { success: true; kind: "deleted" }>(
+            httpClient.delete(`/admin/staff-comments/${commentId}`, bearer(accessToken)),
+            () => ({ success: true, kind: "deleted" }),
+            "Could not delete store comment",
         );
     }
 }

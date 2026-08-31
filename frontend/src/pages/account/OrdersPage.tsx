@@ -95,32 +95,27 @@ function OrdersPage() {
     const { authenticatedSession } = useAuth();
     const accessToken = authenticatedSession?.accessToken ?? "";
     const parsed = useMemo(() => parseSearchParams(searchParams), [searchParams]);
+    const urlKey = searchParams.toString();
+    const appliedStatus = parsed.status;
+    const appliedFrom = parsed.from;
+    const appliedTo = parsed.to;
+    const sort = parsed.sort;
+    const page = parsed.page;
 
-    const [draftStatus, setDraftStatus] = useState<OrderStatus | "">(parsed.status);
-    const [appliedStatus, setAppliedStatus] = useState<OrderStatus | "">(parsed.status);
-    const [draftFrom, setDraftFrom] = useState(parsed.from);
-    const [draftTo, setDraftTo] = useState(parsed.to);
-    const [appliedFrom, setAppliedFrom] = useState(parsed.from);
-    const [appliedTo, setAppliedTo] = useState(parsed.to);
-    const [sort, setSort] = useState<OrderSort>(parsed.sort);
-    const [page, setPage] = useState(parsed.page);
+    const [draft, setDraft] = useState({
+        status: parsed.status,
+        from: parsed.from,
+        to: parsed.to,
+        urlKey,
+    });
+    const draftStatus = draft.urlKey === urlKey ? draft.status : parsed.status;
+    const draftFrom = draft.urlKey === urlKey ? draft.from : parsed.from;
+    const draftTo = draft.urlKey === urlKey ? draft.to : parsed.to;
     const [orders, setOrders] = useState<Order[]>([]);
     const [totalPages, setTotalPages] = useState(0);
     const [totalItems, setTotalItems] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        const next = parseSearchParams(searchParams);
-        setDraftStatus(next.status);
-        setAppliedStatus(next.status);
-        setDraftFrom(next.from);
-        setDraftTo(next.to);
-        setAppliedFrom(next.from);
-        setAppliedTo(next.to);
-        setSort(next.sort);
-        setPage(next.page);
-    }, [searchParams]);
 
     const syncUrl = useCallback(
         (nextStatus: OrderStatus | "", nextSort: OrderSort, nextFrom: string, nextTo: string, nextPage: number) => {
@@ -129,33 +124,31 @@ function OrdersPage() {
         [setSearchParams],
     );
 
+    function setDraftStatus(next: OrderStatus | ""): void {
+        setDraft({ status: next, from: draftFrom, to: draftTo, urlKey });
+    }
+
+    function setDraftFrom(next: string): void {
+        setDraft({ status: draftStatus, from: next, to: draftTo, urlKey });
+    }
+
+    function setDraftTo(next: string): void {
+        setDraft({ status: draftStatus, from: draftFrom, to: next, urlKey });
+    }
+
     function handleApplyFilters(): void {
-        setAppliedStatus(draftStatus);
-        setAppliedFrom(draftFrom);
-        setAppliedTo(draftTo);
-        setPage(0);
         syncUrl(draftStatus, sort, draftFrom, draftTo, 0);
     }
 
     function handleClearFilters(): void {
-        setDraftStatus("");
-        setAppliedStatus("");
-        setDraftFrom("");
-        setDraftTo("");
-        setAppliedFrom("");
-        setAppliedTo("");
-        setPage(0);
         syncUrl("", sort, "", "", 0);
     }
 
     function handleSortChange(nextSort: OrderSort): void {
-        setSort(nextSort);
-        setPage(0);
         syncUrl(appliedStatus, nextSort, appliedFrom, appliedTo, 0);
     }
 
     function handlePageChange(nextPage: number): void {
-        setPage(nextPage);
         syncUrl(appliedStatus, sort, appliedFrom, appliedTo, nextPage);
     }
 

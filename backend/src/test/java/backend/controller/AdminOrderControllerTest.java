@@ -73,7 +73,7 @@ class AdminOrderControllerTest {
 
         mockMvc.perform(patch("/api/admin/orders/42")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"shipped\",\"trackingNumber\":\"EE123\"}"))
+                        .content("{\"status\":\"shipped\",\"trackingNumber\":\"EE123\",\"deliveryWindow\":\"1-3 days\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("shipped"))
                 .andExpect(jsonPath("$.trackingNumber").value("EE123"));
@@ -136,6 +136,7 @@ class AdminOrderControllerTest {
                 cancellable,
                 refundable,
                 "EE123",
+                "1-3 days",
                 "shopper@example.test",
                 "Ada",
                 "Shopper",

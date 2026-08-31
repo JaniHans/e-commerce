@@ -4,20 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.ReviewProperties;
-import backend.dto.product.PageResponse;
+import backend.dto.review.ProductReviewPageResponse;
 import backend.dto.review.ReviewSummaryResponse;
 import backend.entity.Product;
 import backend.entity.Review;
+import backend.entity.ReviewReply;
 import backend.entity.User;
 import backend.enums.ReviewModerationStatus;
 import backend.exception.ResourceNotFoundException;
 import backend.repository.ProductRepository;
 import backend.repository.ReviewHelpfulVoteRepository;
+import backend.repository.ReviewReplyRepository;
 import backend.repository.ReviewRepository;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -46,6 +49,8 @@ class ReviewQueryServiceTest {
     @Mock
     private ReviewHelpfulVoteRepository helpfulVoteRepository;
     @Mock
+    private ReviewReplyRepository reviewReplyRepository;
+    @Mock
     private ProductRepository productRepository;
 
     private ReviewQueryService reviewQueryService;
@@ -57,7 +62,11 @@ class ReviewQueryServiceTest {
         properties.setMaxPageSize(50);
         properties.setMaxEligibilityBatchSize(50);
         reviewQueryService = new ReviewQueryService(
-                reviewRepository, helpfulVoteRepository, productRepository, properties);
+                reviewRepository, helpfulVoteRepository, reviewReplyRepository, productRepository, properties);
+        lenient().when(reviewReplyRepository.findByProduct_IdAndReviewIsNullAndDeletedAtIsNullOrderByCreatedAtAsc(any()))
+                .thenReturn(List.of());
+        lenient().when(reviewReplyRepository.findByReview_IdInAndDeletedAtIsNullOrderByCreatedAtAsc(any()))
+                .thenReturn(List.of());
     }
 
     @Test
@@ -124,7 +133,7 @@ class ReviewQueryServiceTest {
         when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review(BigInteger.ONE, 2))));
 
-        PageResponse<ReviewSummaryResponse> page =
+        ProductReviewPageResponse page =
                 reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null);
 
         verify(helpfulVoteRepository, never()).findVotedReviewIds(any(), any());
@@ -144,7 +153,7 @@ class ReviewQueryServiceTest {
         when(helpfulVoteRepository.findVotedReviewIds(eq(READER_ID), any()))
                 .thenReturn(List.of(BigInteger.TWO));
 
-        PageResponse<ReviewSummaryResponse> page =
+        ProductReviewPageResponse page =
                 reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, READER_ID);
 
         assertThat(page.content())
@@ -163,7 +172,7 @@ class ReviewQueryServiceTest {
         when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
-        PageResponse<ReviewSummaryResponse> page =
+        ProductReviewPageResponse page =
                 reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null);
 
         assertThat(page.content()).singleElement()
@@ -179,7 +188,7 @@ class ReviewQueryServiceTest {
         when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
-        PageResponse<ReviewSummaryResponse> page =
+        ProductReviewPageResponse page =
                 reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null);
 
         assertThat(page.content()).singleElement()
@@ -195,13 +204,50 @@ class ReviewQueryServiceTest {
         when(reviewRepository.findByProduct_IdAndModerationStatus(eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(review)));
 
-        PageResponse<ReviewSummaryResponse> page =
+        ProductReviewPageResponse page =
                 reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null);
 
         assertThat(page.content()).singleElement()
                 .extracting(ReviewSummaryResponse::authorDisplayName)
                 .asString()
                 .doesNotContain("@");
+    }
+
+    @Test
+    void approvedReviewIncludesStoreRepliesAndProductLevelComments() {
+        productExists();
+        Review customerReview = review(BigInteger.ONE, 0);
+        when(reviewRepository.findByProduct_IdAndModerationStatus(
+                eq(PRODUCT_ID), eq(ReviewModerationStatus.APPROVED), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(customerReview)));
+
+        ReviewReply reply = new ReviewReply();
+        reply.setId(BigInteger.TEN);
+        reply.setProduct(customerReview.getProduct());
+        reply.setReview(customerReview);
+        reply.setBody("Glad it arrived");
+        reply.setCreatedAt(Instant.parse("2026-08-31T12:00:00Z"));
+        when(reviewReplyRepository.findByReview_IdInAndDeletedAtIsNullOrderByCreatedAtAsc(any()))
+                .thenReturn(List.of(reply));
+
+        ReviewReply productComment = new ReviewReply();
+        productComment.setId(BigInteger.valueOf(11));
+        productComment.setProduct(customerReview.getProduct());
+        productComment.setBody("Restocked today");
+        productComment.setCreatedAt(Instant.parse("2026-08-31T09:00:00Z"));
+        when(reviewReplyRepository.findByProduct_IdAndReviewIsNullAndDeletedAtIsNullOrderByCreatedAtAsc(PRODUCT_ID))
+                .thenReturn(List.of(productComment));
+
+        ProductReviewPageResponse page = reviewQueryService.listReviews(PRODUCT_ID, null, 0, 10, null);
+
+        assertThat(page.content().getFirst().staffReplies())
+                .singleElement()
+                .extracting(backend.dto.review.StaffCommentResponse::body)
+                .isEqualTo("Glad it arrived");
+        assertThat(page.staffComments())
+                .singleElement()
+                .extracting(backend.dto.review.StaffCommentResponse::body)
+                .isEqualTo("Restocked today");
     }
 
     private void productExists() {

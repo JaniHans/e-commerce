@@ -22,7 +22,7 @@ import backend.repository.TwoFactorCredentialRepository;
 import backend.service.AuthService;
 import backend.service.JwtTokenService;
 import backend.service.twofactor.TwoFactorChallengeService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -88,7 +88,7 @@ class AdminTwoFactorEnforcementTest {
 
         adminMvc = MockMvcBuilders.standaloneSetup(new AdminPingController())
                 .addFilters(new AdminTwoFactorEnrollmentFilter(
-                        securityProperties, twoFactorCredentialRepository, new ObjectMapper()))
+                        securityProperties, twoFactorCredentialRepository, JsonMapper.builder().build()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

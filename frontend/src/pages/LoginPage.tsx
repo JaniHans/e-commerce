@@ -101,7 +101,11 @@ function LoginPage() {
                 context.login(session);
                 setIsLoading(false);
                 setMessage(data.message);
-                const destination = session.authority === ADMIN_AUTHORITY ? "/admin" : "/";
+                const destination = session.adminTwoFactorEnrollmentRequired
+                    ? "/account/security"
+                    : session.authority === ADMIN_AUTHORITY
+                        ? "/admin"
+                        : "/";
                 setTimeout(() => {
                     navigate(destination)
                 }, 1500)

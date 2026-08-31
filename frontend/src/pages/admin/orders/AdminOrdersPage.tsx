@@ -13,6 +13,8 @@ import {
     ADMIN_ORDER_STATUS_VALUES,
 } from "../../../admin/orders/types.ts";
 import { isOrderStatus, type OrderStatus } from "../../../order/types.ts";
+import AdminTwoFactorEnrollmentBanner from "../../../admin/AdminTwoFactorEnrollmentBanner.tsx";
+import { isAdminTwoFactorRequiredError } from "../../../admin/adminApiErrors.ts";
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -70,28 +72,14 @@ function AdminOrdersPage() {
     const parsed = useMemo(() => parseSearchParams(searchParams), [searchParams]);
 
     const [draftStatus, setDraftStatus] = useState<OrderStatus | "">(parsed.status);
-    const [appliedStatus, setAppliedStatus] = useState<OrderStatus | "">(parsed.status);
     const [draftFrom, setDraftFrom] = useState(parsed.from);
     const [draftTo, setDraftTo] = useState(parsed.to);
-    const [appliedFrom, setAppliedFrom] = useState(parsed.from);
-    const [appliedTo, setAppliedTo] = useState(parsed.to);
-    const [page, setPage] = useState(parsed.page);
     const [orders, setOrders] = useState<AdminOrderSummary[]>([]);
     const [totalPages, setTotalPages] = useState(0);
     const [totalItems, setTotalItems] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        const next = parseSearchParams(searchParams);
-        setDraftStatus(next.status);
-        setAppliedStatus(next.status);
-        setDraftFrom(next.from);
-        setDraftTo(next.to);
-        setAppliedFrom(next.from);
-        setAppliedTo(next.to);
-        setPage(next.page);
-    }, [searchParams]);
+    const [adminTwoFactorRequired, setAdminTwoFactorRequired] = useState(false);
 
     const syncUrl = useCallback(
         (nextStatus: OrderStatus | "", nextFrom: string, nextTo: string, nextPage: number) => {
@@ -101,21 +89,13 @@ function AdminOrdersPage() {
     );
 
     function handleApplyFilters(): void {
-        setAppliedStatus(draftStatus);
-        setAppliedFrom(draftFrom);
-        setAppliedTo(draftTo);
-        setPage(0);
         syncUrl(draftStatus, draftFrom, draftTo, 0);
     }
 
     function handleClearFilters(): void {
         setDraftStatus("");
-        setAppliedStatus("");
         setDraftFrom("");
         setDraftTo("");
-        setAppliedFrom("");
-        setAppliedTo("");
-        setPage(0);
         syncUrl("", "", "", 0);
     }
 
@@ -126,24 +106,25 @@ function AdminOrdersPage() {
         let cancelled = false;
 
         async function loadOrders(): Promise<void> {
-            setLoading(true);
-            setError(null);
             const result = await adminOrderApi.listOrders(accessToken, {
-                status: appliedStatus || undefined,
-                from: appliedFrom || undefined,
-                to: appliedTo || undefined,
-                page,
+                status: parsed.status || undefined,
+                from: parsed.from || undefined,
+                to: parsed.to || undefined,
+                page: parsed.page,
                 size: DEFAULT_PAGE_SIZE,
             });
             if (cancelled) {
                 return;
             }
             if (isAdminOrderError(result)) {
+                setAdminTwoFactorRequired(isAdminTwoFactorRequiredError(result));
                 setError(result.message);
                 setOrders([]);
                 setTotalPages(0);
                 setTotalItems(0);
             } else {
+                setError(null);
+                setAdminTwoFactorRequired(false);
                 setOrders(result.items);
                 setTotalPages(result.totalPages);
                 setTotalItems(result.totalItems);
@@ -155,7 +136,7 @@ function AdminOrdersPage() {
         return () => {
             cancelled = true;
         };
-    }, [accessToken, appliedStatus, appliedFrom, appliedTo, page]);
+    }, [accessToken, parsed.status, parsed.from, parsed.to, parsed.page]);
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
@@ -230,7 +211,12 @@ function AdminOrdersPage() {
                         <p className="mb-4 text-sm text-stone-600">
                             {loading ? "Loading…" : `${totalItems} order${totalItems === 1 ? "" : "s"}`}
                         </p>
-                        {error && (
+                        {adminTwoFactorRequired && (
+                            <div className="mb-4">
+                                <AdminTwoFactorEnrollmentBanner />
+                            </div>
+                        )}
+                        {error && !adminTwoFactorRequired && (
                             <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                                 {error}
                             </div>
@@ -285,11 +271,9 @@ function AdminOrdersPage() {
                             <div className="mt-4 flex justify-between gap-3">
                                 <button
                                     type="button"
-                                    disabled={page <= 0}
+                                    disabled={parsed.page <= 0}
                                     onClick={() => {
-                                        const nextPage = page - 1;
-                                        setPage(nextPage);
-                                        syncUrl(appliedStatus, appliedFrom, appliedTo, nextPage);
+                                        syncUrl(parsed.status, parsed.from, parsed.to, parsed.page - 1);
                                     }}
                                     className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold disabled:text-stone-400"
                                 >
@@ -297,11 +281,9 @@ function AdminOrdersPage() {
                                 </button>
                                 <button
                                     type="button"
-                                    disabled={page + 1 >= totalPages}
+                                    disabled={parsed.page + 1 >= totalPages}
                                     onClick={() => {
-                                        const nextPage = page + 1;
-                                        setPage(nextPage);
-                                        syncUrl(appliedStatus, appliedFrom, appliedTo, nextPage);
+                                        syncUrl(parsed.status, parsed.from, parsed.to, parsed.page + 1);
                                     }}
                                     className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold disabled:text-stone-400"
                                 >

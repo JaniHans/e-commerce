@@ -8,13 +8,13 @@ import Footer from "../../../components/Footer.tsx";
 import { useAuth } from "../../../context/useAuth.ts";
 import { productApi } from "../../../product/api.ts";
 import { isProductError, productIdString, type CategoryResponse } from "../../../product/types.ts";
+import { ProductFormFields } from "./ProductFormFields.tsx";
 import {
     EMPTY_PRODUCT_FORM,
-    ProductFormFields,
     toCreateRequest,
     validateCreateForm,
     type ProductFormValues,
-} from "./ProductFormFields.tsx";
+} from "./productForm.ts";
 
 /**
  * Renders the create product form for ADMIN sessions.

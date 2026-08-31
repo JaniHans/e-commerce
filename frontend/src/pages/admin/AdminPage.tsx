@@ -1,14 +1,15 @@
 /**
  * Admin dashboard landing.
  *
- * Mounted behind a role-checked PrivateRoute. The Products panel links to the
- * catalog management UI; orders and users remain placeholders.
+ * Mounted behind a role-checked PrivateRoute. The Products, orders, and users
+ * panels link to their management UIs.
  */
 import { Link, useNavigate } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { authApi } from "../../auth/api.ts";
 import { useAuth } from "../../context/useAuth.ts";
+import AdminTwoFactorEnrollmentBanner from "../../admin/AdminTwoFactorEnrollmentBanner.tsx";
 
 /**
  * A single admin management panel.
@@ -33,7 +34,7 @@ const ADMIN_PANELS: readonly AdminPanel[] = [
         description: "Review and update customer order status.",
         href: "/admin/orders",
     },
-    { id: "users", title: "Users", description: "Manage accounts, roles, and access." },
+    { id: "users", title: "Users", description: "Manage accounts, roles, and access.", href: "/admin/users" },
 ] as const;
 
 /**
@@ -53,6 +54,11 @@ function AdminPage() {
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+                {authenticatedSession?.adminTwoFactorEnrollmentRequired && (
+                    <div className="mb-6">
+                        <AdminTwoFactorEnrollmentBanner />
+                    </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">
@@ -66,6 +72,12 @@ function AdminPage() {
                         </p>
                     </div>
                     <div className="flex items-center gap-3">
+                        <Link
+                            to="/account/admin-profile"
+                            className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"
+                        >
+                            Your account
+                        </Link>
                         <Link
                             to="/"
                             className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"

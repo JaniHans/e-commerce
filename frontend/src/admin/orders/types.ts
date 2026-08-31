@@ -44,6 +44,7 @@ export type AdminOrderDetail = {
     cancellable: boolean;
     refundable: boolean;
     trackingNumber?: string | null;
+    deliveryWindow?: string | null;
     customerEmail: string;
     customerFirstName: string;
     customerLastName: string;
@@ -63,6 +64,21 @@ export type AdminOrderListResult = AdminOrderListResponse | ErrorResponse;
 export type AdminOrderResult = AdminOrderDetail | ErrorResponse;
 
 export const ADMIN_ORDER_STATUS_VALUES = ORDER_STATUS_VALUES;
+
+/** Fulfilment windows an admin must pick before marking an order shipped. */
+export const DELIVERY_WINDOWS = ["1-3 days", "4-6 days", "1 week"] as const;
+
+export type DeliveryWindow = (typeof DELIVERY_WINDOWS)[number];
+
+/**
+ * Whether `value` is a known fulfilment window.
+ *
+ * @param value - Raw select or API value.
+ * @returns True when the value is one of {@link DELIVERY_WINDOWS}.
+ */
+export function isDeliveryWindow(value: string): value is DeliveryWindow {
+    return (DELIVERY_WINDOWS as readonly string[]).includes(value);
+}
 
 /**
  * Type guard for admin order API errors.

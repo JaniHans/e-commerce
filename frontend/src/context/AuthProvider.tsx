@@ -139,7 +139,11 @@ function AuthProvider({ children }: AuthContextProps) {
                 }
                 setSessionHint();
                 setIsGuest(false);
-                setAuthenticatedSession(session);
+                setAuthenticatedSession((previous) => ({
+                    ...session,
+                    displayName: previous?.displayName ?? session.displayName,
+                    adminTwoFactorEnrollmentRequired: previous?.adminTwoFactorEnrollmentRequired,
+                }));
                 return session.accessToken;
             } catch {
                 clearSessionHint();

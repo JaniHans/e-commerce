@@ -69,6 +69,7 @@ function normalizeDetail(raw: AdminOrderDetail): AdminOrderDetail {
         cancellable: Boolean(raw.cancellable),
         refundable: Boolean(raw.refundable),
         trackingNumber: raw.trackingNumber ?? null,
+        deliveryWindow: raw.deliveryWindow ?? null,
         guest: Boolean(raw.guest),
     };
 }
@@ -150,7 +151,7 @@ class AdminOrderApi {
     async patchOrder(
         accessToken: string,
         orderId: string,
-        body: { status: string; trackingNumber?: string },
+        body: { status: string; trackingNumber?: string; deliveryWindow?: string },
     ): Promise<AdminOrderResult> {
         return this.handleResponse(
             httpClient.patch<AdminOrderDetail>(`/admin/orders/${orderId}`, body, bearer(accessToken)),

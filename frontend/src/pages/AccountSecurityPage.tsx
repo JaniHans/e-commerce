@@ -12,10 +12,13 @@ import { useAuth } from "../context/useAuth.ts";
 
 type StatusStage = "loading" | "ready" | "unavailable";
 
+const ADMIN_AUTHORITY = "ADMIN";
+
 function AccountSecurityPage() {
     const auth = useAuth();
     const navigate = useNavigate();
     const accessToken = auth.authenticatedSession?.accessToken ?? "";
+    const isAdmin = auth.authenticatedSession?.authority === ADMIN_AUTHORITY;
 
     const [stage, setStage] = useState<StatusStage>("loading");
     const [enabled, setEnabled] = useState(false);
@@ -113,14 +116,29 @@ function AccountSecurityPage() {
                             <span className="font-semibold">{enabled ? "enabled" : "disabled"}</span>.
                         </div>
 
+                        {enabled && isAdmin && (
+                            <p className="rounded-md border border-amber-200 bg-white px-4 py-3 text-sm text-stone-700">
+                                Admin accounts cannot disable two-factor authentication. You can still
+                                regenerate recovery codes below.
+                            </p>
+                        )}
+
                         {!enabled && (
-                            <button
-                                type="button"
-                                onClick={() => navigate("/2fa/setup")}
-                                className="w-full rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-700"
-                            >
-                                Enable two-factor authentication
-                            </button>
+                            <>
+                                {isAdmin && (
+                                    <p className="rounded-md border border-amber-200 bg-white px-4 py-3 text-sm text-stone-700">
+                                        Admin accounts must enable two-factor authentication before using the
+                                        console. Set it up below, then continue to admin.
+                                    </p>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => navigate("/2fa/setup")}
+                                    className="w-full rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-700"
+                                >
+                                    Enable two-factor authentication
+                                </button>
+                            </>
                         )}
 
                         {enabled && regeneratedCodes.length > 0 && (
@@ -191,7 +209,7 @@ function AccountSecurityPage() {
                             </form>
                         )}
 
-                        {enabled && (
+                        {enabled && !isAdmin && (
                             <form onSubmit={handleDisable} className="space-y-4">
                                 <label htmlFor="disableCode" className="block text-sm font-semibold text-stone-800">
                                     Enter a current code to disable

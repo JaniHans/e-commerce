@@ -5,7 +5,7 @@
  * valid code, then displays the one-time recovery codes. The TOTP secret is shown only during
  * setup and is never persisted in the browser.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as React from "react";
 import { useNavigate } from "react-router";
 import qrcode from "qrcode-generator";
@@ -14,15 +14,17 @@ import { useAuth } from "../context/useAuth.ts";
 
 type SetupStage = "loading" | "scan" | "done" | "unavailable";
 
+const ADMIN_AUTHORITY = "ADMIN";
+
 function TwoFactorSetupPage() {
     const auth = useAuth();
     const navigate = useNavigate();
     const accessToken = auth.authenticatedSession?.accessToken ?? "";
+    const isAdmin = auth.authenticatedSession?.authority === ADMIN_AUTHORITY;
 
     const [stage, setStage] = useState<SetupStage>("loading");
     const [secret, setSecret] = useState("");
     const [otpauthUri, setOtpauthUri] = useState("");
-    const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
     const [code, setCode] = useState("");
     const [recoveryCodes, setRecoveryCodes] = useState<readonly string[]>([]);
     const [errorMessage, setErrorMessage] = useState("");
@@ -48,15 +50,14 @@ function TwoFactorSetupPage() {
         void startSetup();
     }, [accessToken]);
 
-    useEffect(() => {
+    const qrCodeDataUrl = useMemo(() => {
         if (otpauthUri.length === 0) {
-            setQrCodeDataUrl("");
-            return;
+            return "";
         }
         const qr = qrcode(0, "M");
         qr.addData(otpauthUri);
         qr.make();
-        setQrCodeDataUrl(qr.createDataURL(6, 8));
+        return qr.createDataURL(6, 8);
     }, [otpauthUri]);
 
     async function handleConfirm(event: React.SyntheticEvent<HTMLFormElement>) {
@@ -72,6 +73,12 @@ function TwoFactorSetupPage() {
             setErrorMessage("That code was not accepted. Please try again.");
             setCode("");
             return;
+        }
+        if (auth.authenticatedSession) {
+            auth.login({
+                ...auth.authenticatedSession,
+                adminTwoFactorEnrollmentRequired: false,
+            });
         }
         setRecoveryCodes(result.recoveryCodes);
         setErrorMessage("");
@@ -156,10 +163,23 @@ function TwoFactorSetupPage() {
                                 <li key={recoveryCode}>{recoveryCode}</li>
                             ))}
                         </ul>
+                        {isAdmin && (
+                            <button
+                                type="button"
+                                onClick={() => navigate("/admin")}
+                                className="w-full rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-700"
+                            >
+                                Continue to admin
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => navigate("/account/security")}
-                            className="w-full rounded-md bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-700"
+                            className={`w-full rounded-md px-4 py-2.5 text-sm font-semibold transition ${
+                                isAdmin
+                                    ? "border border-amber-200 bg-white text-stone-800 hover:bg-amber-50"
+                                    : "bg-stone-900 text-white hover:bg-stone-700"
+                            }`}
                         >
                             I have saved my recovery codes
                         </button>

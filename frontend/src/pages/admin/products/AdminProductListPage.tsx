@@ -1,7 +1,7 @@
 /**
  * Admin product list with create, CSV bulk upload, and soft-delete actions.
  */
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
@@ -27,6 +27,10 @@ function AdminProductListPage() {
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [uploadingCsv, setUploadingCsv] = useState(false);
+    const [showCreateCategory, setShowCreateCategory] = useState(false);
+    const [categoryName, setCategoryName] = useState("");
+    const [creatingCategory, setCreatingCategory] = useState(false);
+    const [categoryError, setCategoryError] = useState<string | null>(null);
 
     async function loadProducts(): Promise<void> {
         setLoading(true);
@@ -42,7 +46,26 @@ function AdminProductListPage() {
     }
 
     useEffect(() => {
-        void loadProducts();
+        let cancelled = false;
+
+        async function load(): Promise<void> {
+            const result = await productApi.listProducts({ page: 0, size: 50, sort: "relevance" });
+            if (cancelled) {
+                return;
+            }
+            if (isProductError(result)) {
+                setError(result.message);
+                setProducts([]);
+            } else {
+                setProducts(result.content);
+            }
+            setLoading(false);
+        }
+
+        void load();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     async function handleDelete(product: ProductSummaryResponse): Promise<void> {
@@ -138,6 +161,36 @@ function AdminProductListPage() {
         await loadProducts();
     }
 
+    async function handleCreateCategory(event: FormEvent): Promise<void> {
+        event.preventDefault();
+        const accessToken = authenticatedSession?.accessToken;
+        if (!accessToken) {
+            navigate("/login");
+            return;
+        }
+
+        const name = categoryName.trim();
+        if (!name) {
+            setCategoryError("Category name is required.");
+            return;
+        }
+
+        setCreatingCategory(true);
+        setCategoryError(null);
+        setError(null);
+        const result = await productApi.createCategory(accessToken, { name });
+        setCreatingCategory(false);
+
+        if (isProductError(result)) {
+            setCategoryError(result.message);
+            return;
+        }
+
+        setSuccessMessage(`Created category "${result.name}".`);
+        setCategoryName("");
+        setShowCreateCategory(false);
+    }
+
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
             <NavBar />
@@ -180,6 +233,16 @@ function AdminProductListPage() {
                         >
                             Create product
                         </Link>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowCreateCategory((open) => !open);
+                                setCategoryError(null);
+                            }}
+                            className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"
+                        >
+                            Create category
+                        </button>
                     </div>
                 </div>
 
@@ -193,6 +256,54 @@ function AdminProductListPage() {
                     <div className="mt-6 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                         {successMessage}
                     </div>
+                )}
+
+                {showCreateCategory && (
+                    <form
+                        onSubmit={(event) => void handleCreateCategory(event)}
+                        className="mt-6 rounded-md border border-amber-100 bg-white p-5 shadow-sm"
+                    >
+                        <h2 className="text-sm font-semibold text-stone-950">Create category</h2>
+                        <p className="mt-1 text-sm text-stone-600">
+                            Maps to <code className="text-xs">POST /api/admin/categories</code>. Name is the
+                            only field.
+                        </p>
+                        {categoryError && (
+                            <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                                {categoryError}
+                            </div>
+                        )}
+                        <label className="mt-4 block text-sm text-stone-700">
+                            <span className="font-semibold">Category name *</span>
+                            <input
+                                type="text"
+                                maxLength={255}
+                                required
+                                value={categoryName}
+                                onChange={(event) => setCategoryName(event.target.value)}
+                                className="mt-1.5 w-full max-w-md rounded-md border border-amber-200 bg-[#fffdf7] px-3 py-2 text-sm text-stone-800 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30"
+                            />
+                        </label>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <button
+                                type="submit"
+                                disabled={creatingCategory}
+                                className="rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {creatingCategory ? "Creating…" : "Create category"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowCreateCategory(false);
+                                    setCategoryError(null);
+                                }}
+                                className="rounded-md border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-amber-50"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
                 )}
 
                 <div className="mt-8 overflow-hidden rounded-md border border-amber-100 bg-white shadow-sm">
@@ -238,6 +349,12 @@ function AdminProductListPage() {
                                                         className="rounded-md border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-amber-50"
                                                     >
                                                         Edit
+                                                    </Link>
+                                                    <Link
+                                                        to={`/product/${id}#reviews`}
+                                                        className="rounded-md border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-amber-50"
+                                                    >
+                                                        Comments
                                                     </Link>
                                                     <button
                                                         type="button"

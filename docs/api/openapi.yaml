@@ -490,6 +490,34 @@ paths:
                 $ref: "#/components/schemas/ProductDetailResponse"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
+  /api/products/{productId}/reviews:
+    get:
+      tags: [Reviews]
+      operationId: listProductReviews
+      x-implementation-status: implemented
+      summary: List reviews for one product.
+      description: >
+        Public read. A bearer token is optional: when present, each row reports whether the
+        caller already voted it helpful. Default order is helpfulness.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/ReviewSort"
+      responses:
+        "200":
+          description: Review page returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewSummaryPageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
   /api/categories:
     get:
       tags: [Categories]
@@ -1342,6 +1370,10 @@ paths:
       operationId: createReview
       x-implementation-status: implemented
       summary: Create a product review.
+      description: >
+        Only a verified buyer may review a product: the account must own an order in
+        `paid`, `shipped`, or `delivered` status containing it. Anything else is rejected
+        with `403` and `code=REVIEW_NOT_PURCHASED`.
       security:
         - bearerAuth: []
       requestBody:
@@ -1361,12 +1393,163 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          description: The account has not purchased this product (`code=REVIEW_NOT_PURCHASED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
         "409":
           $ref: "#/components/responses/ConflictProblem"
         "501":
           $ref: "#/components/responses/NotImplementedProblem"
+  /api/reviews/eligibility:
+    get:
+      tags: [Reviews]
+      operationId: getReviewEligibility
+      x-implementation-status: implemented
+      summary: Check whether the caller may review each of the given products.
+      description: >
+        Batch lookup so a catalog page resolves every card in one request and can disable
+        the rating control with a reason instead of failing after submit.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productIds
+          in: query
+          required: true
+          description: Comma-separated product ids, capped by `REVIEW_MAX_ELIGIBILITY_BATCH_SIZE`.
+          schema:
+            type: array
+            items:
+              type: string
+              pattern: '^[0-9]+$'
+          style: form
+          explode: false
+      responses:
+        "200":
+          description: Eligibility resolved for each distinct product id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewEligibilityListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/reviews/me:
+    get:
+      tags: [Reviews]
+      operationId: getMyProductReview
+      x-implementation-status: implemented
+      summary: Read the caller's own review of one product.
+      description: >
+        The public review list is paged, so the caller's own review may not be on the page
+        in view. A product page uses this to show the rating already given and to prefill
+        the comment form with the review id it must write to.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+      responses:
+        "200":
+          description: The caller's review of this product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "204":
+          description: The account has not reviewed this product; response body is empty.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+  /api/reviews/{reviewId}/comment:
+    put:
+      tags: [Reviews]
+      operationId: updateReviewComment
+      x-implementation-status: implemented
+      summary: Write the comment on an existing review.
+      description: >
+        The rating is submitted separately through `POST /api/reviews`, so a shopper can
+        rate from a catalog card and add the text later. Only the owner may write; a review
+        belonging to another account is reported as `404` rather than `403`, so the endpoint
+        cannot be used to probe which review ids exist. A blank value clears the comment.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReviewId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReviewCommentRequest"
+      responses:
+        "200":
+          description: Comment saved; the review is returned with its unchanged rating.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+  /api/reviews/{reviewId}/helpful:
+    post:
+      tags: [Reviews]
+      operationId: voteReviewHelpful
+      x-implementation-status: implemented
+      summary: Mark a review as helpful.
+      description: >
+        Idempotent. One account holds at most one vote per review, so voting twice returns
+        the current counter without incrementing it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReviewId"
+      responses:
+        "200":
+          description: Vote recorded; counter returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewHelpful"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+    delete:
+      tags: [Reviews]
+      operationId: removeReviewHelpfulVote
+      x-implementation-status: implemented
+      summary: Withdraw a helpfulness vote.
+      description: Withdrawing a vote that was never cast is a no-op and returns the current counter.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReviewId"
+      responses:
+        "200":
+          description: Vote withdrawn; counter returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewHelpful"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
 components:
   securitySchemes:
     bearerAuth:
@@ -1409,6 +1592,14 @@ components:
       in: path
       required: true
       description: Numeric product identifier (BigInteger serialized as string).
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    ReviewId:
+      name: reviewId
+      in: path
+      required: true
+      description: Numeric review identifier (BigInteger serialized as string).
       schema:
         type: string
         pattern: '^[0-9]+$'
@@ -1537,6 +1728,15 @@ components:
         type: string
         enum: [relevance, price_asc, price_desc, rating]
         default: relevance
+    ReviewSort:
+      name: sort
+      in: query
+      required: false
+      description: Allow-listed sort. Invalid values return 400.
+      schema:
+        type: string
+        enum: [helpful, newest, rating]
+        default: helpful
     OrderStatusFilter:
       name: status
       in: query
@@ -2603,6 +2803,16 @@ components:
           type: string
           maxLength: 255
           description: Optional review text. Star-only ratings may omit this or send an empty string.
+    UpdateReviewCommentRequest:
+      type: object
+      required: [comment]
+      properties:
+        comment:
+          type: string
+          maxLength: 255
+          description: >
+            New review text. A blank value clears the comment. The rating is not part of
+            this body and is left unchanged.
     Review:
       type: object
       required: [id, productId, rating, comment, createdAt]
@@ -2623,6 +2833,84 @@ components:
         createdAt:
           type: string
           format: date-time
+    ReviewSummary:
+      type: object
+      required: [id, productId, rating, comment, createdAt, authorDisplayName, helpfulCount, votedByCurrentUser]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+        productId:
+          type: string
+          pattern: '^[0-9]+$'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        authorDisplayName:
+          type: string
+          description: Account username. The author email is never exposed on this public read path.
+        helpfulCount:
+          type: integer
+          minimum: 0
+        votedByCurrentUser:
+          type: boolean
+          description: Always false for anonymous readers.
+    ReviewSummaryPageResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewSummary"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ReviewHelpful:
+      type: object
+      required: [reviewId, helpfulCount, voted]
+      properties:
+        reviewId:
+          type: string
+          pattern: '^[0-9]+$'
+        helpfulCount:
+          type: integer
+          minimum: 0
+        voted:
+          type: boolean
+          description: Whether the caller currently holds a vote on this review.
+    ReviewEligibility:
+      type: object
+      required: [productId, canReview, reason]
+      properties:
+        productId:
+          type: string
+          pattern: '^[0-9]+$'
+        canReview:
+          type: boolean
+        reason:
+          type: string
+          enum: [ELIGIBLE, NOT_PURCHASED, ALREADY_REVIEWED]
+    ReviewEligibilityListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewEligibility"
     ProblemDetail:
       type: object
       description: RFC 9457 problem detail response.

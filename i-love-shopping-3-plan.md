@@ -2,6 +2,7 @@
 
 ### IMPORTANT
 - Load the skills for java-spring-boot.md , java.md and typescript-code-standards.md
+- Every branch needs to correspond to the UI changes as well, this is often overlooked in the i-love-shopping-3-design.md
 - Adhere to security principes found on security.md
 - While making an implementation plan for each branch, consider the project as a whole. Scan the requirements at `C:\Users\ThinkpadT580\Desktop\i-love-shopping1\docs\archived\project\PROJECT.md`.
 - Each feature will be on that branch name found in the chapter title.

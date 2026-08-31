@@ -98,6 +98,25 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 - `CHECKOUT_GUEST_ORDER_TTL_DAYS` — guest confirm cookie lifetime in days
 - `CHECKOUT_GUEST_ORDER_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS
 
+**Product reviews** (required — copy from `.env.example`):
+
+- `REVIEW_DEFAULT_PAGE_SIZE` — page size used when the review list request omits `size`
+- `REVIEW_MAX_PAGE_SIZE` — ceiling on `size`, so one request cannot pull an entire review history
+- `REVIEW_MAX_ELIGIBILITY_BATCH_SIZE` — how many product ids a single `GET /api/reviews/eligibility` call may ask about
+
+Reviews are limited to verified buyers: `POST /api/reviews` accepts a rating only when the account
+owns an order in `paid`, `shipped`, or `delivered` status containing that product. Anything else is
+rejected with `403` and `code=REVIEW_NOT_PURCHASED`. The catalog page asks
+`GET /api/reviews/eligibility` once per page, so the star control is already disabled with a reason
+(`NOT_PURCHASED` or `ALREADY_REVIEWED`) before the shopper clicks.
+
+`GET /api/products/{productId}/reviews` is public and defaults to helpfulness order
+(`sort=helpful|newest|rating`). Signed-in readers may vote with
+`POST`/`DELETE /api/reviews/{reviewId}/helpful`; one account holds at most one vote per review, so a
+repeated vote is a no-op. `review.helpful_count` is a denormalized counter used for sorting, while
+`review_helpful_vote` remains the authority on who voted, which keeps the counter rebuildable.
+The comment length cap is not configurable: it mirrors the `review.comment VARCHAR(255)` column.
+
 **Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
 
 - `ADDRESS_VALIDATION_ENABLED` — `false` for local/CI (syntactic checks only); `true` to call Google before writing an order

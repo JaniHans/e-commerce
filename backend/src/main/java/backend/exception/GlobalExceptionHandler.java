@@ -133,6 +133,15 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    @ExceptionHandler(ReviewNotPurchasedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ProblemDetail reviewNotPurchased(ReviewNotPurchasedException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getLocalizedMessage());
+        problemDetail.setTitle("Purchase required to review");
+        problemDetail.setProperty("code", ReviewNotPurchasedException.CODE);
+        return problemDetail;
+    }
+
     @ExceptionHandler(EmptyCartException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ProblemDetail emptyCart(EmptyCartException ex) {

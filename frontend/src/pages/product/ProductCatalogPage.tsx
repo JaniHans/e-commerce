@@ -17,6 +17,7 @@ import {
     type ProductSort,
     type ProductSummaryResponse,
 } from "../../product/types.ts";
+import { useReviewEligibility } from "../../review/useReviewEligibility.ts";
 import ProductCard from "./components/ProductCard.tsx";
 import ProductFilters, { type CatalogFilterState } from "./components/ProductFilters.tsx";
 import ProductPagination from "./components/ProductPagination.tsx";
@@ -97,6 +98,12 @@ function ProductCatalogPage() {
     const [totalElements, setTotalElements] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const visibleProductIds = useMemo(
+        () => products.map((product) => productIdKey(product.id)),
+        [products],
+    );
+    const reviewEligibility = useReviewEligibility(visibleProductIds);
 
     // Keep local state in sync when the URL changes (e.g. NavBar search).
     useEffect(() => {
@@ -308,7 +315,11 @@ function ProductCatalogPage() {
                         {products.length > 0 && (
                             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                                 {products.map((product) => (
-                                    <ProductCard key={productIdKey(product.id)} product={product} />
+                                    <ProductCard
+                                        key={productIdKey(product.id)}
+                                        product={product}
+                                        reviewEligibility={reviewEligibility.get(productIdKey(product.id))}
+                                    />
                                 ))}
                             </div>
                         )}

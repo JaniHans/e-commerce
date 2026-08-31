@@ -1,20 +1,22 @@
 /**
  * Public product detail page with metric and imperial dimensions.
  */
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAddToCart } from "../../cart/useAddToCart.ts";
 import { productApi } from "../../product/api.ts";
-import { isProductError, type ProductDetailResponse } from "../../product/types.ts";
+import { isProductError, productIdString, type ProductDetailResponse } from "../../product/types.ts";
 import ProductImage from "./components/ProductImage.tsx";
+import ProductReviewSection from "./components/ProductReviewSection.tsx";
 
 /**
  * Renders a single product detail view loaded from GET /api/products/{id}.
  */
 function ProductDetailPage() {
     const { productId } = useParams<{ productId: string }>();
+    const { hash } = useLocation();
     const { adding, errorMessage: addError, buttonLabel, addToCart } = useAddToCart();
 
     const [product, setProduct] = useState<ProductDetailResponse | null>(null);
@@ -53,6 +55,32 @@ function ProductDetailPage() {
         };
     }, [productId]);
 
+    const productLoaded = product !== null;
+
+    // Client-side navigation from a catalog card lands here before #reviews exists, so the
+    // browser cannot honour the fragment on its own.
+    useEffect(() => {
+        if (!productLoaded || hash !== "#reviews") {
+            return;
+        }
+        document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, [productLoaded, hash]);
+
+    /**
+     * Re-reads the product after the shopper rates it, so the header aggregate matches the
+     * server. Deliberately skips the loading state: flipping it would unmount the review
+     * section and throw away its list, sort, and comment draft.
+     */
+    const refreshProduct = useCallback(async (): Promise<void> => {
+        if (!productId) {
+            return;
+        }
+        const result = await productApi.getProduct(productId);
+        if (!isProductError(result)) {
+            setProduct(result);
+        }
+    }, [productId]);
+
     const outOfStock = product != null && product.stockQuantity === 0;
     const priceLabel = product
         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(product.price)
@@ -80,6 +108,7 @@ function ProductDetailPage() {
                 )}
 
                 {product && (
+                    <>
                     <section className="mt-8 grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-start">
                         <div className="overflow-hidden rounded-md border border-amber-100 bg-white shadow-sm">
                             <div className="aspect-square">
@@ -100,10 +129,13 @@ function ProductDetailPage() {
 
                             <div className="mt-4 flex flex-wrap items-center gap-4">
                                 <span className="text-2xl font-semibold text-stone-950">{priceLabel}</span>
-                                <span className="text-sm text-stone-600">
+                                <a
+                                    href="#reviews"
+                                    className="text-sm text-stone-600 underline-offset-2 hover:text-amber-800 hover:underline"
+                                >
                                     {product.ratingAvg.toFixed(1)} · {product.ratingCount} review
                                     {product.ratingCount === 1 ? "" : "s"}
-                                </span>
+                                </a>
                             </div>
 
                             <p className="mt-6 text-base leading-7 text-stone-700">{product.description}</p>
@@ -163,6 +195,14 @@ function ProductDetailPage() {
                             </div>
                         </div>
                     </section>
+
+                    <ProductReviewSection
+                        productId={productIdString(product.id)}
+                        ratingAvg={product.ratingAvg}
+                        ratingCount={product.ratingCount}
+                        onReviewCreated={() => void refreshProduct()}
+                    />
+                    </>
                 )}
             </main>
             <Footer />

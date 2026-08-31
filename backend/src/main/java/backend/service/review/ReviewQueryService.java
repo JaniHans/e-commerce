@@ -1,0 +1,137 @@
+package backend.service.review;
+
+import backend.config.ReviewProperties;
+import backend.dto.product.PageResponse;
+import backend.dto.review.ReviewSummaryResponse;
+import backend.entity.Review;
+import backend.entity.User;
+import backend.enums.ReviewSort;
+import backend.exception.ResourceNotFoundException;
+import backend.repository.ProductRepository;
+import backend.repository.ReviewHelpfulVoteRepository;
+import backend.repository.ReviewRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigInteger;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Read side of the review system.
+ * <p>
+ * Never recomputes {@code Product.ratingAvg}: the aggregate is written when a review is
+ * created and is only read here.
+ * </p>
+ */
+@Service
+public class ReviewQueryService {
+
+    /**
+     * Shown when the account still exists but carries no public name. This is the common case:
+     * email registration never populates {@code app_user.username}, and the profile first and last
+     * name are encrypted PII that must not appear on an unauthenticated read path.
+     * The purchase check guarantees the author bought the product, so this label is accurate.
+     */
+    private static final String ANONYMOUS_AUTHOR = "Verified buyer";
+
+    /** Shown when the author's account has been soft-deleted. */
+    private static final String DELETED_AUTHOR = "Former customer";
+
+    private final ReviewRepository reviewRepository;
+    private final ReviewHelpfulVoteRepository helpfulVoteRepository;
+    private final ProductRepository productRepository;
+    private final ReviewProperties reviewProperties;
+
+    public ReviewQueryService(
+            ReviewRepository reviewRepository,
+            ReviewHelpfulVoteRepository helpfulVoteRepository,
+            ProductRepository productRepository,
+            ReviewProperties reviewProperties) {
+        this.reviewRepository = reviewRepository;
+        this.helpfulVoteRepository = helpfulVoteRepository;
+        this.productRepository = productRepository;
+        this.reviewProperties = reviewProperties;
+    }
+
+    /**
+     * Lists reviews for one product.
+     *
+     * @param productId     product being read
+     * @param rawSort       {@code helpful}, {@code newest}, or {@code rating}; defaults to helpful
+     * @param page          zero-based page index; negatives are clamped to the first page
+     * @param size          page size; clamped into the configured range
+     * @param currentUserId caller, or {@code null} for anonymous readers
+     * @return one page of reviews, newest-first within equal sort keys
+     * @throws ResourceNotFoundException when the product does not exist or is soft-deleted
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ReviewSummaryResponse> listReviews(
+            BigInteger productId, String rawSort, Integer page, Integer size, UUID currentUserId) {
+
+        boolean productExists = productRepository.findById(productId)
+                .filter(found -> found.getDeletedAt() == null)
+                .isPresent();
+        if (!productExists) {
+            throw new ResourceNotFoundException("Product not found");
+        }
+
+        ReviewSort sort = ReviewSort.fromQuery(rawSort);
+        int safePage = page == null ? 0 : Math.max(page, 0);
+        int safeSize = reviewProperties.resolvePageSize(size);
+
+        Page<Review> reviews = reviewRepository.findByProduct_Id(
+                productId, PageRequest.of(safePage, safeSize, sort.toSort()));
+
+        Set<BigInteger> votedReviewIds = votedReviewIds(reviews.getContent(), currentUserId);
+
+        List<ReviewSummaryResponse> content = reviews.getContent().stream()
+                .map(review -> toSummary(review, votedReviewIds.contains(review.getId())))
+                .toList();
+
+        return new PageResponse<>(
+                content,
+                reviews.getNumber(),
+                reviews.getSize(),
+                reviews.getTotalElements(),
+                reviews.getTotalPages());
+    }
+
+    private Set<BigInteger> votedReviewIds(List<Review> reviews, UUID currentUserId) {
+        if (currentUserId == null || reviews.isEmpty()) {
+            return Set.of();
+        }
+        List<BigInteger> reviewIds = reviews.stream().map(Review::getId).toList();
+        return new HashSet<>(helpfulVoteRepository.findVotedReviewIds(currentUserId, reviewIds));
+    }
+
+    private static ReviewSummaryResponse toSummary(Review review, boolean votedByCurrentUser) {
+        return new ReviewSummaryResponse(
+                review.getId().toString(),
+                review.getProduct().getId().toString(),
+                review.getRating(),
+                review.getComment() == null ? "" : review.getComment(),
+                toInstant(review.getCreatedAt()),
+                authorDisplayName(review.getUser()),
+                review.getHelpfulCount(),
+                votedByCurrentUser);
+    }
+
+    private static Instant toInstant(Timestamp createdAt) {
+        return createdAt == null ? null : createdAt.toInstant();
+    }
+
+    private static String authorDisplayName(User author) {
+        if (author == null || author.getDeletedAt() != null) {
+            return DELETED_AUTHOR;
+        }
+        String username = author.getUsername();
+        return username == null || username.isBlank() ? ANONYMOUS_AUTHOR : username;
+    }
+}

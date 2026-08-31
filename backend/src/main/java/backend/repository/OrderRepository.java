@@ -16,6 +16,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigInteger;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +51,36 @@ public interface OrderRepository extends JpaRepository<Order, BigInteger>,
             @Param("status") String status,
             @Param("cutoff") Instant cutoff,
             Pageable pageable);
+
+    /**
+     * Whether the account has an order in one of the given statuses containing the product.
+     * Backs the review purchase check.
+     */
+    @Query("""
+            SELECT COUNT(oi) > 0 FROM OrderItem oi
+            WHERE oi.order.user.id = :userId
+              AND oi.product.id = :productId
+              AND oi.order.status IN :statuses
+            """)
+    boolean existsPurchasedProduct(
+            @Param("userId") UUID userId,
+            @Param("productId") BigInteger productId,
+            @Param("statuses") Collection<String> statuses);
+
+    /**
+     * Batch form of {@link #existsPurchasedProduct}: the subset of the given products the
+     * account has actually bought, resolved in one query instead of one per product.
+     */
+    @Query("""
+            SELECT DISTINCT oi.product.id FROM OrderItem oi
+            WHERE oi.order.user.id = :userId
+              AND oi.product.id IN :productIds
+              AND oi.order.status IN :statuses
+            """)
+    List<BigInteger> findPurchasedProductIds(
+            @Param("userId") UUID userId,
+            @Param("productIds") Collection<BigInteger> productIds,
+            @Param("statuses") Collection<String> statuses);
 
     static Specification<Order> ownedBy(UUID userId) {
         return (root, query, cb) -> cb.equal(root.get("user").get("id"), userId);

@@ -43,6 +43,9 @@ public class Review {
     @Column(nullable = false)
     private int rating;
 
+    @Column(name = "helpful_count", nullable = false)
+    private int helpfulCount;
+
     // Foreign key (userId) references User(Userid)
     // Foreign key (product_id) references Products(product_id)
 }

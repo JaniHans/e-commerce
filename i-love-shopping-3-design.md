@@ -160,6 +160,19 @@ Every branch must leave these true. They are the standing definition of "does no
 5. Encrypted columns stay readable: no migration rewrites a `v1:` ciphertext column in place.
 6. `docker compose up --build` from a clean clone still reaches a healthy backend and a served frontend.
 7. Access tokens stay in memory only; refresh rotation stays single-use.
+8. Every branch is walked through as a real user against the running stack before it counts as done.
+   A green test suite is necessary but not sufficient: tests assert what the author expected, while
+   the manual pass is what catches a flow that is technically correct and still unusable.
+
+### Manual verification requires `CAPTCHA_ENABLED=false`
+
+Local `.env` sets `CAPTCHA_ENABLED=false`. With the default `true`, `POST /api/auth/register` and
+`/api/auth/login` demand a Google reCAPTCHA token that no script or manual local run can produce, so
+registration is unreachable and every authenticated flow is untestable end to end. Turning it off
+locally is what makes the user-level pass in invariant 8 possible.
+
+This is a local-only setting. `CAPTCHA_ENABLED=true` stays the deployed default, and
+[SC-18.0](#featuresecurity-hardeningsc-180) still owns hardening the real thing.
 
 ---
 
@@ -202,9 +215,9 @@ Turns review creation into a full review system: reading, purchase verification,
 
 ### WHAT
 
-- [] Star rating system with the average calculated from all reviews
-- [] Review system allows users to submit text reviews for purchased products
-- [] Review sorting orders reviews by helpfulness votes
+- [x] Star rating system with the average calculated from all reviews
+- [x] Review system allows users to submit text reviews for purchased products
+- [x] Review sorting orders reviews by helpfulness votes
 
 ### HOW
 
@@ -255,13 +268,33 @@ New tables and a new column on `review`. Confirm the domain change before writin
 
 ### REGRESSION GUARD
 
-`POST /api/reviews` keeps its current contract. `Product.ratingAvg` and `ratingCount` keep feeding
-[ProductCard.tsx](frontend/src/pages/product/components/ProductCard.tsx) and the PLP sort by rating.
+`POST /api/reviews` keeps its request and response shape. Authorization deliberately tightens: the
+purchase check adds a `403 REVIEW_NOT_PURCHASED` path that did not exist before. To keep the PLP
+usable rather than merely failing, `GET /api/reviews/eligibility` was added so
+[ProductCard.tsx](frontend/src/pages/product/components/ProductCard.tsx) disables the star control
+with a reason instead of surfacing the rejection after the click.
+
+`Product.ratingAvg` and `ratingCount` keep feeding the card and the PLP sort by rating.
+`SecurityConfig` is unchanged: reads live under the already-public `GET /api/products/**` prefix and
+writes fall under `anyRequest().authenticated()`.
 
 ### DONE WHEN
 
-Backend tests pass, `openapi.yaml` documents the three new endpoints, the frontend builds, and
+Backend tests pass, `openapi.yaml` documents the new endpoints, the frontend builds, and
 `docker compose up --build` still starts clean.
+
+Then, per cross-branch invariant 8, the flow is walked as a real user against the running stack with
+`CAPTCHA_ENABLED=false`:
+
+1. Register and sign in; the catalog stars are disabled with "Only verified buyers can rate this
+   product" because eligibility returns `NOT_PURCHASED`.
+2. Submitting a rating anyway is rejected with `403` and `code=REVIEW_NOT_PURCHASED`.
+3. After an order for that product reaches `paid`, eligibility flips to `ELIGIBLE`, the stars unlock,
+   and the rating is accepted.
+4. Rating the same product again is refused as a duplicate and eligibility reports
+   `ALREADY_REVIEWED`.
+5. The public review list shows the review with the author display name and no email, votes on it
+   are idempotent, unvoting decrements, and `sort=helpful|newest|rating` each reorder as documented.
 
 ---
 
@@ -274,10 +307,11 @@ that consumes it is SC-15.1.
 
 - [] The system enforces 2FA for all admin accounts
 - [] The product management system allows CRUD operations for products with all required fields
-- [] Admins can add, edit, delete, update and manage products, categories, orders and refunds
+- [?] Admins can add, edit, delete, update and manage products, categories, orders and refunds
 - [] Admins can manage delivery options and order status updates
 - [] Admins can view all users and assign roles
-- [] Platform supports bulk upload of products via JSON/CSV files
+- [] 2FA UI ceremony set up in the frontend under security routing account/security
+- [x] Platform supports bulk upload of products via JSON/CSV files
 
 ### HOW
 

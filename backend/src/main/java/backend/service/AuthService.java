@@ -1,6 +1,8 @@
 package backend.service;
 
 import backend.config.JwtProperties;
+import backend.config.SecurityProperties;
+import backend.config.TwoFactorProperties;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
 import backend.dto.login.user.SignUpRequest;
@@ -10,7 +12,6 @@ import backend.entity.PasswordCredential;
 import backend.entity.User;
 import backend.enums.Role;
 import backend.exception.DuplicateException;
-import backend.config.TwoFactorProperties;
 import backend.repository.AuthorityRepository;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.TwoFactorCredentialRepository;
@@ -45,8 +46,21 @@ public class AuthService {
     private final TwoFactorCredentialRepository twoFactorCredentialRepository;
     private final TwoFactorChallengeService twoFactorChallengeService;
     private final TwoFactorProperties twoFactorProperties;
+    private final SecurityProperties securityProperties;
 
-    public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository, PasswordCredentialRepository passwordCredentialRepository, AuthorityRepository authorityRepository, PasswordEncoder passwordEncoder, JwtTokenService jwtTokenService, JwtProperties jwtProperties, CaptchaService captchaService, TwoFactorCredentialRepository twoFactorCredentialRepository, TwoFactorChallengeService twoFactorChallengeService, TwoFactorProperties twoFactorProperties) {
+    public AuthService(
+            AuthenticationManager authenticationManager,
+            UserRepository userRepository,
+            PasswordCredentialRepository passwordCredentialRepository,
+            AuthorityRepository authorityRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenService jwtTokenService,
+            JwtProperties jwtProperties,
+            CaptchaService captchaService,
+            TwoFactorCredentialRepository twoFactorCredentialRepository,
+            TwoFactorChallengeService twoFactorChallengeService,
+            TwoFactorProperties twoFactorProperties,
+            SecurityProperties securityProperties) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.authorityRepository = authorityRepository;
@@ -58,6 +72,7 @@ public class AuthService {
         this.twoFactorCredentialRepository = twoFactorCredentialRepository;
         this.twoFactorChallengeService = twoFactorChallengeService;
         this.twoFactorProperties = twoFactorProperties;
+        this.securityProperties = securityProperties;
     }
 
     private final JwtTokenService jwtTokenService;
@@ -91,7 +106,33 @@ public class AuthService {
 
         String token = jwtTokenService.generateAccessTokenOnLogin(result);
 
-        return new LoginResponse(userId.toString(), token, "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are logged in", true, securityUser.getRole().toString(), false, null);
+        if (Boolean.TRUE.equals(securityProperties.getAdmin2faRequired())
+                && securityUser.getRole() == Role.ADMIN) {
+            LoginResponse enrolment = new LoginResponse(
+                    userId.toString(),
+                    token,
+                    "Bearer",
+                    jwtProperties.getAccessExpiry().getSeconds(),
+                    "Admin two-factor enrollment required",
+                    true,
+                    securityUser.getRole().toString(),
+                    false,
+                    null,
+                    true);
+            return enrolment;
+        }
+
+        return new LoginResponse(
+                userId.toString(),
+                token,
+                "Bearer",
+                jwtProperties.getAccessExpiry().getSeconds(),
+                "You are logged in",
+                true,
+                securityUser.getRole().toString(),
+                false,
+                null,
+                false);
 
     }
     @Transactional

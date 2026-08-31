@@ -1,8 +1,10 @@
 package backend.security.oauth;
 
 import backend.config.OAuthLoginProperties;
+import backend.config.SecurityProperties;
 import backend.dto.login.user.RefreshTokenDto;
 import backend.entity.User;
+import backend.enums.Role;
 import backend.repository.TwoFactorCredentialRepository;
 import backend.service.AuthCookieService;
 import backend.service.OAuthAccountService;
@@ -33,6 +35,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final OAuth2LoginFailureHandler failureHandler;
     private final TwoFactorCredentialRepository twoFactorCredentialRepository;
     private final TwoFactorChallengeService twoFactorChallengeService;
+    private final SecurityProperties securityProperties;
 
     public OAuth2LoginSuccessHandler(
             OAuthAccountService oAuthAccountService,
@@ -41,7 +44,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             OAuthLoginProperties oAuthLoginProperties,
             OAuth2LoginFailureHandler failureHandler,
             TwoFactorCredentialRepository twoFactorCredentialRepository,
-            TwoFactorChallengeService twoFactorChallengeService) {
+            TwoFactorChallengeService twoFactorChallengeService,
+            SecurityProperties securityProperties) {
         this.oAuthAccountService = oAuthAccountService;
         this.refreshTokenService = refreshTokenService;
         this.authCookieService = authCookieService;
@@ -49,6 +53,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         this.failureHandler = failureHandler;
         this.twoFactorCredentialRepository = twoFactorCredentialRepository;
         this.twoFactorChallengeService = twoFactorChallengeService;
+        this.securityProperties = securityProperties;
     }
 
     @Override
@@ -70,15 +75,16 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                 return;
             }
 
-            // 3. No 2FA: issue the same app refresh token used by password login; Google tokens are not app tokens.
+            // 3. Issue the same app refresh token used by password login; Google tokens are not app tokens.
             RefreshTokenDto refreshToken = refreshTokenService.issueInitialRefreshToken(user.getId());
 
             // 4. Store refresh token in an HttpOnly cookie before handing the browser back to React.
             authCookieService.addCookieForTheBrowser(refreshToken, response);
 
-            // 5. React will call /api/auth/refresh from this route to recover the normal access-token session.
-            //    OIDC given_name / email and app username ride along as query params for the navbar greeting only.
-            response.sendRedirect(buildSuccessRedirectUrl(authentication, user));
+            // 5. React will call /api/auth/refresh from this route to recover the access-token session.
+            //    Admins who still need TOTP are flagged so the client can send them to /2fa/setup.
+            //    /api/admin/** stays blocked by AdminTwoFactorEnrollmentFilter until enrolment completes.
+            response.sendRedirect(buildSuccessRedirectUrl(authentication, user, requiresAdminEnrolment(user)));
         } catch (AuthenticationException exception) {
             failureHandler.onAuthenticationFailure(request, response, exception);
         } catch (RuntimeException exception) {
@@ -93,7 +99,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
      * Appends optional display-name hints from OIDC ({@code given_name}, email) and the app username.
      * The frontend picks {@code firstName ?? username ?? email} for Welcome; these are not auth credentials.
      */
-    private String buildSuccessRedirectUrl(Authentication authentication, User user) {
+    private String buildSuccessRedirectUrl(
+            Authentication authentication, User user, boolean adminEnrolmentRequired) {
         UriComponentsBuilder builder = UriComponentsBuilder
                 .fromUriString(oAuthLoginProperties.getSuccessRedirectUrl());
 
@@ -102,8 +109,18 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             addQueryParamIfPresent(builder, "email", oidcUser.getEmail());
         }
         addQueryParamIfPresent(builder, "username", user.getUsername());
+        if (adminEnrolmentRequired) {
+            builder.queryParam("admin2fa", "required");
+        }
 
         return builder.encode().build().toUriString();
+    }
+
+    private boolean requiresAdminEnrolment(User user) {
+        if (!Boolean.TRUE.equals(securityProperties.getAdmin2faRequired())) {
+            return false;
+        }
+        return user.getAuthority() != null && user.getAuthority().getRole() == Role.ADMIN;
     }
 
     private static void addQueryParamIfPresent(UriComponentsBuilder builder, String name, String value) {

@@ -1,15 +1,20 @@
 package backend.config;
 
-import lombok.AllArgsConstructor;
+import backend.repository.TwoFactorCredentialRepository;
+import backend.security.AdminTwoFactorEnrollmentFilter;
 import backend.security.oauth.OAuth2LoginFailureHandler;
 import backend.security.oauth.OAuth2LoginSuccessHandler;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.AllArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -18,6 +23,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -27,13 +35,27 @@ import java.util.Arrays;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @AllArgsConstructor
-@EnableConfigurationProperties({JwtProperties.class, OAuthLoginProperties.class, PasswordRecoveryProperties.class, CaptchaProperties.class, TwoFactorProperties.class, MediaStorageProperties.class, CartProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({
+        JwtProperties.class,
+        OAuthLoginProperties.class,
+        PasswordRecoveryProperties.class,
+        CaptchaProperties.class,
+        TwoFactorProperties.class,
+        MediaStorageProperties.class,
+        CartProperties.class,
+        CorsProperties.class,
+        SecurityProperties.class
+})
 public class SecurityConfig {
 
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
     private final CorsProperties corsProperties;
+    private final SecurityProperties securityProperties;
+    private final TwoFactorCredentialRepository twoFactorCredentialRepository;
+    private final ObjectMapper objectMapper;
 
     @Bean
     public SecurityFilterChain appSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -66,6 +88,11 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/profile", "/api/profile/**", "/api/orders/**", "/api/payments/**", "/api/address/**").hasAuthority("USER");
                     auth.anyRequest().authenticated();
                 })
+                .exceptionHandling(exceptions -> exceptions
+                        // JSON API callers must not be redirected into the Google OAuth dance.
+                        .defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                                new AntPathRequestMatcher("/api/**")))
                 .oauth2Login(oauth2 -> oauth2
                         // Success handler bridges Google identity into the app refresh-cookie session model.
                         .successHandler(oAuth2LoginSuccessHandler)
@@ -74,6 +101,10 @@ public class SecurityConfig {
                 .oauth2ResourceServer(configure ->
                         configure.jwt(jwt ->
                                 jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .addFilterAfter(
+                        new AdminTwoFactorEnrollmentFilter(
+                                securityProperties, twoFactorCredentialRepository, objectMapper),
+                        AuthorizationFilter.class)
                 .build();
     }
     @Bean

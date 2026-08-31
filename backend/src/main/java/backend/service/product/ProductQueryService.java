@@ -94,14 +94,14 @@ public class ProductQueryService {
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> listCategories() {
-        return categoryRepository.findAll(Sort.by("name")).stream()
+        return categoryRepository.findByDeletedAtIsNull(Sort.by("name")).stream()
                 .map(this::toCategoryResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<ProductSummaryResponse> listProductsByCategory(long categoryId, int page, int size, ProductSort sort) {
-        categoryRepository.findById(categoryId)
+        categoryRepository.findByIdAndDeletedAtIsNull(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
         return searchProducts(null, null, categoryId, null, null, sort, page, size);
     }

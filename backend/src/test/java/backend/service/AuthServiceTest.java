@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.config.JwtProperties;
+import backend.config.SecurityProperties;
 import backend.config.TwoFactorProperties;
 import backend.dto.login.user.LoginRequest;
 import backend.dto.login.user.LoginResponse;
@@ -79,6 +80,8 @@ class AuthServiceTest {
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
         TwoFactorProperties twoFactorProperties = new TwoFactorProperties();
         twoFactorProperties.setChallengeTtl(Duration.ofSeconds(60));
+        SecurityProperties securityProperties = new SecurityProperties();
+        securityProperties.setAdmin2faRequired(true);
         authService = new AuthService(
                 authenticationManager,
                 userRepository,
@@ -90,7 +93,8 @@ class AuthServiceTest {
                 captchaService,
                 twoFactorCredentialRepository,
                 twoFactorChallengeService,
-                twoFactorProperties
+                twoFactorProperties,
+                securityProperties
         );
     }
 

@@ -29,4 +29,10 @@ public class LoginResponse {
 
     /** Short-lived, single-use correlator for {@code POST /api/auth/2fa/verify}. */
     private String challengeId;
+
+    /**
+     * When {@code true} the password step succeeded for an {@code ADMIN} who still needs to
+     * enrol TOTP. An enrolment-scoped access token is returned; no refresh cookie is issued.
+     */
+    private boolean adminTwoFactorEnrollmentRequired;
 }

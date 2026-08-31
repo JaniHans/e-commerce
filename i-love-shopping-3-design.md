@@ -135,6 +135,7 @@ and updates this table in the same PR.
 | V28 | `V28__review_moderation_status.sql` | SC-15.0 |
 | V29 | `V29__delivery_option.sql` | SC-15.0 |
 | V30 | `V30__product_image_variant.sql` | SC-17.0 |
+| V31 | `V31__category_deleted_at.sql` | SC-15.0 |
 
 ## Tooling decisions
 
@@ -305,11 +306,11 @@ that consumes it is SC-15.1.
 
 ### WHAT
 
-- [] The system enforces 2FA for all admin accounts
-- [] The product management system allows CRUD operations for products with all required fields
+- [x] The system enforces 2FA for all admin accounts
+- [x] The product management system allows CRUD operations for products with all required fields
 - [?] Admins can add, edit, delete, update and manage products, categories, orders and refunds
-- [] Admins can manage delivery options and order status updates
-- [] Admins can view all users and assign roles
+- [x] Admins can manage delivery options and order status updates
+- [x] Admins can view all users and assign roles
 - [] 2FA UI ceremony set up in the frontend under security routing account/security
 - [x] Platform supports bulk upload of products via JSON/CSV files
 

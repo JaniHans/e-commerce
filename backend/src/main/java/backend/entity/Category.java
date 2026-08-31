@@ -30,6 +30,8 @@ public class Category {
 
     private Instant createdAt;
 
+    private Instant deletedAt;
+
     @OneToMany(mappedBy = "category", fetch = FetchType.LAZY)
     private List<Product> products = new ArrayList<>();
 }

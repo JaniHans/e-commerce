@@ -1,6 +1,9 @@
 package backend.entity;
 
+import backend.enums.ReviewModerationStatus;
+import backend.persistence.ReviewModerationStatusConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -45,6 +48,14 @@ public class Review {
 
     @Column(name = "helpful_count", nullable = false)
     private int helpfulCount;
+
+    /**
+     * New reviews start as {@code pending}. The column default {@code approved} only
+     * backfills rows that existed before moderation shipped.
+     */
+    @Convert(converter = ReviewModerationStatusConverter.class)
+    @Column(name = "moderation_status", nullable = false)
+    private ReviewModerationStatus moderationStatus = ReviewModerationStatus.PENDING;
 
     // Foreign key (userId) references User(Userid)
     // Foreign key (product_id) references Products(product_id)

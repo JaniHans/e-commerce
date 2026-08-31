@@ -93,9 +93,36 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid credentials");
     }
     @ExceptionHandler(AuthorizationDeniedException.class)
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
     public ProblemDetail authorizationDenied(AuthorizationDeniedException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getLocalizedMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getLocalizedMessage());
+    }
+
+    @ExceptionHandler(AdminTwoFactorRequiredException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ProblemDetail adminTwoFactorRequired(AdminTwoFactorRequiredException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getLocalizedMessage());
+        problemDetail.setTitle("Admin two-factor enrollment required");
+        problemDetail.setProperty("code", AdminTwoFactorRequiredException.CODE);
+        return problemDetail;
+    }
+
+    @ExceptionHandler(LastAdminRemovalException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail lastAdminRemoval(LastAdminRemovalException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Last admin cannot be removed");
+        problemDetail.setProperty("code", LastAdminRemovalException.CODE);
+        return problemDetail;
+    }
+
+    @ExceptionHandler(CategoryInUseException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail categoryInUse(CategoryInUseException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getLocalizedMessage());
+        problemDetail.setTitle("Category in use");
+        problemDetail.setProperty("code", CategoryInUseException.CODE);
+        return problemDetail;
     }
 
     @ExceptionHandler(InsufficientStockException.class)

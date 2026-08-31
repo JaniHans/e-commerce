@@ -20,6 +20,7 @@ import backend.repository.UserRepository;
 import backend.security.AuthenticatedUserIdResolver;
 import backend.security.RefreshTokenGenerator;
 import backend.service.cart.CartService;
+import backend.service.delivery.DeliveryOptionService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.PaymentDeclineMapper;
 import backend.service.payment.StripePaymentClient;
@@ -61,6 +62,7 @@ public class CheckoutService {
     private final CheckoutGuestOrderCookieService checkoutGuestOrderCookieService;
     private final CheckoutHoldService checkoutHoldService;
     private final EntityManager entityManager;
+    private final DeliveryOptionService deliveryOptionService;
 
     public CheckoutService(
             CartService cartService,
@@ -74,7 +76,8 @@ public class CheckoutService {
             PaymentStatusPublisher paymentStatusPublisher,
             CheckoutGuestOrderCookieService checkoutGuestOrderCookieService,
             CheckoutHoldService checkoutHoldService,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            DeliveryOptionService deliveryOptionService) {
         this.cartService = cartService;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
@@ -87,6 +90,7 @@ public class CheckoutService {
         this.checkoutGuestOrderCookieService = checkoutGuestOrderCookieService;
         this.checkoutHoldService = checkoutHoldService;
         this.entityManager = entityManager;
+        this.deliveryOptionService = deliveryOptionService;
     }
 
     /**
@@ -258,10 +262,7 @@ public class CheckoutService {
     }
 
     private List<ShippingMethodResponse> shippingMethods() {
-        return List.of(
-                new ShippingMethodResponse("standard", "Standard", checkoutProperties.getShippingStandardAmount()),
-                new ShippingMethodResponse("express", "Express", checkoutProperties.getShippingExpressAmount())
-        );
+        return deliveryOptionService.listActiveShippingMethods();
     }
 
     private List<String> normalizedCountries() {

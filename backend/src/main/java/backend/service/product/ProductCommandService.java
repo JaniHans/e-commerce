@@ -1,7 +1,9 @@
 package backend.service.product;
 
+import backend.config.AdminProperties;
 import backend.dto.product.BulkProductRequest;
 import backend.dto.product.BulkProductResponse;
+import backend.dto.product.BulkProductRowFailure;
 import backend.dto.product.ProductCreateRequest;
 import backend.dto.product.ProductDetailResponse;
 import backend.dto.product.ProductPatchRequest;
@@ -11,7 +13,9 @@ import backend.exception.ResourceNotFoundException;
 import backend.repository.CategoryRepository;
 import backend.repository.ProductRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigInteger;
 import java.time.Instant;
@@ -25,16 +29,22 @@ public class ProductCommandService {
     private final CategoryRepository categoryRepository;
     private final DimensionConverter dimensionConverter;
     private final ProductMapper productMapper;
+    private final AdminProperties adminProperties;
+    private final TransactionTemplate transactionTemplate;
 
     public ProductCommandService(
             ProductRepository productRepository,
             CategoryRepository categoryRepository,
             DimensionConverter dimensionConverter,
-            ProductMapper productMapper) {
+            ProductMapper productMapper,
+            AdminProperties adminProperties,
+            PlatformTransactionManager transactionManager) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.dimensionConverter = dimensionConverter;
         this.productMapper = productMapper;
+        this.adminProperties = adminProperties;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Transactional
@@ -43,14 +53,30 @@ public class ProductCommandService {
         return productMapper.toDetail(saved);
     }
 
-    @Transactional
+    /**
+     * Creates each row in its own transaction so a failing index does not roll back earlier successes.
+     */
     public BulkProductResponse bulkCreateProducts(BulkProductRequest request) {
-        List<ProductDetailResponse> created = new ArrayList<>();
-        for (ProductCreateRequest item : request.products()) {
-            Product saved = productRepository.save(toNewProduct(item));
-            created.add(productMapper.toDetail(saved));
+        List<ProductCreateRequest> products = request.products();
+        int maxRows = adminProperties.getBulkProductMaxRows();
+        if (products.size() > maxRows) {
+            throw new IllegalArgumentException("Bulk upload cannot exceed " + maxRows + " rows");
         }
-        return new BulkProductResponse(created.size(), created);
+        List<ProductDetailResponse> created = new ArrayList<>();
+        List<BulkProductRowFailure> failures = new ArrayList<>();
+        for (int index = 0; index < products.size(); index++) {
+            ProductCreateRequest item = products.get(index);
+            try {
+                ProductDetailResponse saved = transactionTemplate.execute(status -> {
+                    Product persisted = productRepository.save(toNewProduct(item));
+                    return productMapper.toDetail(persisted);
+                });
+                created.add(saved);
+            } catch (RuntimeException ex) {
+                failures.add(new BulkProductRowFailure(index, publicRowMessage(ex)));
+            }
+        }
+        return new BulkProductResponse(created.size(), created, failures);
     }
 
     @Transactional
@@ -131,7 +157,15 @@ public class ProductCommandService {
         if (categoryId == null) {
             return null;
         }
-        return categoryRepository.findById(categoryId)
+        return categoryRepository.findByIdAndDeletedAtIsNull(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+    }
+
+    private static String publicRowMessage(RuntimeException ex) {
+        String message = ex.getLocalizedMessage();
+        if (message == null || message.isBlank()) {
+            return "Row could not be created";
+        }
+        return message;
     }
 }

@@ -91,7 +91,7 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 **Checkout shipping** (required — copy from `.env.example`):
 
 - `CHECKOUT_ALLOWED_COUNTRIES` — comma-separated ISO 3166-1 alpha-2 codes (example: `EE,FI,LV,LT,DE`)
-- `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — shipping prices in EUR added to the merchandise subtotal
+- `CHECKOUT_SHIPPING_STANDARD_AMOUNT` / `CHECKOUT_SHIPPING_EXPRESS_AMOUNT` — seed values for Flyway `V29` (`standard` / `express`). Runtime checkout reads active rows from `delivery_option`; admins change prices through `GET/POST/PATCH/DELETE /api/admin/delivery-options`.
 - `CHECKOUT_PENDING_TTL` — how long a pending order may hold stock (default `30m`); a scheduled worker cancels the Stripe PaymentIntent and restores stock
 - `CHECKOUT_EXPIRY_INTERVAL` — how often that worker runs (default `5m`)
 - `CHECKOUT_GUEST_ORDER_COOKIE_NAME` — HttpOnly cookie that authorizes guest payment confirm (random token, not the order id)
@@ -116,6 +116,17 @@ rejected with `403` and `code=REVIEW_NOT_PURCHASED`. The catalog page asks
 repeated vote is a no-op. `review.helpful_count` is a denormalized counter used for sorting, while
 `review_helpful_vote` remains the authority on who voted, which keeps the counter rebuildable.
 The comment length cap is not configurable: it mirrors the `review.comment VARCHAR(255)` column.
+
+**Admin two-factor enrolment** (required for `/api/admin/**` when `APP_SECURITY_ADMIN_2FA_REQUIRED=true`, the default):
+
+1. Sign in as an `ADMIN` with password. If TOTP is not yet enabled, the login body includes an access token and `adminTwoFactorEnrollmentRequired: true`. No refresh cookie is set.
+2. Call `POST /api/account/2fa/totp/setup`, scan the `otpauthUri` in an authenticator app, then `POST /api/account/2fa/totp/confirm` with the first 6-digit code. Store the one-time recovery codes.
+3. Sign in again. Login now follows the existing 2FA challenge (`twoFactorRequired` + `POST /api/auth/2fa/verify`). After that, `/api/admin/**` is allowed.
+4. Google sign-in for an admin who has not enrolled still sets the refresh cookie (so the SPA can call `/api/account/2fa/**`) and redirects to the OAuth success URL with `admin2fa=required`. `/api/admin/**` returns `403` with `code=ADMIN_2FA_REQUIRED` until step 2 is done.
+5. Admins cannot disable TOTP while the flag is on.
+
+- `APP_SECURITY_ADMIN_2FA_REQUIRED` — `true` in production; set `false` only for local fixtures that must skip enrolment
+- `APP_ADMIN_BULK_PRODUCT_MAX_ROWS` — ceiling on `POST /api/admin/products/bulk` (default `100`)
 
 **Google Address Validation** — enable the [Address Validation API](https://developers.google.com/maps/documentation/address-validation/cloud-setup) in Google Cloud, create an API key, restrict it to that API, and enable billing:
 

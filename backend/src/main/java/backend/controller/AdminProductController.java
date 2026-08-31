@@ -39,7 +39,8 @@ public class AdminProductController {
     @PostMapping("/bulk")
     public ResponseEntity<BulkProductResponse> bulkCreateProducts(@RequestBody @Valid BulkProductRequest request) {
         BulkProductResponse response = productCommandService.bulkCreateProducts(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        HttpStatus status = response.failures().isEmpty() ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(response);
     }
 
     @PatchMapping("/{productId}")

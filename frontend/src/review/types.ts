@@ -34,9 +34,21 @@ export type ReviewSummaryResponse = {
     authorDisplayName: string;
     helpfulCount: number;
     votedByCurrentUser: boolean;
+    staffReplies?: readonly StaffCommentResponse[];
 };
 
-export type ReviewPageResponse = PageResponse<ReviewSummaryResponse>;
+export type StaffCommentResponse = {
+    id: string;
+    productId: string;
+    reviewId: string | null;
+    body: string;
+    authorDisplayName: string;
+    createdAt: string;
+};
+
+export type ReviewPageResponse = PageResponse<ReviewSummaryResponse> & {
+    staffComments: readonly StaffCommentResponse[];
+};
 
 export type ListReviewsParams = {
     sort?: ReviewSort;
@@ -73,6 +85,8 @@ export type UpdateCommentResult = ReviewResponse | ErrorResponse;
 export type ListReviewsResult = ReviewPageResponse | ErrorResponse;
 export type ReviewHelpfulResult = ReviewHelpfulResponse | ErrorResponse;
 export type ReviewEligibilityResult = ReviewEligibilityListResponse | ErrorResponse;
+export type StaffCommentResult = StaffCommentResponse | ErrorResponse;
+export type DeleteReviewResult = { success: true; kind: "deleted" } | ErrorResponse;
 
 /** `null` is the 204 answer: the account has not reviewed this product. */
 export type MyReviewResult = ReviewResponse | null | ErrorResponse;
@@ -87,6 +101,8 @@ export function isReviewError(
         | ListReviewsResult
         | ReviewHelpfulResult
         | ReviewEligibilityResult
+        | StaffCommentResult
+        | DeleteReviewResult
         | MyReviewResult,
 ): result is ErrorResponse {
     return result !== null && "kind" in result && result.kind === "error";

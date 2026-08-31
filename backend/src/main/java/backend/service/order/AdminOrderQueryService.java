@@ -122,6 +122,7 @@ public class AdminOrderQueryService {
                 mapped.cancellable(),
                 CheckoutOrderFactory.ORDER_PAID.equals(order.getStatus()),
                 mapped.trackingNumber(),
+                blankToNull(order.getEstimatedDeliveryWindow()),
                 details == null ? "" : nullToEmpty(details.getEmail()),
                 details == null ? "" : nullToEmpty(details.getFirstName()),
                 details == null ? "" : nullToEmpty(details.getLastName()),

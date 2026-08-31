@@ -3,6 +3,7 @@ package backend.service.order;
 import backend.dto.order.AdminOrderDetailResponse;
 import backend.dto.order.AdminOrderPatchRequest;
 import backend.entity.Order;
+import backend.enums.DeliveryWindow;
 import backend.exception.OrderStatusConflictException;
 import backend.exception.ResourceNotFoundException;
 import backend.messaging.AfterCommitOrderStatus;
@@ -66,7 +67,14 @@ public class AdminOrderCommandService {
         }
         if (CheckoutOrderFactory.ORDER_SHIPPED.equals(target)
                 || CheckoutOrderFactory.ORDER_DELIVERED.equals(target)) {
-            applyTransition(orderId, target, request == null ? null : request.trackingNumber(), true);
+            String deliveryWindow = DeliveryWindow.requireKnownOrBlank(
+                    request == null ? null : request.deliveryWindow());
+            applyTransition(
+                    orderId,
+                    target,
+                    request == null ? null : request.trackingNumber(),
+                    deliveryWindow,
+                    true);
             return loaded(orderId);
         }
         throw new IllegalArgumentException("Unsupported status value: " + (request == null ? null : request.status()));
@@ -96,10 +104,15 @@ public class AdminOrderCommandService {
             log.info("Queued order status no-op [orderId={}, status={}]", message.orderId(), message.status());
             return;
         }
-        applyTransition(message.orderId(), message.status(), message.trackingNumber(), false);
+        applyTransition(message.orderId(), message.status(), message.trackingNumber(), null, false);
     }
 
-    private void applyTransition(BigInteger orderId, String target, String trackingNumber, boolean publish) {
+    private void applyTransition(
+            BigInteger orderId,
+            String target,
+            String trackingNumber,
+            String deliveryWindow,
+            boolean publish) {
         Order order = locked(orderId);
         String current = order.getStatus();
         if (target != null && target.equals(current)) {
@@ -114,6 +127,10 @@ public class AdminOrderCommandService {
                 log.info("Ship rejected [orderId={}, status={}]", orderId, current);
                 throw new OrderStatusConflictException();
             }
+            if (deliveryWindow == null) {
+                throw new IllegalArgumentException("Delivery window is required when marking an order as shipped");
+            }
+            order.setEstimatedDeliveryWindow(deliveryWindow);
         } else if (CheckoutOrderFactory.ORDER_DELIVERED.equals(target)) {
             if (!CheckoutOrderFactory.ORDER_SHIPPED.equals(current)) {
                 log.info("Deliver rejected [orderId={}, status={}]", orderId, current);

@@ -1,14 +1,20 @@
 /**
- * One review in the public product review list.
+ * One review in the public product review list, with optional ADMIN reply and delete.
  */
-import type { ReviewSummaryResponse } from "../../../review/types.ts";
+import { useState } from "react";
+import type { ReviewSummaryResponse, StaffCommentResponse } from "../../../review/types.ts";
+import StaffCommentForm from "./StaffCommentForm.tsx";
 import StarRatingDisplay from "./StarRatingDisplay.tsx";
 
 type ProductReviewItemProps = {
     review: ReviewSummaryResponse;
     /** False for anonymous readers, who may read the list but not vote on it. */
     canVote: boolean;
+    isAdmin: boolean;
     onToggleHelpful: (review: ReviewSummaryResponse) => void;
+    onReply: (reviewId: string, body: string) => Promise<string | null>;
+    onDeleteReview: (review: ReviewSummaryResponse) => Promise<void>;
+    onDeleteStaffComment: (comment: StaffCommentResponse) => Promise<void>;
 };
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
@@ -17,19 +23,26 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
     year: "numeric",
 });
 
-/**
- * Formats the review timestamp, tolerating a row saved before the column was populated.
- */
 function formatDate(createdAt: string): string {
     const parsed = new Date(createdAt);
     return Number.isNaN(parsed.getTime()) ? "" : DATE_FORMAT.format(parsed);
 }
 
 /**
- * Renders the author, rating, comment, and the helpfulness toggle for one review.
+ * Renders the author, rating, comment, store replies, and admin actions for one review.
  */
-function ProductReviewItem({ review, canVote, onToggleHelpful }: ProductReviewItemProps) {
+function ProductReviewItem({
+    review,
+    canVote,
+    isAdmin,
+    onToggleHelpful,
+    onReply,
+    onDeleteReview,
+    onDeleteStaffComment,
+}: ProductReviewItemProps) {
     const date = formatDate(review.createdAt);
+    const [showReply, setShowReply] = useState(false);
+    const staffReplies = review.staffReplies ?? [];
 
     return (
         <article className="border-b border-amber-100 py-5 last:border-b-0">
@@ -72,6 +85,63 @@ function ProductReviewItem({ review, canVote, onToggleHelpful }: ProductReviewIt
                 </svg>
                 Helpful ({review.helpfulCount})
             </button>
+
+            {staffReplies.length > 0 && (
+                <ul className="mt-4 space-y-3 border-l-2 border-amber-200 pl-4">
+                    {staffReplies.map((reply) => (
+                        <li key={reply.id}>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                                {reply.authorDisplayName}
+                                {formatDate(reply.createdAt) ? ` · ${formatDate(reply.createdAt)}` : ""}
+                            </p>
+                            <p className="mt-1 text-sm leading-6 text-stone-700">{reply.body}</p>
+                            {isAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => void onDeleteStaffComment(reply)}
+                                    className="mt-1 text-xs font-semibold text-red-700 hover:underline"
+                                >
+                                    Delete store reply
+                                </button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {isAdmin && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setShowReply((open) => !open)}
+                        className="rounded-md border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-amber-50"
+                    >
+                        {showReply ? "Cancel reply" : "Reply"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => void onDeleteReview(review)}
+                        className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                    >
+                        Delete comment
+                    </button>
+                </div>
+            )}
+
+            {isAdmin && showReply && (
+                <StaffCommentForm
+                    label="Store reply"
+                    placeholder="Reply to this customer"
+                    submitLabel="Post reply"
+                    onSubmit={async (body) => {
+                        const error = await onReply(review.id, body);
+                        if (error === null) {
+                            setShowReply(false);
+                        }
+                        return error;
+                    }}
+                />
+            )}
         </article>
     );
 }

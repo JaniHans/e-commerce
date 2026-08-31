@@ -1,7 +1,6 @@
 package backend.controller;
 
-import backend.dto.product.PageResponse;
-import backend.dto.review.ReviewSummaryResponse;
+import backend.dto.review.ProductReviewPageResponse;
 import backend.service.review.ReviewQueryService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,7 +35,7 @@ public class ProductReviewController {
      * @param jwt optional: anonymous readers get the same list with {@code votedByCurrentUser=false}
      */
     @GetMapping("/{productId}/reviews")
-    public ResponseEntity<PageResponse<ReviewSummaryResponse>> listReviews(
+    public ResponseEntity<ProductReviewPageResponse> listReviews(
             @PathVariable BigInteger productId,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) Integer page,

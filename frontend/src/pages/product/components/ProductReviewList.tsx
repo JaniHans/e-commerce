@@ -1,7 +1,7 @@
 /**
  * Loading, error, empty, and populated states for the public review list.
  */
-import type { ReviewSummaryResponse } from "../../../review/types.ts";
+import type { ReviewSummaryResponse, StaffCommentResponse } from "../../../review/types.ts";
 import ProductReviewItem from "./ProductReviewItem.tsx";
 
 type ProductReviewListProps = {
@@ -9,7 +9,11 @@ type ProductReviewListProps = {
     loading: boolean;
     errorMessage: string | null;
     canVote: boolean;
+    isAdmin: boolean;
     onToggleHelpful: (review: ReviewSummaryResponse) => void;
+    onReply: (reviewId: string, body: string) => Promise<string | null>;
+    onDeleteReview: (review: ReviewSummaryResponse) => Promise<void>;
+    onDeleteStaffComment: (comment: StaffCommentResponse) => Promise<void>;
 };
 
 /**
@@ -20,7 +24,11 @@ function ProductReviewList({
     loading,
     errorMessage,
     canVote,
+    isAdmin,
     onToggleHelpful,
+    onReply,
+    onDeleteReview,
+    onDeleteStaffComment,
 }: ProductReviewListProps) {
     if (loading) {
         return <p className="py-6 text-sm text-stone-600">Loading reviews…</p>;
@@ -49,7 +57,11 @@ function ProductReviewList({
                     key={review.id}
                     review={review}
                     canVote={canVote}
+                    isAdmin={isAdmin}
                     onToggleHelpful={onToggleHelpful}
+                    onReply={onReply}
+                    onDeleteReview={onDeleteReview}
+                    onDeleteStaffComment={onDeleteStaffComment}
                 />
             ))}
         </div>

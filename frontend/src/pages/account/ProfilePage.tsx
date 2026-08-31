@@ -6,7 +6,7 @@
  * page logs out and sends the shopper to /login.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { authApi } from "../../auth/api.ts";
@@ -19,6 +19,7 @@ import {
     type ProfileUpdateRequest,
 } from "../../profile/types.ts";
 
+const ADMIN_AUTHORITY = "ADMIN";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+0-9][0-9\s().-]{6,31}$/;
 const MIN_PASSWORD_LENGTH = 5;
@@ -188,6 +189,7 @@ function ProfilePage() {
     const { authenticatedSession, logout } = useAuth();
     const accessToken = authenticatedSession?.accessToken ?? "";
     const navigate = useNavigate();
+    const isAdmin = authenticatedSession?.authority === ADMIN_AUTHORITY;
 
     const [form, setForm] = useState<ProfileFormValues>(EMPTY_FORM);
     const [originalEmail, setOriginalEmail] = useState("");
@@ -198,14 +200,12 @@ function ProfilePage() {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
     useEffect(() => {
-        if (!accessToken) {
+        if (isAdmin || !accessToken) {
             return;
         }
         let cancelled = false;
 
         async function loadProfile(): Promise<void> {
-            setLoading(true);
-            setError(null);
             const result = await profileApi.getProfile(accessToken);
             if (cancelled) {
                 return;
@@ -223,7 +223,7 @@ function ProfilePage() {
         return () => {
             cancelled = true;
         };
-    }, [accessToken]);
+    }, [accessToken, isAdmin]);
 
     function update(field: keyof ProfileFormValues, value: string): void {
         setForm((current) => ({ ...current, [field]: value }));
@@ -259,6 +259,10 @@ function ProfilePage() {
         setForm(profileToForm(result));
         setOriginalEmail(result.email);
         setSuccess("Account details saved.");
+    }
+
+    if (isAdmin) {
+        return <Navigate to="/account/admin-profile" replace />;
     }
 
     return (

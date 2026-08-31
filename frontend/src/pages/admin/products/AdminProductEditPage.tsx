@@ -15,11 +15,8 @@ import {
     type ProductDetailResponse,
     type ProductPatchRequest,
 } from "../../../product/types.ts";
-import {
-    EMPTY_PRODUCT_FORM,
-    ProductFormFields,
-    type ProductFormValues,
-} from "./ProductFormFields.tsx";
+import { ProductFormFields } from "./ProductFormFields.tsx";
+import { EMPTY_PRODUCT_FORM, type ProductFormValues } from "./productForm.ts";
 
 /**
  * Maps a loaded product detail into editable form strings.

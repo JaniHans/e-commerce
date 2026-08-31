@@ -17,6 +17,16 @@ steps, not just restated requirements. Structural reference: [i-love-shopping-2-
 - Update [docs/api/openapi.yaml](docs/api/openapi.yaml) whenever an endpoint is added or changed.
 - Ask permission before changing `SecurityConfig` or the database domain model. Tickets that need it
   carry a **PERMISSION GATE** block.
+- **BUILD GATE (every branch):** A branch is not done if the application does not compile or start.
+  Green WHAT checkboxes do not override this.
+  1. Backend: from `backend/`, run `./mvnw -DskipTests compile test-compile` (Windows: `.\mvnw.cmd`).
+     Fix every compiler error, including unresolved imports (for example Spring Security matchers
+     removed in a new major) and types that no longer exist on the classpath. Then start the Spring
+     context from **this** tree (`./mvnw spring-boot:run` or `docker compose up --build`) and confirm
+     it reaches Started / healthy. A compile that succeeds while a bean is missing at runtime
+     (`No qualifying bean of type ...`) is not done.
+  2. Frontend: from `frontend/`, run `npm run lint` and `npm run build`. Fix every lint error and
+     TypeScript error. Do not ship a branch that the linter or `tsc` rejects.
 - **Each time a branch is done:** mark its WHAT items `[x]` done, `[?]` needs verification, `[]` not done.
 
 ### Ticket template
@@ -30,6 +40,7 @@ Every branch below uses the same blocks so it can be picked up directly:
 | TECHNICAL CONSIDERATIONS | Data model, migration number, API shape, performance, PII boundaries |
 | TESTING | Test classes to add and what each asserts, per [skills/testing/testing.md](skills/testing/testing.md) |
 | PERMISSION GATE | Only on branches touching `SecurityConfig` or the domain model |
+| BUILD GATE | Backend compile + Spring context start; frontend lint + build. Mandatory on every branch. |
 | REGRESSION GUARD | Already-working flows that must stay green |
 | DONE WHEN | Exit criteria for the branch |
 
@@ -136,6 +147,7 @@ and updates this table in the same PR.
 | V29 | `V29__delivery_option.sql` | SC-15.0 |
 | V30 | `V30__product_image_variant.sql` | SC-17.0 |
 | V31 | `V31__category_deleted_at.sql` | SC-15.0 |
+| V32 | `V32__order_estimated_delivery_window.sql` | SC-15.1 |
 
 ## Tooling decisions
 
@@ -164,6 +176,9 @@ Every branch must leave these true. They are the standing definition of "does no
 8. Every branch is walked through as a real user against the running stack before it counts as done.
    A green test suite is necessary but not sufficient: tests assert what the author expected, while
    the manual pass is what catches a flow that is technically correct and still unusable.
+9. The backend compiles and the Spring context starts; the frontend lints and builds. Missing beans,
+   unresolved imports, compiler errors, and lint errors mean the branch is not done, even if the
+   WHAT items look complete. Verify against the code on that branch, not an older Docker image.
 
 ### Manual verification requires `CAPTCHA_ENABLED=false`
 
@@ -207,6 +222,7 @@ Planning branch. Produces this document and nothing else.
 ### DONE WHEN
 
 - [i-love-shopping-3-design.md](i-love-shopping-3-design.md) exists and covers every testing point exactly once.
+- **BUILD GATE:** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are green. Fix every failure before calling the branch done.
 
 ---
 
@@ -283,6 +299,10 @@ writes fall under `anyRequest().authenticated()`.
 
 Backend tests pass, `openapi.yaml` documents the new endpoints, the frontend builds, and
 `docker compose up --build` still starts clean.
+
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
 
 Then, per cross-branch invariant 8, the flow is walked as a real user against the running stack with
 `CAPTCHA_ENABLED=false`:
@@ -409,6 +429,10 @@ Non-admin login is untouched.
 All new endpoints are in `openapi.yaml`, admin 2FA is documented in the README with the enrolment
 walkthrough, `.env.example` carries the new flag, and the full backend suite is green.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/admin-console/SC-15.1
@@ -462,6 +486,10 @@ refund actions on [AdminOrderDetailPage.tsx](frontend/src/pages/admin/orders/Adm
 
 Every SC-15.0 endpoint has a UI, the frontend builds, and an admin can complete a full moderation and
 role-assignment pass without touching a REST client.
+
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
 
 ---
 
@@ -557,6 +585,10 @@ The existing `/product?q=` links keep resolving after the `/search` route is add
 Every page in the WHAT list satisfies its wording, `openapi.yaml` covers the new read endpoints, and
 the frontend builds with no new lint errors.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/global-ui/SC-16.1
@@ -644,6 +676,10 @@ shadow any of the existing 24 routes; verify each still resolves.
 All five items render and function, the contact form delivers to Mailpit in the Docker stack, and no
 existing route regressed.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/media-responsive/SC-17.0
@@ -715,6 +751,10 @@ create and edit keep working, including CSV bulk upload, which supplies no image
 
 All four viewports are clean, variants are served, and the backfill has been verified against a
 database that already contains products.
+
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
 
 ---
 
@@ -811,6 +851,10 @@ normal single-user manual testing; if it does, the bucket is misconfigured.
 The stack serves HTTPS from Docker, the limiter returns 429 with `Retry-After` under abuse, the
 encryption audit table is in the README, and the full backend suite is green.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/seo-accessibility/SC-19.0
@@ -883,6 +927,10 @@ Purely presentational. No route, endpoint, or data contract changes. Existing `a
 
 Every route has unique compliant metadata, the axe suite is clean, and the 200% zoom pass shows no
 clipping.
+
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
 
 ---
 
@@ -963,6 +1011,10 @@ build; verify `npm run build` output is unchanged.
 All four categories run green, coverage is measured and reported, `TESTING-PLAN.md` reflects reality,
 and each suite can be run and explained individually.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/load-performance/SC-21.0
@@ -1023,6 +1075,10 @@ the test run is reverted, or is made a documented profile-specific property rath
 The report exists with the maximum concurrent user figure, the throughput figure, and at least three
 named bottlenecks each with a proposed solution.
 
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
+
 ---
 
 ## feature/docs-release/SC-22.0
@@ -1079,6 +1135,10 @@ list is verified explicitly and recorded.
 ### DONE WHEN
 
 The README is complete, the clean clone works, and the full test suite is green.
+
+**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
+context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
+green. Fix every failure before calling the branch done.
 
 ---
 

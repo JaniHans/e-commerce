@@ -63,6 +63,13 @@ public class Order {
     private String trackingNumber;
 
     /**
+     * Admin-chosen fulfilment window when the order is marked shipped.
+     * Allow-listed values: {@code 1-3 days}, {@code 4-6 days}, {@code 1 week}.
+     */
+    @Column(name = "estimated_delivery_window", length = 32)
+    private String estimatedDeliveryWindow;
+
+    /**
      * Guest cart cookie token at checkout. Null for signed-in orders.
      * Lets settlement restore the guest cart without an HTTP request.
      */

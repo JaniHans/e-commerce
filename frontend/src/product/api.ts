@@ -11,7 +11,9 @@ import type {
     BulkProductMutationResult,
     BulkProductRequest,
     BulkProductResponse,
+    CategoryCreateRequest,
     CategoryListResult,
+    CategoryMutationResult,
     CategoryResponse,
     FacetResponse,
     ProductCreateRequest,
@@ -146,6 +148,17 @@ class ProductApi {
             httpClient.get("/categories"),
             (data) => data,
             "Could not load categories",
+        );
+    }
+
+    /**
+     * Creates a category (ADMIN). The only writable field is the name.
+     */
+    async createCategory(accessToken: string, body: CategoryCreateRequest): Promise<CategoryMutationResult> {
+        return this.handleResponse<CategoryResponse, CategoryResponse>(
+            httpClient.post("/admin/categories", body, bearer(accessToken)),
+            (data) => data,
+            "Could not create category",
         );
     }
 

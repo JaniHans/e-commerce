@@ -4,7 +4,6 @@ import backend.repository.TwoFactorCredentialRepository;
 import backend.security.AdminTwoFactorEnrollmentFilter;
 import backend.security.oauth.OAuth2LoginFailureHandler;
 import backend.security.oauth.OAuth2LoginSuccessHandler;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -25,10 +24,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.Arrays;
 
 
@@ -55,7 +55,7 @@ public class SecurityConfig {
     private final CorsProperties corsProperties;
     private final SecurityProperties securityProperties;
     private final TwoFactorCredentialRepository twoFactorCredentialRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Bean
     public SecurityFilterChain appSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -92,7 +92,7 @@ public class SecurityConfig {
                         // JSON API callers must not be redirected into the Google OAuth dance.
                         .defaultAuthenticationEntryPointFor(
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                                new AntPathRequestMatcher("/api/**")))
+                                PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
                 .oauth2Login(oauth2 -> oauth2
                         // Success handler bridges Google identity into the app refresh-cookie session model.
                         .successHandler(oAuth2LoginSuccessHandler)
@@ -103,7 +103,7 @@ public class SecurityConfig {
                                 jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterAfter(
                         new AdminTwoFactorEnrollmentFilter(
-                                securityProperties, twoFactorCredentialRepository, objectMapper),
+                                securityProperties, twoFactorCredentialRepository, jsonMapper),
                         AuthorizationFilter.class)
                 .build();
     }

@@ -57,13 +57,25 @@ class AdminOrderCommandServiceTest {
         when(orderRepository.findWithDetailGraphById(ORDER_ID)).thenReturn(Optional.of(paid));
         when(orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(ORDER_ID)).thenReturn(List.of());
 
-        adminOrderCommandService.patch(ORDER_ID, new AdminOrderPatchRequest("shipped", "TRACK-1"));
+        adminOrderCommandService.patch(ORDER_ID, new AdminOrderPatchRequest("shipped", "TRACK-1", "1-3 days"));
 
         assertThat(paid.getStatus()).isEqualTo(CheckoutOrderFactory.ORDER_SHIPPED);
         assertThat(paid.getTrackingNumber()).isEqualTo("TRACK-1");
+        assertThat(paid.getEstimatedDeliveryWindow()).isEqualTo("1-3 days");
         ArgumentCaptor<OrderStatusMessage> captor = ArgumentCaptor.forClass(OrderStatusMessage.class);
         verify(orderStatusPublisher).publish(captor.capture());
         assertThat(captor.getValue().status()).isEqualTo("shipped");
+    }
+
+    @Test
+    void shipPaidOrderWithoutDeliveryWindowIsRejected() {
+        when(orderRepository.findByIdForUpdate(ORDER_ID))
+                .thenReturn(Optional.of(order(CheckoutOrderFactory.ORDER_PAID)));
+
+        assertThatThrownBy(() -> adminOrderCommandService.patch(
+                        ORDER_ID, new AdminOrderPatchRequest("shipped", "TRACK-1", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Delivery window");
     }
 
     @Test
@@ -72,7 +84,7 @@ class AdminOrderCommandServiceTest {
                 .thenReturn(Optional.of(order(CheckoutOrderFactory.ORDER_PAID)));
 
         assertThatThrownBy(() -> adminOrderCommandService.patch(
-                        ORDER_ID, new AdminOrderPatchRequest("delivered", null)))
+                        ORDER_ID, new AdminOrderPatchRequest("delivered", null, null)))
                 .isInstanceOf(OrderStatusConflictException.class);
     }
 

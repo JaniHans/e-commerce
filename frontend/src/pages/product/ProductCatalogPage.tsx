@@ -83,11 +83,13 @@ function buildSearchParams(filters: CatalogFilterState, sort: ProductSort, page:
 function ProductCatalogPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const parsed = useMemo(() => parseSearchParams(searchParams), [searchParams]);
+    const urlKey = searchParams.toString();
+    const appliedFilters = parsed.filters;
+    const sort = parsed.sort;
+    const page = parsed.page;
 
-    const [draftFilters, setDraftFilters] = useState<CatalogFilterState>(parsed.filters);
-    const [appliedFilters, setAppliedFilters] = useState<CatalogFilterState>(parsed.filters);
-    const [sort, setSort] = useState<ProductSort>(parsed.sort);
-    const [page, setPage] = useState(parsed.page);
+    const [draft, setDraft] = useState({ filters: parsed.filters, urlKey });
+    const draftFilters = draft.urlKey === urlKey ? draft.filters : parsed.filters;
     const [applyCooldownActive, setApplyCooldownActive] = useState(false);
     const cooldownTimerRef = useRef<number | null>(null);
 
@@ -104,15 +106,6 @@ function ProductCatalogPage() {
         [products],
     );
     const reviewEligibility = useReviewEligibility(visibleProductIds);
-
-    // Keep local state in sync when the URL changes (e.g. NavBar search).
-    useEffect(() => {
-        const next = parseSearchParams(searchParams);
-        setDraftFilters(next.filters);
-        setAppliedFilters(next.filters);
-        setSort(next.sort);
-        setPage(next.page);
-    }, [searchParams]);
 
     useEffect(() => {
         return () => {
@@ -141,34 +134,26 @@ function ProductCatalogPage() {
     }
 
     function handleFiltersChange(next: CatalogFilterState): void {
-        setDraftFilters(next);
+        setDraft({ filters: next, urlKey });
     }
 
     function handleApplyFilters(): void {
         if (applyCooldownActive) {
             return;
         }
-        setAppliedFilters(draftFilters);
-        setPage(0);
         syncUrl(draftFilters, sort, 0);
         startApplyCooldown();
     }
 
     function handleClearFilters(): void {
-        setDraftFilters(EMPTY_FILTERS);
-        setAppliedFilters(EMPTY_FILTERS);
-        setPage(0);
         syncUrl(EMPTY_FILTERS, sort, 0);
     }
 
     function handleSortChange(nextSort: ProductSort): void {
-        setSort(nextSort);
-        setPage(0);
         syncUrl(appliedFilters, nextSort, 0);
     }
 
     function handlePageChange(nextPage: number): void {
-        setPage(nextPage);
         syncUrl(appliedFilters, sort, nextPage);
     }
 

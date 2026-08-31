@@ -29,6 +29,7 @@ public record AdminOrderDetailResponse(
         boolean cancellable,
         boolean refundable,
         String trackingNumber,
+        String deliveryWindow,
         String customerEmail,
         String customerFirstName,
         String customerLastName,

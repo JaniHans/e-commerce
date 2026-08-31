@@ -10,7 +10,7 @@
  * page, where the full review list and the comment form live.
  * Adding to the cart stays on the catalog page.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useAddToCart } from "../../../cart/useAddToCart.ts";
 import type { ProductSummaryResponse } from "../../../product/types.ts";
@@ -38,18 +38,21 @@ function ProductCard({ product, reviewEligibility }: ProductCardProps) {
         buttonLabel,
         addToCart,
     } = useAddToCart();
-    const { submitting, errorMessage, clearError, submitRating } = useSubmitRating(id);
+    const { submitting, errorMessage, submitRating } = useSubmitRating(id);
 
-    const [ratingAvg, setRatingAvg] = useState(product.ratingAvg);
-    const [ratingCount, setRatingCount] = useState(product.ratingCount);
-    const [selectedRating, setSelectedRating] = useState(0);
+    const [optimistic, setOptimistic] = useState<{
+        productId: string;
+        avg: number;
+        count: number;
+        selected: number;
+    } | null>(null);
 
-    useEffect(() => {
-        setRatingAvg(product.ratingAvg);
-        setRatingCount(product.ratingCount);
-        setSelectedRating(0);
-        clearError();
-    }, [product.id, product.ratingAvg, product.ratingCount, clearError]);
+    const ratingAvg =
+        optimistic?.productId === id ? optimistic.avg : product.ratingAvg;
+    const ratingCount =
+        optimistic?.productId === id ? optimistic.count : product.ratingCount;
+    const selectedRating =
+        optimistic?.productId === id ? optimistic.selected : 0;
 
     const priceLabel = new Intl.NumberFormat("en-US", {
         style: "currency",
@@ -68,11 +71,12 @@ function ProductCard({ product, reviewEligibility }: ProductCardProps) {
             return;
         }
 
-        setSelectedRating(rating);
-        setRatingAvg((previousAvg) =>
-            Number((((previousAvg * ratingCount) + rating) / (ratingCount + 1)).toFixed(1)),
-        );
-        setRatingCount((previousCount) => previousCount + 1);
+        setOptimistic({
+            productId: id,
+            avg: Number((((ratingAvg * ratingCount) + rating) / (ratingCount + 1)).toFixed(1)),
+            count: ratingCount + 1,
+            selected: rating,
+        });
     }
 
     return (

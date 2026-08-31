@@ -4,7 +4,6 @@ import backend.config.SecurityProperties;
 import backend.enums.Role;
 import backend.exception.AdminTwoFactorRequiredException;
 import backend.repository.TwoFactorCredentialRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,15 +36,15 @@ public class AdminTwoFactorEnrollmentFilter extends OncePerRequestFilter {
 
     private final SecurityProperties securityProperties;
     private final TwoFactorCredentialRepository twoFactorCredentialRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     public AdminTwoFactorEnrollmentFilter(
             SecurityProperties securityProperties,
             TwoFactorCredentialRepository twoFactorCredentialRepository,
-            ObjectMapper objectMapper) {
+            JsonMapper jsonMapper) {
         this.securityProperties = securityProperties;
         this.twoFactorCredentialRepository = twoFactorCredentialRepository;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -104,7 +104,7 @@ public class AdminTwoFactorEnrollmentFilter extends OncePerRequestFilter {
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        objectMapper.writeValue(response.getOutputStream(), Map.of(
+        jsonMapper.writeValue(response.getOutputStream(), Map.of(
                 "type", "about:blank",
                 "title", "Admin two-factor enrollment required",
                 "status", HttpStatus.FORBIDDEN.value(),

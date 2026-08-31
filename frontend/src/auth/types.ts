@@ -23,6 +23,11 @@ export type LoginResponse = {
     authority?: string;
     /** Human-friendly identifier shown in the navbar greeting (e.g. "Welcome, ..."). */
     displayName?: string;
+    /**
+     * When true the caller is an ADMIN who still must enrol TOTP. The access token
+     * is enrolment-scoped; `/api/admin/**` stays blocked until enrolment completes.
+     */
+    adminTwoFactorEnrollmentRequired?: boolean;
 };
 
 /**
@@ -40,6 +45,8 @@ export type LoginApiResponse = {
     authority?: string;
     twoFactorRequired?: boolean;
     challengeId?: string | null;
+    /** True when an ADMIN logged in without an enabled TOTP credential. */
+    adminTwoFactorEnrollmentRequired?: boolean;
 };
 
 /**

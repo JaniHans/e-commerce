@@ -30,6 +30,8 @@ public record OrderResponse(
         String paymentClientSecret,
         List<OrderStatusUpdateResponse> statusUpdates,
         boolean cancellable,
-        String trackingNumber
+        String trackingNumber,
+        Integer estimatedDeliveryDaysMin,
+        Integer estimatedDeliveryDaysMax
 ) {
 }

@@ -58,6 +58,7 @@ function App() {
             <Route path="/checkout/confirmation" element={<CheckoutConfirmationPage/>}></Route>
             <Route path="/market" element={<MarketSchedule/>}></Route>
             <Route path="/product" element={<ProductCatalogPage/>}></Route>
+            <Route path="/search" element={<ProductCatalogPage/>}></Route>
             <Route path="/product/:productId" element={<ProductDetailPage/>}></Route>
             <Route path="/my-account" element={<PrivateRoute><DashBoard/></PrivateRoute>}></Route>
             <Route

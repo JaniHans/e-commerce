@@ -16,6 +16,7 @@ import backend.exception.ResourceNotFoundException;
 import backend.repository.OrderRepository;
 import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderFactory;
+import backend.service.delivery.DeliveryOptionService;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -45,12 +46,14 @@ class OrderQueryServiceTest {
     private OrderRepository orderRepository;
     @Mock
     private OrderStatusEventRepository orderStatusEventRepository;
+    @Mock
+    private DeliveryOptionService deliveryOptionService;
 
     private OrderQueryService orderQueryService;
 
     @BeforeEach
     void setUp() {
-        orderQueryService = new OrderQueryService(orderRepository, orderStatusEventRepository);
+        orderQueryService = new OrderQueryService(orderRepository, orderStatusEventRepository, deliveryOptionService);
     }
 
     @Test

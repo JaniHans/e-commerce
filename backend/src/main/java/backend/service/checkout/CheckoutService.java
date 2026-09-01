@@ -6,6 +6,7 @@ import backend.dto.checkout.CheckoutRequest;
 import backend.dto.checkout.CheckoutSessionResponse;
 import backend.dto.checkout.OrderResponse;
 import backend.dto.checkout.ShippingMethodResponse;
+import backend.dto.delivery.DeliveryOptionResponse;
 import backend.entity.Cart;
 import backend.entity.Order;
 import backend.entity.Payment;
@@ -128,7 +129,7 @@ public class CheckoutService {
             Order attached = checkoutHoldService.attachPaymentIntent(held.orderId(), intent);
             log.info("Order placed [orderId={}, status={}, paymentIntentId={}]",
                     attached.getId(), attached.getStatus(), intent.id());
-            return CheckoutOrderMapper.toResponse(attached, intent.clientSecret());
+            return CheckoutOrderMapper.toResponse(attached, intent.clientSecret(), deliveryFor(attached));
         } catch (RuntimeException exception) {
             cancelCreatedIntent(paymentIntentId);
             checkoutHoldService.abortHold(held.orderId(), paymentIntentId);
@@ -155,7 +156,7 @@ public class CheckoutService {
         }
         if (CheckoutOrderFactory.ORDER_PAID.equals(order.getStatus())
                 && CheckoutOrderFactory.PAYMENT_SUCCEEDED.equals(payment.getStatus())) {
-            return CheckoutOrderMapper.toResponse(order);
+            return CheckoutOrderMapper.toResponse(order, deliveryFor(order));
         }
         if (CheckoutOrderFactory.ORDER_CANCELLED.equals(order.getStatus())
                 && CheckoutOrderFactory.PAYMENT_FAILED.equals(payment.getStatus())) {
@@ -181,7 +182,7 @@ public class CheckoutService {
             entityManager.clear();
             Order paid = orderRepository.findById(order.getId()).orElse(order);
             log.info("Payment confirmed [orderId={}, paymentIntentId={}]", paid.getId(), intent.id());
-            return CheckoutOrderMapper.toResponse(paid);
+            return CheckoutOrderMapper.toResponse(paid, deliveryFor(paid));
         }
         if (isTerminalFailure(intent)) {
             String code = PaymentDeclineMapper.toCode(intent.declineCode());
@@ -263,6 +264,10 @@ public class CheckoutService {
 
     private List<ShippingMethodResponse> shippingMethods() {
         return deliveryOptionService.listActiveShippingMethods();
+    }
+
+    private DeliveryOptionResponse deliveryFor(Order order) {
+        return deliveryOptionService.findIncludingInactive(order.getShippingMethod()).orElse(null);
     }
 
     private List<String> normalizedCountries() {

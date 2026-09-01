@@ -39,6 +39,10 @@ function normalizeOrder(raw: Order): Order {
         statusUpdates: raw.statusUpdates ?? [],
         cancellable: Boolean(raw.cancellable),
         trackingNumber: raw.trackingNumber ?? null,
+        estimatedDeliveryDaysMin:
+            raw.estimatedDeliveryDaysMin == null ? null : Number(raw.estimatedDeliveryDaysMin),
+        estimatedDeliveryDaysMax:
+            raw.estimatedDeliveryDaysMax == null ? null : Number(raw.estimatedDeliveryDaysMax),
     };
 }
 

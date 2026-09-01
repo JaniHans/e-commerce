@@ -7,9 +7,10 @@ import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { useAddToCart } from "../../cart/useAddToCart.ts";
 import { productApi } from "../../product/api.ts";
-import { isProductError, productIdString, type ProductDetailResponse } from "../../product/types.ts";
+import { isProductError, productIdString, type ProductDetailResponse, type ProductSummaryResponse } from "../../product/types.ts";
 import ProductImage from "./components/ProductImage.tsx";
 import ProductReviewSection from "./components/ProductReviewSection.tsx";
+import ProductCard from "./components/ProductCard.tsx";
 
 /**
  * Renders a single product detail view loaded from GET /api/products/{id}.
@@ -20,6 +21,7 @@ function ProductDetailPage() {
     const { adding, errorMessage: addError, buttonLabel, addToCart } = useAddToCart();
 
     const [product, setProduct] = useState<ProductDetailResponse | null>(null);
+    const [related, setRelated] = useState<ProductSummaryResponse[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +37,7 @@ function ProductDetailPage() {
 
             setLoading(true);
             setError(null);
+            setRelated([]);
             const result = await productApi.getProduct(productId);
             if (cancelled) {
                 return;
@@ -43,8 +46,13 @@ function ProductDetailPage() {
             if (isProductError(result)) {
                 setError(result.message);
                 setProduct(null);
+                setRelated([]);
             } else {
                 setProduct(result);
+                const relatedResult = await productApi.getRelated(productId);
+                if (!cancelled && !isProductError(relatedResult)) {
+                    setRelated(relatedResult);
+                }
             }
             setLoading(false);
         }
@@ -202,6 +210,21 @@ function ProductDetailPage() {
                         ratingCount={product.ratingCount}
                         onReviewCreated={() => void refreshProduct()}
                     />
+
+                    {related.length > 0 && (
+                        <section className="mt-12">
+                            <h2 className="text-xl font-semibold text-stone-950">Related products</h2>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                {related.map((item) => (
+                                    <ProductCard
+                                        key={productIdString(item.id)}
+                                        product={item}
+                                        variant="grid"
+                                    />
+                                ))}
+                            </div>
+                        </section>
+                    )}
                     </>
                 )}
             </main>

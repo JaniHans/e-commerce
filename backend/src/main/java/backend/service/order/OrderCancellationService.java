@@ -13,6 +13,7 @@ import backend.repository.OrderRepository;
 import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderFactory;
 import backend.service.checkout.CheckoutOrderMapper;
+import backend.service.delivery.DeliveryOptionService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
 import backend.service.payment.StripePaymentIntent;
@@ -41,6 +42,7 @@ public class OrderCancellationService {
     private final OrderPaymentSettlementService orderPaymentSettlementService;
     private final PaymentStatusPublisher paymentStatusPublisher;
     private final EntityManager entityManager;
+    private final DeliveryOptionService deliveryOptionService;
 
     public OrderCancellationService(
             OrderRepository orderRepository,
@@ -48,13 +50,15 @@ public class OrderCancellationService {
             StripePaymentClient stripePaymentClient,
             OrderPaymentSettlementService orderPaymentSettlementService,
             PaymentStatusPublisher paymentStatusPublisher,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            DeliveryOptionService deliveryOptionService) {
         this.orderRepository = orderRepository;
         this.orderStatusEventRepository = orderStatusEventRepository;
         this.stripePaymentClient = stripePaymentClient;
         this.orderPaymentSettlementService = orderPaymentSettlementService;
         this.paymentStatusPublisher = paymentStatusPublisher;
         this.entityManager = entityManager;
+        this.deliveryOptionService = deliveryOptionService;
     }
 
     /**
@@ -239,6 +243,7 @@ public class OrderCancellationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         return CheckoutOrderMapper.toResponse(
                 cancelled,
-                orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(orderId));
+                orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(orderId),
+                deliveryOptionService.findIncludingInactive(cancelled.getShippingMethod()).orElse(null));
     }
 }

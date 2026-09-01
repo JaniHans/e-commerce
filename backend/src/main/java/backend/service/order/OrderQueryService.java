@@ -1,6 +1,7 @@
 package backend.service.order;
 
 import backend.dto.checkout.OrderResponse;
+import backend.dto.delivery.DeliveryOptionResponse;
 import backend.dto.order.OrderListResponse;
 import backend.entity.Order;
 import backend.entity.OrderStatusEvent;
@@ -10,6 +11,7 @@ import backend.exception.ResourceNotFoundException;
 import backend.repository.OrderRepository;
 import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderMapper;
+import backend.service.delivery.DeliveryOptionService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -34,12 +36,15 @@ public class OrderQueryService {
 
     private final OrderRepository orderRepository;
     private final OrderStatusEventRepository orderStatusEventRepository;
+    private final DeliveryOptionService deliveryOptionService;
 
     public OrderQueryService(
             OrderRepository orderRepository,
-            OrderStatusEventRepository orderStatusEventRepository) {
+            OrderStatusEventRepository orderStatusEventRepository,
+            DeliveryOptionService deliveryOptionService) {
         this.orderRepository = orderRepository;
         this.orderStatusEventRepository = orderStatusEventRepository;
+        this.deliveryOptionService = deliveryOptionService;
     }
 
     /**
@@ -75,7 +80,7 @@ public class OrderQueryService {
         Map<BigInteger, List<OrderStatusEvent>> eventsByOrder = eventsByOrder(result.getContent());
         List<OrderResponse> items = result.getContent().stream()
                 .map(order -> CheckoutOrderMapper.toResponse(
-                        order, eventsByOrder.getOrDefault(order.getId(), List.of())))
+                        order, eventsByOrder.getOrDefault(order.getId(), List.of()), deliveryFor(order)))
                 .toList();
         return new OrderListResponse(
                 items,
@@ -98,7 +103,7 @@ public class OrderQueryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         requireOwner(order, userId);
         List<OrderStatusEvent> events = orderStatusEventRepository.findByOrder_IdOrderByOccurredAtAscIdAsc(orderId);
-        return CheckoutOrderMapper.toResponse(order, events);
+        return CheckoutOrderMapper.toResponse(order, events, deliveryFor(order));
     }
 
     static void requireOwner(Order order, UUID userId) {
@@ -124,5 +129,9 @@ public class OrderQueryService {
             case STATUS_DESC -> Sort.by(Sort.Direction.DESC, "status");
             case DATE_DESC -> Sort.by(Sort.Direction.DESC, "createdAt");
         };
+    }
+
+    private DeliveryOptionResponse deliveryFor(Order order) {
+        return deliveryOptionService.findIncludingInactive(order.getShippingMethod()).orElse(null);
     }
 }

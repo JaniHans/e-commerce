@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Admin CRUD for shipping methods and the checkout read of active rows.
@@ -62,18 +63,29 @@ public class DeliveryOptionService {
     }
 
     /**
+     * Resolves a stored shipping code without throwing, including deactivated rows.
+     *
+     * @param code shipping method stored on an order
+     * @return the row when present
+     */
+    @Transactional(readOnly = true)
+    public Optional<DeliveryOptionResponse> findIncludingInactive(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return deliveryOptionRepository.findByCodeIgnoreCase(code.trim())
+                .map(DeliveryOptionService::toResponse);
+    }
+
+    /**
      * Resolves any stored code, including deactivated rows, so historical orders stay readable.
      *
      * @param code shipping method stored on an order
-     * @return the row, or empty when the code was never seeded
+     * @return the row
      */
     @Transactional(readOnly = true)
     public DeliveryOptionResponse resolveIncludingInactive(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ResourceNotFoundException("Delivery option not found");
-        }
-        return deliveryOptionRepository.findByCodeIgnoreCase(code.trim())
-                .map(DeliveryOptionService::toResponse)
+        return findIncludingInactive(code)
                 .orElseThrow(() -> new ResourceNotFoundException("Delivery option not found"));
     }
 

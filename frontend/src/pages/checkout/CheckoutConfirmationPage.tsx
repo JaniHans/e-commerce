@@ -1,7 +1,9 @@
 /**
  * Order confirmation after pay-now or Stripe 3DS return_url.
  *
- * Query `orderId` is used when Stripe redirects (no router state). GET /api/orders/{id} is SC-10.0.
+ * Query `orderId` rehydrates the page when navigation state is absent.
+ * Signed-in shoppers use GET /api/orders/{id}; guests reuse confirmPayment
+ * (GET orders is USER-only).
  */
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -11,9 +13,23 @@ import { useAuth } from "../../context/useAuth.ts";
 import { checkoutApi } from "../../checkout/api.ts";
 import { isCheckoutError, type Order } from "../../checkout/types.ts";
 import { paymentErrorMessage } from "../../checkout/paymentErrors.ts";
+import { orderApi } from "../../order/api.ts";
+import { isOrderError } from "../../order/types.ts";
 
 function money(amount: number, currency = "EUR"): string {
     return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
+}
+
+function deliveryWindowLabel(order: Order): string | null {
+    const min = order.estimatedDeliveryDaysMin;
+    const max = order.estimatedDeliveryDaysMax;
+    if (min == null || max == null) {
+        return null;
+    }
+    if (min === max) {
+        return `${min} day${min === 1 ? "" : "s"}`;
+    }
+    return `${min}–${max} days`;
 }
 
 function CheckoutConfirmationPage() {
@@ -37,8 +53,25 @@ function CheckoutConfirmationPage() {
         }
         let cancelled = false;
 
-        async function confirmFromRedirect(): Promise<void> {
+        async function rehydrate(): Promise<void> {
             setLoading(true);
+            if (accessToken) {
+                const result = await orderApi.getOrder(accessToken, queryOrderId as string);
+                if (cancelled) {
+                    return;
+                }
+                if (isOrderError(result)) {
+                    setError(paymentErrorMessage(undefined, result.problemCode, result.message));
+                    setOrder(undefined);
+                    setLoading(false);
+                    return;
+                }
+                setOrder(result);
+                setError(null);
+                setLoading(false);
+                return;
+            }
+
             const result = await checkoutApi.confirmPayment(queryOrderId as string, accessToken);
             if (cancelled) {
                 return;
@@ -54,18 +87,20 @@ function CheckoutConfirmationPage() {
             setLoading(false);
         }
 
-        void confirmFromRedirect();
+        void rehydrate();
         return () => {
             cancelled = true;
         };
     }, [accessToken, queryOrderId, stateOrder]);
+
+    const windowLabel = order ? deliveryWindowLabel(order) : null;
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Order confirmed</h1>
-                {loading && <p className="mt-10 text-sm text-stone-600">Confirming payment…</p>}
+                {loading && <p className="mt-10 text-sm text-stone-600">Loading order…</p>}
                 {error && !loading && (
                     <div className="mt-8 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                         {error}
@@ -82,7 +117,10 @@ function CheckoutConfirmationPage() {
                 {!loading && !order && !error && (
                     <div className="mt-8 rounded-md border border-amber-100 bg-white px-6 py-8 shadow-sm">
                         <p className="text-sm text-stone-700">
-                            This confirmation is only available right after checkout. Refresh is not supported yet.
+                            Open this page from checkout, or add the order reference to the URL as
+                            {" "}
+                            <code className="rounded bg-amber-50 px-1">?orderId=</code>
+                            .
                         </p>
                         <Link
                             to="/cart"
@@ -94,10 +132,17 @@ function CheckoutConfirmationPage() {
                 )}
                 {order && (
                     <section className="mt-8 rounded-md border border-amber-100 bg-white p-6 shadow-sm">
-                        <p className="text-sm text-stone-600">Order {order.id}</p>
+                        <p className="text-sm font-semibold text-stone-800">
+                            Order reference {order.id}
+                        </p>
                         <p className="mt-1 text-sm capitalize text-stone-600">
                             Status: {order.status} · Payment: {order.paymentStatus}
                         </p>
+                        {windowLabel && (
+                            <p className="mt-3 text-sm text-stone-700">
+                                Estimated delivery: {windowLabel}
+                            </p>
+                        )}
                         <p className="mt-3 text-sm text-stone-600">
                             A confirmation email is sent after payment succeeds.
                         </p>

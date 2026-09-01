@@ -174,7 +174,9 @@ class OrderControllerTest {
                 null,
                 List.of(new OrderStatusUpdateResponse("pending", created)),
                 true,
-                null);
+                null,
+                3,
+                5);
     }
 
     private static OrderResponse sampleCancelledOrder() {
@@ -197,6 +199,8 @@ class OrderControllerTest {
                         new OrderStatusUpdateResponse("pending", created),
                         new OrderStatusUpdateResponse("cancelled", updated)),
                 false,
-                null);
+                null,
+                3,
+                5);
     }
 }

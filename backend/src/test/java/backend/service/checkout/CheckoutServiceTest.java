@@ -148,6 +148,8 @@ class CheckoutServiceTest {
                 new backend.dto.checkout.ShippingMethodResponse("standard", "Standard", new BigDecimal("4.90")),
                 new backend.dto.checkout.ShippingMethodResponse("express", "Express", new BigDecimal("9.90"))
         ));
+        lenient().when(deliveryOptionService.findIncludingInactive(any()))
+                .thenReturn(Optional.empty());
         SecurityContextHolder.clearContext();
     }
 

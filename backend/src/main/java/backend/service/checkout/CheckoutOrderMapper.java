@@ -4,6 +4,7 @@ import backend.dto.checkout.OrderItemResponse;
 import backend.dto.checkout.OrderResponse;
 import backend.dto.checkout.OrderStatusUpdateResponse;
 import backend.dto.checkout.ShippingAddressResponse;
+import backend.dto.delivery.DeliveryOptionResponse;
 import backend.entity.Order;
 import backend.entity.OrderItem;
 import backend.entity.OrderShippingAddress;
@@ -30,7 +31,18 @@ public final class CheckoutOrderMapper {
      * @return API confirmation payload
      */
     public static OrderResponse toResponse(Order order) {
-        return toResponse(order, null, order.getStatusEvents());
+        return toResponse(order, null, order.getStatusEvents(), null);
+    }
+
+    /**
+     * Confirmation payload without the Stripe client secret.
+     *
+     * @param order    saved order with items, shipping snapshot, and payment
+     * @param delivery shipping option for the stored method, or {@code null} when unknown
+     * @return API confirmation payload
+     */
+    public static OrderResponse toResponse(Order order, DeliveryOptionResponse delivery) {
+        return toResponse(order, null, order.getStatusEvents(), delivery);
     }
 
     /**
@@ -39,7 +51,20 @@ public final class CheckoutOrderMapper {
      * @return API confirmation payload
      */
     public static OrderResponse toResponse(Order order, String paymentClientSecret) {
-        return toResponse(order, paymentClientSecret, order.getStatusEvents());
+        return toResponse(order, paymentClientSecret, order.getStatusEvents(), null);
+    }
+
+    /**
+     * @param order               saved order with items, shipping snapshot, and payment
+     * @param paymentClientSecret Stripe client secret, or {@code null} to omit
+     * @param delivery            shipping option for the stored method, or {@code null}
+     * @return API confirmation payload
+     */
+    public static OrderResponse toResponse(
+            Order order,
+            String paymentClientSecret,
+            DeliveryOptionResponse delivery) {
+        return toResponse(order, paymentClientSecret, order.getStatusEvents(), delivery);
     }
 
     /**
@@ -48,19 +73,34 @@ public final class CheckoutOrderMapper {
      * @return public payload without a client secret
      */
     public static OrderResponse toResponse(Order order, List<OrderStatusEvent> events) {
-        return toResponse(order, null, events);
+        return toResponse(order, null, events, null);
+    }
+
+    /**
+     * @param order    saved order
+     * @param events   timeline rows for this order
+     * @param delivery shipping option for the stored method, or {@code null}
+     * @return public payload without a client secret
+     */
+    public static OrderResponse toResponse(
+            Order order,
+            List<OrderStatusEvent> events,
+            DeliveryOptionResponse delivery) {
+        return toResponse(order, null, events, delivery);
     }
 
     /**
      * @param order               saved order
      * @param paymentClientSecret Stripe client secret, or {@code null} to omit
      * @param events              timeline rows, or {@code null} to fall back to the order graph
+     * @param delivery            shipping option for the stored method, or {@code null}
      * @return public payload
      */
     public static OrderResponse toResponse(
             Order order,
             String paymentClientSecret,
-            List<OrderStatusEvent> events) {
+            List<OrderStatusEvent> events,
+            DeliveryOptionResponse delivery) {
         List<OrderItemResponse> items = order.getOrderItems() == null
                 ? List.of()
                 : order.getOrderItems().stream()
@@ -84,7 +124,9 @@ public final class CheckoutOrderMapper {
                 paymentClientSecret,
                 statusUpdates(order, events),
                 isCancellable(order.getStatus()),
-                blankToNull(order.getTrackingNumber())
+                blankToNull(order.getTrackingNumber()),
+                delivery == null ? null : delivery.estimatedDaysMin(),
+                delivery == null ? null : delivery.estimatedDaysMax()
         );
     }
 

@@ -483,6 +483,25 @@ paths:
                 $ref: "#/components/schemas/FacetResponse"
         "400":
           $ref: "#/components/responses/BadRequestProblem"
+  /api/products/featured:
+    get:
+      tags: [Products]
+      operationId: listFeaturedProducts
+      x-implementation-status: implemented
+      summary: List featured in-stock products for the home page.
+      description: >
+        Public read. Ordered by rating average descending, then paid sales quantity,
+        then id. Soft-deleted and out-of-stock products are excluded. Size comes from
+        `PRODUCT_FEATURED_SIZE`, not a query parameter.
+      responses:
+        "200":
+          description: Featured product summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductSummaryResponse"
   /api/products/{productId}:
     get:
       tags: [Products]
@@ -498,6 +517,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProductDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+  /api/products/{productId}/related:
+    get:
+      tags: [Products]
+      operationId: listRelatedProducts
+      x-implementation-status: implemented
+      summary: List related in-stock products in the same category.
+      description: >
+        Public read. Excludes the product itself. Ordered by rating then id.
+        Unknown or soft-deleted ids return 404. Size comes from `PRODUCT_RELATED_SIZE`.
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Related product summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductSummaryResponse"
         "404":
           $ref: "#/components/responses/NotFoundProblem"
   /api/products/{productId}/reviews:
@@ -2554,6 +2595,13 @@ components:
           format: uri
         inStock:
           type: boolean
+        descriptionExcerpt:
+          type:
+            - string
+            - "null"
+          description: >
+            Truncated product description for list views. Null when the product has
+            no description. Length is capped by `PRODUCT_DESCRIPTION_EXCERPT_LENGTH`.
           description: True when stockQuantity is greater than zero. Catalog cards use this to disable add-to-cart without exposing the numeric stock.
     ProductDetailResponse:
       type: object
@@ -3247,6 +3295,22 @@ components:
         trackingNumber:
           type: string
           description: Carrier tracking id when the admin has shipped the order.
+        estimatedDeliveryDaysMin:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: >
+            Checkout estimate from `delivery_option.estimated_days_min` for the stored
+            shipping method. Not the admin fulfilment window on the order row.
+        estimatedDeliveryDaysMax:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: >
+            Checkout estimate from `delivery_option.estimated_days_max` for the stored
+            shipping method, including deactivated options.
       description: >
         Public order payload. Contact, shipping address, and `provider_reference`
         are encrypted at rest. The API returns the decrypted shipping address.

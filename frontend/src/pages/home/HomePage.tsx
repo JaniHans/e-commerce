@@ -1,11 +1,46 @@
+/**
+ * Storefront home page with a live product photo in the hero and preview sections.
+ */
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import { productApi } from "../../product/api.ts";
+import { isProductError, productIdString, type ProductSummaryResponse } from "../../product/types.ts";
 import MarketSchedule from "../market/MarketSchedule.tsx";
+import ProductImage from "../product/components/ProductImage.tsx";
 import ProductPreview from "../product/components/ProductPreview.tsx";
+import { selectHomeProducts } from "./selectHomeProducts.ts";
 
+const HOME_PRODUCT_PAGE_SIZE = 12;
 
+/**
+ * Renders the home page, loading two random catalog products for the visuals.
+ */
 function HomePage() {
+    const [heroProduct, setHeroProduct] = useState<ProductSummaryResponse | undefined>();
+    const [previewProduct, setPreviewProduct] = useState<ProductSummaryResponse | undefined>();
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadHomeProducts(): Promise<void> {
+            const result = await productApi.listProducts({ page: 0, size: HOME_PRODUCT_PAGE_SIZE });
+            if (cancelled || isProductError(result)) {
+                return;
+            }
+
+            const [hero, preview] = selectHomeProducts(result.content);
+            setHeroProduct(hero);
+            setPreviewProduct(preview);
+        }
+
+        void loadHomeProducts();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
             <NavBar/>
@@ -31,17 +66,31 @@ function HomePage() {
                         </div>
 
                         <div className="overflow-hidden rounded-md border border-amber-100 bg-white shadow-sm">
-                            <div className="aspect-[5/4] bg-[radial-gradient(circle_at_50%_30%,#fff5cb_0,#f5cf77_32%,#d09648_58%,#6c4526_100%)] p-8">
-                                <div className="grid h-full grid-cols-3 items-end gap-4">
-                                    <div className="h-44 rounded-t-full bg-[#fff7dd] shadow-xl shadow-stone-800/20"/>
-                                    <div className="h-64 rounded-t-full bg-[#fff3cb] shadow-xl shadow-stone-800/25"/>
-                                    <div className="h-52 rounded-t-full bg-[#fff7dd] shadow-xl shadow-stone-800/20"/>
+                            {heroProduct ? (
+                                <Link
+                                    to={`/product/${productIdString(heroProduct.id)}`}
+                                    aria-label={heroProduct.name}
+                                    className="relative block aspect-[5/4] overflow-hidden bg-amber-50"
+                                >
+                                    <ProductImage
+                                        imageUrl={heroProduct.imageUrl}
+                                        name={heroProduct.name}
+                                        className="absolute inset-0"
+                                    />
+                                </Link>
+                            ) : (
+                                <div className="aspect-[5/4] bg-[radial-gradient(circle_at_50%_30%,#fff5cb_0,#f5cf77_32%,#d09648_58%,#6c4526_100%)] p-8">
+                                    <div className="grid h-full grid-cols-3 items-end gap-4">
+                                        <div className="h-44 rounded-t-full bg-[#fff7dd] shadow-xl shadow-stone-800/20"/>
+                                        <div className="h-64 rounded-t-full bg-[#fff3cb] shadow-xl shadow-stone-800/25"/>
+                                        <div className="h-52 rounded-t-full bg-[#fff7dd] shadow-xl shadow-stone-800/20"/>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </section>
-                <ProductPreview/>
+                <ProductPreview product={previewProduct} />
                 <MarketSchedule/>
             </main>
             <Footer/>

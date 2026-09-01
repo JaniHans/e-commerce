@@ -258,7 +258,9 @@ class CheckoutControllerTest {
                 List.of(new OrderStatusUpdateResponse(
                         "pending", Instant.parse("2026-08-16T12:00:00Z"))),
                 true,
-                null
+                null,
+                3,
+                5
         );
     }
 
@@ -288,7 +290,9 @@ class CheckoutControllerTest {
                                 "paid", Instant.parse("2026-08-16T12:05:00Z"))
                 ),
                 true,
-                null
+                null,
+                3,
+                5
         );
     }
 }

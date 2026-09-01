@@ -1,7 +1,7 @@
 /**
  * Submits a 1–5 star rating for one product.
  *
- * Shared by the catalog card and the product page so both send the same rating-only body
+ * Shared by the product page so ratings send the same rating-only body
  * and explain a rejected submit with the same wording. The comment is written separately
  * through `PUT /api/reviews/{reviewId}/comment`.
  */

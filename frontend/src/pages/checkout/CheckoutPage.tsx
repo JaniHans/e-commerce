@@ -426,7 +426,9 @@ function CheckoutForm({
             if (!isCheckoutError(paid)) {
                 setPendingPayment(null);
                 notifyCartUpdated();
-                navigate("/checkout/confirmation", { state: { order: paid } });
+                navigate(`/checkout/confirmation?orderId=${encodeURIComponent(orderId)}`, {
+                    state: { order: paid },
+                });
                 return;
             }
             const message = paymentErrorMessage(

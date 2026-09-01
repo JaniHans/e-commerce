@@ -22,6 +22,7 @@ import backend.messaging.PaymentStatusPublisher;
 import backend.repository.OrderRepository;
 import backend.repository.OrderStatusEventRepository;
 import backend.service.checkout.CheckoutOrderFactory;
+import backend.service.delivery.DeliveryOptionService;
 import backend.service.inventory.InventoryStockService;
 import backend.service.payment.OrderPaymentSettlementService;
 import backend.service.payment.StripePaymentClient;
@@ -60,6 +61,8 @@ class OrderCancellationServiceTest {
     private InventoryStockService inventoryStockService;
     @Mock
     private jakarta.persistence.EntityManager entityManager;
+    @Mock
+    private DeliveryOptionService deliveryOptionService;
 
     private OrderCancellationService orderCancellationService;
 
@@ -71,7 +74,8 @@ class OrderCancellationServiceTest {
                 stripePaymentClient,
                 orderPaymentSettlementService,
                 paymentStatusPublisher,
-                entityManager);
+                entityManager,
+                deliveryOptionService);
     }
 
     @Test

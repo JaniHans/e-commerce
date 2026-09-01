@@ -23,9 +23,11 @@ import type {
     ProductFacetsResult,
     ProductListParams,
     ProductListResult,
+    ProductSummariesResult,
     ProductMutationResult,
     ProductPatchRequest,
     ProductSummaryPageResponse,
+    ProductSummaryResponse,
 } from "./types.ts";
 import { productIdString } from "./types.ts";
 
@@ -126,6 +128,28 @@ class ProductApi {
             httpClient.get("/products/facets", { params: toQueryParams(params) }),
             (data) => data,
             "Could not load facets",
+        );
+    }
+
+    /**
+     * Loads featured in-stock products for the home page.
+     */
+    async getFeatured(): Promise<ProductSummariesResult> {
+        return this.handleResponse<ProductSummaryResponse[], ProductSummaryResponse[]>(
+            httpClient.get("/products/featured"),
+            (data) => data,
+            "Could not load featured products",
+        );
+    }
+
+    /**
+     * Loads same-category related products for a product detail page.
+     */
+    async getRelated(productId: string | number): Promise<ProductSummariesResult> {
+        return this.handleResponse<ProductSummaryResponse[], ProductSummaryResponse[]>(
+            httpClient.get(`/products/${productIdString(productId)}/related`),
+            (data) => data,
+            "Could not load related products",
         );
     }
 

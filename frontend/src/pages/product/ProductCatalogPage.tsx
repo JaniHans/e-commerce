@@ -5,7 +5,7 @@
  * Sidebar draft edits apply only when FILTER is pressed.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { productApi } from "../../product/api.ts";
@@ -17,7 +17,6 @@ import {
     type ProductSort,
     type ProductSummaryResponse,
 } from "../../product/types.ts";
-import { useReviewEligibility } from "../../review/useReviewEligibility.ts";
 import ProductCard from "./components/ProductCard.tsx";
 import ProductFilters, { type CatalogFilterState } from "./components/ProductFilters.tsx";
 import ProductPagination from "./components/ProductPagination.tsx";
@@ -25,6 +24,9 @@ import ProductSortSelect from "./components/ProductSortSelect.tsx";
 
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_APPLY_COOLDOWN_MS = 5000;
+const VIEW_STORAGE_KEY = "storefront-plp-view";
+
+type CatalogView = "grid" | "list";
 
 const EMPTY_FILTERS: CatalogFilterState = {
     q: "",
@@ -77,10 +79,21 @@ function buildSearchParams(filters: CatalogFilterState, sort: ProductSort, page:
     return next;
 }
 
+function readStoredView(): CatalogView {
+    try {
+        const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
+        return stored === "list" ? "list" : "grid";
+    } catch {
+        return "grid";
+    }
+}
+
 /**
- * Renders the browsable product catalog page.
+ * Renders the browsable product catalog page, also used at `/search`.
  */
 function ProductCatalogPage() {
+    const location = useLocation();
+    const isSearch = location.pathname === "/search";
     const [searchParams, setSearchParams] = useSearchParams();
     const parsed = useMemo(() => parseSearchParams(searchParams), [searchParams]);
     const urlKey = searchParams.toString();
@@ -92,6 +105,7 @@ function ProductCatalogPage() {
     const draftFilters = draft.urlKey === urlKey ? draft.filters : parsed.filters;
     const [applyCooldownActive, setApplyCooldownActive] = useState(false);
     const cooldownTimerRef = useRef<number | null>(null);
+    const [view, setView] = useState<CatalogView>(readStoredView);
 
     const [products, setProducts] = useState<ProductSummaryResponse[]>([]);
     const [facets, setFacets] = useState<FacetResponse | null>(null);
@@ -100,12 +114,6 @@ function ProductCatalogPage() {
     const [totalElements, setTotalElements] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-
-    const visibleProductIds = useMemo(
-        () => products.map((product) => productIdKey(product.id)),
-        [products],
-    );
-    const reviewEligibility = useReviewEligibility(visibleProductIds);
 
     useEffect(() => {
         return () => {
@@ -155,6 +163,15 @@ function ProductCatalogPage() {
 
     function handlePageChange(nextPage: number): void {
         syncUrl(appliedFilters, sort, nextPage);
+    }
+
+    function handleViewChange(nextView: CatalogView): void {
+        setView(nextView);
+        try {
+            window.localStorage.setItem(VIEW_STORAGE_KEY, nextView);
+        } catch {
+            // Private mode can reject localStorage; the toggle still works for this visit.
+        }
     }
 
     useEffect(() => {
@@ -255,11 +272,17 @@ function ProductCatalogPage() {
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="mb-8">
                     <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">
-                        Catalog
+                        {isSearch ? "Search" : "Catalog"}
                     </p>
-                    <h1 className="mt-1 text-3xl font-semibold text-stone-950">Products</h1>
+                    <h1 className="mt-1 text-3xl font-semibold text-stone-950">
+                        {isSearch ? "Search results" : "Products"}
+                    </h1>
                     <p className="mt-2 max-w-2xl text-sm text-stone-600">
-                        Browse by category, brand, and price. Refine results with faceted filters and sorting.
+                        {isSearch
+                            ? appliedFilters.q
+                                ? `Results for “${appliedFilters.q}”. Filter, sort, and page through matches.`
+                                : "Enter a query to search the catalog. Filter, sort, and pagination stay on this page."
+                            : "Browse by category, brand, and price. Refine results with faceted filters and sorting."}
                     </p>
                 </header>
 
@@ -279,7 +302,35 @@ function ProductCatalogPage() {
                             <p className="text-sm text-stone-600">
                                 {loading ? "Loading…" : `${totalElements} result${totalElements === 1 ? "" : "s"}`}
                             </p>
-                            <ProductSortSelect value={sort} onChange={handleSortChange} />
+                            <div className="flex flex-wrap items-center gap-3">
+                                <div className="inline-flex rounded-md border border-amber-200 bg-white p-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleViewChange("grid")}
+                                        aria-pressed={view === "grid"}
+                                        className={`rounded px-3 py-1.5 text-xs font-semibold ${
+                                            view === "grid"
+                                                ? "bg-stone-900 text-white"
+                                                : "text-stone-700 hover:bg-amber-50"
+                                        }`}
+                                    >
+                                        Grid
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleViewChange("list")}
+                                        aria-pressed={view === "list"}
+                                        className={`rounded px-3 py-1.5 text-xs font-semibold ${
+                                            view === "list"
+                                                ? "bg-stone-900 text-white"
+                                                : "text-stone-700 hover:bg-amber-50"
+                                        }`}
+                                    >
+                                        List
+                                    </button>
+                                </div>
+                                <ProductSortSelect value={sort} onChange={handleSortChange} />
+                            </div>
                         </div>
 
                         {error && (
@@ -298,12 +349,18 @@ function ProductCatalogPage() {
                         )}
 
                         {products.length > 0 && (
-                            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                            <div
+                                className={
+                                    view === "list"
+                                        ? "space-y-4"
+                                        : "grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+                                }
+                            >
                                 {products.map((product) => (
                                     <ProductCard
                                         key={productIdKey(product.id)}
                                         product={product}
-                                        reviewEligibility={reviewEligibility.get(productIdKey(product.id))}
+                                        variant={view}
                                     />
                                 ))}
                             </div>

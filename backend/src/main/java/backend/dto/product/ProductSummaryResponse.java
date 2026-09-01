@@ -13,6 +13,7 @@ public record ProductSummaryResponse(
         BigDecimal ratingAvg,
         int ratingCount,
         String imageUrl,
-        boolean inStock
+        boolean inStock,
+        String descriptionExcerpt
 ) {
 }

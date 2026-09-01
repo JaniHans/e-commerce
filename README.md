@@ -104,6 +104,12 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 - `REVIEW_MAX_PAGE_SIZE` — ceiling on `size`, so one request cannot pull an entire review history
 - `REVIEW_MAX_ELIGIBILITY_BATCH_SIZE` — how many product ids a single `GET /api/reviews/eligibility` call may ask about
 
+**Storefront product reads** (required — copy from `.env.example`):
+
+- `PRODUCT_FEATURED_SIZE` — how many in-stock products `GET /api/products/featured` returns (home grid)
+- `PRODUCT_RELATED_SIZE` — how many same-category products `GET /api/products/{productId}/related` returns
+- `PRODUCT_DESCRIPTION_EXCERPT_LENGTH` — character cap for `descriptionExcerpt` on product summaries (list view)
+
 Reviews are limited to verified buyers: `POST /api/reviews` accepts a rating only when the account
 owns an order in `paid`, `shipped`, or `delivered` status containing that product. Anything else is
 rejected with `403` and `code=REVIEW_NOT_PURCHASED`. The catalog page asks

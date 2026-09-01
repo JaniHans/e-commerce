@@ -30,6 +30,7 @@ export type ProductSummaryResponse = {
     ratingCount: number;
     imageUrl: string | null;
     inStock: boolean;
+    descriptionExcerpt: string | null;
 };
 
 export type MetricDimensionsDto = {
@@ -146,6 +147,7 @@ export type BulkProductResponse = {
 };
 
 export type ProductListResult = ProductSummaryPageResponse | ErrorResponse;
+export type ProductSummariesResult = ProductSummaryResponse[] | ErrorResponse;
 export type ProductFacetsResult = FacetResponse | ErrorResponse;
 export type ProductDetailResult = ProductDetailResponse | ErrorResponse;
 export type CategoryListResult = CategoryResponse[] | ErrorResponse;

@@ -126,7 +126,7 @@ function NavBar() {
                             params.set("q", q);
                         }
                         const query = params.toString();
-                        navigate(query ? `/product?${query}` : "/product");
+                        navigate(query ? `/search?${query}` : "/search");
                     }}
                 >
                     <label htmlFor="site-search" className="sr-only">Search products</label>
@@ -207,7 +207,22 @@ function NavBar() {
                     </div>
                 </div>
             </nav>
-            <form className="border-t border-amber-100 px-4 py-3 md:hidden" role="search">
+            <form
+                className="border-t border-amber-100 px-4 py-3 md:hidden"
+                role="search"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = event.currentTarget;
+                    const data = new FormData(form);
+                    const q = String(data.get("search") ?? "").trim();
+                    const params = new URLSearchParams();
+                    if (q) {
+                        params.set("q", q);
+                    }
+                    const query = params.toString();
+                    navigate(query ? `/search?${query}` : "/search");
+                }}
+            >
                 <label htmlFor="mobile-site-search" className="sr-only">Search products</label>
                 <input
                     id="mobile-site-search"

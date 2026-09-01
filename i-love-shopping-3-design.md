@@ -579,16 +579,15 @@ Finishes the customer-facing pages that already exist in some form.
 
 ### WHAT
 
-- [] Home page showcases featured products and collections
-- [] Product listing page includes product details, ratings, filters, grid/list views, search, and sorting options
-- [] Product detail page shows complete product information, images, reviews, CTA and related/recommended products
-- [?] Shopping cart page lists items with thumbnails, prices, quantities, allows updates/removals, displays total excluding shipping, and provides clear CTA
-- [?] Checkout page contains guest/signed-in user order summary, address input, shipping, and payment selection
-- [] Order confirmation page displays order summary, estimated delivery and reference number
-- [] Search results page includes filtering, sorting, result count and pagination
+- [x] Home page showcases featured products and collections
+- [x] Product listing page includes product details, ratings, filters, grid/list views, search, and sorting options
+- [x] Product detail page shows complete product information, images, reviews, CTA and related/recommended products
+- [x] Shopping cart page lists items with thumbnails, prices, quantities, allows updates/removals, displays total excluding shipping, and provides clear CTA
+- [x] Checkout page contains guest/signed-in user order summary, address input, shipping, and payment selection
+- [x] Order confirmation page displays order summary, estimated delivery and reference number
+- [x] Search results page includes filtering, sorting, result count and pagination
 
-The two `[?]` items are believed complete. This branch verifies them against the wording and marks
-them `[x]` or opens the gap.
+Frontend Vitest coverage for PDP reviews and search stays `[?]` until SC-20.0.
 
 ### HOW
 
@@ -658,6 +657,8 @@ first optimisation pass if SC-21.0 flags them.
 | `CheckoutOrderMapperTest`    | Estimated delivery window derived from the delivery option, not hardcoded        |
 | `ProductDetailPage.test.tsx` | Review list renders, sort control switches order, helpful vote calls the API     |
 | `SearchResultsPage.test.tsx` | Result count, filter and sort interaction, empty-result state                    |
+
+Frontend component tests wait for Vitest in SC-20.0 (`[?]` until then). Backend tests in this branch are required.
 
 
 

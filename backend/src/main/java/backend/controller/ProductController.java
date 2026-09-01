@@ -5,7 +5,9 @@ import backend.dto.product.PageResponse;
 import backend.dto.product.ProductDetailResponse;
 import backend.dto.product.ProductSummaryResponse;
 import backend.enums.ProductSort;
+import backend.service.product.FeaturedProductService;
 import backend.service.product.ProductQueryService;
+import backend.service.product.RelatedProductService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,15 +17,23 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
 
     private final ProductQueryService productQueryService;
+    private final FeaturedProductService featuredProductService;
+    private final RelatedProductService relatedProductService;
 
-    public ProductController(ProductQueryService productQueryService) {
+    public ProductController(
+            ProductQueryService productQueryService,
+            FeaturedProductService featuredProductService,
+            RelatedProductService relatedProductService) {
         this.productQueryService = productQueryService;
+        this.featuredProductService = featuredProductService;
+        this.relatedProductService = relatedProductService;
     }
 
     @GetMapping
@@ -58,9 +68,19 @@ public class ProductController {
         return ResponseEntity.ok(productQueryService.getFacets(q, brand, categoryId, minPrice, maxPrice));
     }
 
+    @GetMapping("/featured")
+    public ResponseEntity<List<ProductSummaryResponse>> featured() {
+        return ResponseEntity.ok(featuredProductService.listFeatured());
+    }
+
     @GetMapping("/{productId}")
     public ResponseEntity<ProductDetailResponse> getProduct(@PathVariable BigInteger productId) {
         return ResponseEntity.ok(productQueryService.getProduct(productId));
+    }
+
+    @GetMapping("/{productId}/related")
+    public ResponseEntity<List<ProductSummaryResponse>> related(@PathVariable BigInteger productId) {
+        return ResponseEntity.ok(relatedProductService.listRelated(productId));
     }
 
     private ProductSort parseSort(String sort) {

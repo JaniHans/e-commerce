@@ -40,7 +40,8 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
     int incrementStock(@Param("id") BigInteger id, @Param("qty") long qty);
 
     @Query("""
-            SELECT p FROM Product p
+            SELECT DISTINCT p FROM Product p
+            JOIN FETCH p.category
             WHERE p.deletedAt IS NULL
               AND p.stockQuantity > 0
               AND p.category.id IN :categoryIds
@@ -51,6 +52,40 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
             @Param("categoryIds") Collection<Long> categoryIds,
             @Param("excludeIds") Collection<BigInteger> excludeIds,
             Pageable pageable);
+
+    /**
+     * In-stock catalog ids for the home featured grid, highest rating then paid sales.
+     *
+     * @param paidStatuses order statuses that count as a sale
+     * @param pageable     size cap from {@code app.product.featured-size}
+     * @return product ids in featured order
+     */
+    @Query(
+            value = """
+                    SELECT p.id
+                    FROM product p
+                    LEFT JOIN (
+                        SELECT oi.product_id AS product_id, SUM(oi.quantity) AS sold
+                        FROM order_item oi
+                        INNER JOIN customer_order o ON o.id = oi.order_id
+                        WHERE o.status IN (:paidStatuses)
+                        GROUP BY oi.product_id
+                    ) sales ON sales.product_id = p.id
+                    WHERE p.deleted_at IS NULL
+                      AND p.stock_quantity > 0
+                    ORDER BY p.rating_avg DESC, COALESCE(sales.sold, 0) DESC, p.id DESC
+                    """,
+            nativeQuery = true)
+    List<Number> findFeaturedIds(
+            @Param("paidStatuses") Collection<String> paidStatuses,
+            Pageable pageable);
+
+    @Query("""
+            SELECT p FROM Product p
+            LEFT JOIN FETCH p.category
+            WHERE p.id IN :ids
+            """)
+    List<Product> findWithCategoryByIdIn(@Param("ids") Collection<BigInteger> ids);
 
     long countByCategory_IdAndDeletedAtIsNull(Long categoryId);
 }

@@ -72,6 +72,8 @@ export type Order = {
     statusUpdates?: readonly OrderStatusUpdate[];
     cancellable?: boolean;
     trackingNumber?: string | null;
+    estimatedDeliveryDaysMin?: number | null;
+    estimatedDeliveryDaysMax?: number | null;
 };
 
 export type CheckoutSessionResult = CheckoutSession | ErrorResponse;

@@ -1,5 +1,6 @@
 package backend.service.product;
 
+import backend.config.ProductProperties;
 import backend.dto.product.DimensionsDto;
 import backend.dto.product.ProductDetailResponse;
 import backend.dto.product.ProductSummaryResponse;
@@ -11,10 +12,15 @@ public class ProductMapper {
 
     private final DimensionConverter dimensionConverter;
     private final ProductImageStorageService productImageStorageService;
+    private final ProductProperties productProperties;
 
-    public ProductMapper(DimensionConverter dimensionConverter, ProductImageStorageService productImageStorageService) {
+    public ProductMapper(
+            DimensionConverter dimensionConverter,
+            ProductImageStorageService productImageStorageService,
+            ProductProperties productProperties) {
         this.dimensionConverter = dimensionConverter;
         this.productImageStorageService = productImageStorageService;
+        this.productProperties = productProperties;
     }
 
     public ProductSummaryResponse toSummary(Product product) {
@@ -31,7 +37,8 @@ public class ProductMapper {
                 product.getRatingAvg(),
                 product.getRatingCount(),
                 productImageStorageService.buildPublicUrl(product.getImageObjectKey()),
-                product.getStockQuantity() > 0
+                product.getStockQuantity() > 0,
+                excerpt(product.getDescription(), productProperties.getDescriptionExcerptLength())
         );
     }
 
@@ -54,5 +61,28 @@ public class ProductMapper {
                 dimensions,
                 productImageStorageService.buildPublicUrl(product.getImageObjectKey())
         );
+    }
+
+    /**
+     * Truncates on a word boundary when the description exceeds {@code maxLength}.
+     *
+     * @param description product description, possibly blank
+     * @param maxLength   configured excerpt cap
+     * @return excerpt, or {@code null} when there is no text
+     */
+    static String excerpt(String description, int maxLength) {
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+        String trimmed = description.trim();
+        if (trimmed.length() <= maxLength) {
+            return trimmed;
+        }
+        String cut = trimmed.substring(0, maxLength);
+        int lastSpace = cut.lastIndexOf(' ');
+        if (lastSpace > 0) {
+            cut = cut.substring(0, lastSpace);
+        }
+        return cut + "…";
     }
 }

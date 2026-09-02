@@ -14,7 +14,7 @@ import backend.entity.Authority;
 import backend.entity.User;
 import backend.enums.Role;
 import backend.repository.TwoFactorCredentialRepository;
-import backend.service.AuthCookieService;
+import backend.service.AuthCookieTestSupport;
 import backend.service.OAuthAccountService;
 import backend.service.RefreshTokenService;
 import backend.service.twofactor.TwoFactorChallengeService;
@@ -60,7 +60,7 @@ class OAuth2LoginSuccessHandlerTest {
         handler = new OAuth2LoginSuccessHandler(
                 oAuthAccountService,
                 refreshTokenService,
-                new AuthCookieService(),
+                AuthCookieTestSupport.insecure(),
                 oAuthLoginProperties,
                 failureHandler,
                 twoFactorCredentialRepository,

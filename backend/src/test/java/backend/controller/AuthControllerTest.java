@@ -20,6 +20,7 @@ import backend.exception.GlobalExceptionHandler;
 import backend.exception.PasswordResetException;
 import backend.exception.RefreshTokenExpiredException;
 import backend.service.AuthCookieService;
+import backend.service.AuthCookieTestSupport;
 import backend.service.AuthService;
 import backend.service.PasswordRecoveryService;
 import backend.service.RefreshTokenService;
@@ -48,7 +49,7 @@ class AuthControllerTest {
         refreshTokenService = org.mockito.Mockito.mock(RefreshTokenService.class);
         passwordRecoveryService = org.mockito.Mockito.mock(PasswordRecoveryService.class);
         JwtProperties jwtProperties = new JwtProperties();
-        AuthCookieService authCookieService = new AuthCookieService();
+        AuthCookieService authCookieService = AuthCookieTestSupport.insecure();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
 
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();

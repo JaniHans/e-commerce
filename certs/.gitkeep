@@ -1,0 +1,2 @@
+# Mounted into the frontend nginx container. Generate localhost.crt / localhost.key
+# with the openssl command in the README. Those files are gitignored.

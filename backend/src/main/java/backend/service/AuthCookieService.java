@@ -1,5 +1,6 @@
 package backend.service;
 
+import backend.config.AuthCookieProperties;
 import backend.interfaces.RefreshCookieToken;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,22 +13,30 @@ import java.util.Optional;
 @Service
 public class AuthCookieService {
 
+    private final AuthCookieProperties authCookieProperties;
+
+    public AuthCookieService(AuthCookieProperties authCookieProperties) {
+        this.authCookieProperties = authCookieProperties;
+    }
+
     public void removeCookieForTheBrowser(HttpServletResponse httpResponse) {
         Cookie newCookie = new Cookie("refresh", "");
         newCookie.setHttpOnly(true);
-        newCookie.setSecure(false);
+        newCookie.setSecure(Boolean.TRUE.equals(authCookieProperties.getRefreshCookieSecure()));
         newCookie.setPath("/");
         newCookie.setMaxAge(0);
         httpResponse.addCookie(newCookie);
     }
+
     public void addCookieForTheBrowser(RefreshCookieToken tokenDto, HttpServletResponse httpResponse) {
         Cookie cookie = new Cookie("refresh", tokenDto.getRefreshToken());
         cookie.setMaxAge((int) tokenDto.getExp().toSeconds());
         cookie.setHttpOnly(true);
-        cookie.setSecure(false);
+        cookie.setSecure(Boolean.TRUE.equals(authCookieProperties.getRefreshCookieSecure()));
         cookie.setPath("/");
         httpResponse.addCookie(cookie);
     }
+
     public String getCookieValue(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {

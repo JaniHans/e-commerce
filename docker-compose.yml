@@ -82,7 +82,12 @@ services:
         VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY}
     container_name: i-love-shopping-frontend
     ports:
+      - "443:443"
+      - "80:80"
       - "5173:5173"
+    volumes:
+      - ./certs/localhost.crt:/etc/nginx/certs/localhost.crt:ro
+      - ./certs/localhost.key:/etc/nginx/certs/localhost.key:ro
     depends_on:
       backend:
         condition: service_healthy

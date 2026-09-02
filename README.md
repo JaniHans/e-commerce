@@ -52,6 +52,8 @@ Configure these secrets (everything else can stay as in `.env.example`):
 
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
+- Compose demo redirect URI: `https://localhost/login/oauth2/code/google` (authorized JavaScript origin `https://localhost`)
+- Host-dev redirect URI: `http://localhost:8080/login/oauth2/code/google` (origin `http://localhost:5173`)
 
 **reCAPTCHA v3** — create a site in [reCAPTCHA Admin](https://www.google.com/recaptcha/admin):
 
@@ -90,8 +92,9 @@ Optional image-variant writes (copy from `.env.example`):
 
 - `CART_GUEST_COOKIE_NAME` — HttpOnly cookie that identifies an anonymous cart
 - `CART_GUEST_TTL_DAYS` — cookie and guest cart `expires_at` lifetime in days
-- `CART_GUEST_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS
-- `APP_CORS_ALLOWED_ORIGINS` — comma-separated frontend origins allowed to send the cart cookie
+- `CART_GUEST_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS (`.env.example` is `true` for Compose)
+- `AUTH_REFRESH_COOKIE_SECURE` — same flag for the `refresh` HttpOnly cookie
+- `APP_CORS_ALLOWED_ORIGINS` — comma-separated frontend origins allowed to send cookies. Compose: `https://localhost`. Host-dev: `http://localhost:5173`.
 
 Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the cookie (or `X-Cart-Guest` header for non-browser clients). When a user logs in with a guest cookie still present, guest lines merge into the user cart (same `product_id` quantities are summed, capped to stock) and the guest cookie is cleared. Frontend does not need extra `VITE_*` keys for the cart cookie.
 
@@ -103,7 +106,7 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 - `CHECKOUT_EXPIRY_INTERVAL` — how often that worker runs (default `5m`)
 - `CHECKOUT_GUEST_ORDER_COOKIE_NAME` — HttpOnly cookie that authorizes guest payment confirm (random token, not the order id)
 - `CHECKOUT_GUEST_ORDER_TTL_DAYS` — guest confirm cookie lifetime in days
-- `CHECKOUT_GUEST_ORDER_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS
+- `CHECKOUT_GUEST_ORDER_COOKIE_SECURE` — `false` for local HTTP; `true` when the API is served over HTTPS (`.env.example` is `true` for Compose)
 
 **Product reviews** (required — copy from `.env.example`):
 
@@ -167,7 +170,42 @@ If Google is unreachable while validation is enabled, checkout returns HTTP 503 
 - `POST /api/orders/{orderId}/cancel` works only while the order is `pending`. Settlement restores stock (same path as pending-hold expiry); the user cart is restored afterwards. There is no Stripe refund. Other statuses return `409` with `code=ORDER_NOT_CANCELLABLE`.
 - Storefront: `/account/orders` (NavBar **Orders**). Guests stay on the checkout confirmation cookie; they cannot list or cancel through this API.
 
-Contact, shipping address snapshots, `payment.provider_reference`, guest identity (`guest_user` email/name), and registered-user `profile` / `address` PII are encrypted at rest with AES-256-GCM (`ORDER_DATA_ENCRYPTION_KEY`, same `openssl rand -base64 32` as JWT/2FA). The API returns decrypted shipping addresses and profile fields; PaymentIntent ids never go to the client. PAN/CVV never reach this application. Passwords stay BCrypt hashes; refresh and reset tokens stay SHA-256 hashes. Account email (`app_user.email`) stays plaintext so login can look it up. Signed-in shoppers edit name, email, password, and one saved address at `/account/profile` (`GET/PUT /api/profile`); checkout prefill uses those rows.
+Contact, shipping address snapshots, `payment.provider_reference`, guest identity (`guest_user` email/name), and registered-user `profile` / `address` PII are encrypted at rest with AES-256-GCM (`ORDER_DATA_ENCRYPTION_KEY`, same `openssl rand -base64 32` as JWT/2FA). The API returns decrypted shipping addresses and profile fields; PaymentIntent ids never go to the client. PAN/CVV never reach this application. Signed-in shoppers edit name, email, password, and one saved address at `/account/profile` (`GET/PUT /api/profile`); checkout prefill uses those rows.
+
+### Encryption at rest
+
+| Column | Protection | Recoverable? |
+|--------|------------|--------------|
+| `password_credential.hashed_password` | BCrypt | No |
+| `refresh_token.hashed_token` | SHA-256 | No |
+| `password_reset_token.token_hash` | SHA-256 | No |
+| `password_reset_token.requested_ip_hash` / `user_agent_hash` | SHA-256 | No |
+| `two_factor_credential.secret_ciphertext` | AES-GCM (2FA key) | Yes, with `TWO_FACTOR_ENCRYPTION_KEY` |
+| `two_factor_recovery_code.code_hash` | SHA-256 | No |
+| `two_factor_login_challenge.challenge_hash` | SHA-256 | No |
+| `customer_order.checkout_access_token_hash` | SHA-256 | No |
+| `profile.first_name` / `last_name` | AES-GCM `v1:` (`ORDER_DATA_ENCRYPTION_KEY`) | Yes, with that key |
+| `address.*` (street, city, state, zip, country, phone) | AES-GCM `v1:` | Yes, with that key |
+| `guest_user.email` / `first_name` / `last_name` | AES-GCM `v1:` | Yes, with that key |
+| `order_customer_details.*` | AES-GCM `v1:` | Yes, with that key |
+| `order_shipping_address.*` | AES-GCM `v1:` | Yes, with that key |
+| `payment.provider_reference` | AES-GCM `v1:` | Yes, with that key |
+| `app_user.email` | **Plaintext (deliberate)** | Yes |
+| `oauth-identity.email_at_link_time` | Plaintext (account-linking lookup) | Yes |
+
+`app_user.email` stays plaintext so login and uniqueness checks can look the row up without decrypting the table. Compensating controls: TLS at the nginx edge, authenticated profile APIs, hashed session tokens, and AES-GCM on name/address PII. Do not encrypt it without adding a lookup index on a blind index or hash.
+
+Refresh and password-reset transport tokens are shown to the browser or email once; only the SHA-256 hash is stored. A database dump cannot mint a valid session or reset link.
+
+### CIA in this codebase
+
+- **Confidentiality** — browser traffic is TLS-terminated at nginx; Spring stays HTTP on the Compose network. PII and PaymentIntent ids are AES-GCM at rest. Passwords are BCrypt. Refresh, reset, recovery, and guest-confirm tokens are SHA-256 hashes. Access JWTs are not stored in the database.
+- **Integrity** — AES-GCM authentication tags, JWT HMAC, Stripe webhook signatures, Flyway-validated schema, and BCrypt password matching. Encrypted columns are not used as list filters (`status` / `created_at` stay plaintext on `customer_order`).
+- **Availability** — in-memory token-bucket rate limiting (strictest on `/api/auth/**`, `/api/contact`, `/api/products/suggestions`), the existing 2FA verify throttle, Docker health checks on HTTP `:8080`, and Stripe webhooks excluded from the address bucket so settlement is not dropped.
+
+Limits are per backend process. More than one instance needs a shared bucket store; until then each replica has its own counters.
+
+**Rate limit** (copy from `.env.example`): `APP_RATE_LIMIT_*` capacity and refill per route class. A `429` Problem Detail includes `Retry-After`. If a normal single-user click path hits 429, raise that bucket rather than removing the filter.
 
 **Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
 
@@ -209,7 +247,29 @@ Local/non-prod profiles log the email instead of SMTP. Docker Compose routes SMT
 
 ### 2. Start PostgreSQL and Backend
 
-**Full Docker flow (recommended for review):** PostgreSQL, RabbitMQ, Mailpit, backend, and frontend. Compose injects root `.env` into the backend; `VITE_*` keys are build args for the frontend image.
+**Full Docker flow (recommended for review):** PostgreSQL, RabbitMQ, Mailpit, backend, and frontend. Compose injects root `.env` into the backend; `VITE_*` keys are build args for the frontend image. The storefront URL is `https://localhost`. Spring remains HTTP on `8080` inside the network (and published for Stripe CLI).
+
+Generate a **self-signed** certificate for `localhost` and keep it out of git (Compose mounts `certs/localhost.crt` and `certs/localhost.key`):
+
+```powershell
+mkdir certs
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout certs/localhost.key -out certs/localhost.crt -subj "/CN=localhost"
+```
+
+A later public host reuses the same `ssl_certificate` / `ssl_certificate_key` paths with a Let's Encrypt (or load-balancer) pair. The frontend image does not `COPY` the cert.
+
+Browsers show **"Not secure"** for this demo. The handshake is encrypted; the warning is an untrusted issuer. Proceed past the warning for local review, or trust `certs/localhost.crt` in the OS/browser store. Do not treat the warning as a missing TLS listener.
+
+Smoke:
+
+```powershell
+curl -kI https://localhost
+openssl s_client -connect localhost:443 -servername localhost
+```
+
+Backend health stays HTTP inside the container (`curl http://localhost:8080/actuator/health`). Host port `8080` remains published for `stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe`.
+
+`.env.example` is the Compose HTTPS demo (`VITE_API_URL=https://localhost/api`, CORS `https://localhost`, OAuth/password-reset URLs on `https://localhost`, cookie `Secure` flags `true`). Host-dev (`npm run dev` + `spring-boot:run`) must keep HTTP origins and `*_COOKIE_SECURE=false` in `backend/.env` and `frontend/.env.local` — mixed HTTP/HTTPS localhost ports drop credentialed cookies.
 
 ```powershell
 docker compose up --build

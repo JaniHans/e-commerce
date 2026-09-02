@@ -88,4 +88,6 @@ public interface ProductRepository extends JpaRepository<Product, BigInteger>, J
     List<Product> findWithCategoryByIdIn(@Param("ids") Collection<BigInteger> ids);
 
     long countByCategory_IdAndDeletedAtIsNull(Long categoryId);
+
+    List<Product> findByDeletedAtIsNullAndNameContainingIgnoreCase(String name, Pageable pageable);
 }

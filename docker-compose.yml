@@ -57,6 +57,9 @@ services:
       SPRING_MAIL_PASSWORD: ""
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-shop@example.test}
+      CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-no-reply@example.test}
+      CONTACT_EMAIL_SUBJECT: ${CONTACT_EMAIL_SUBJECT:-Shop contact form}
     depends_on:
       postgres:
         condition: service_healthy

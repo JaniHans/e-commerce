@@ -16,6 +16,7 @@ public class CaptchaService {
 
     private static final String REGISTRATION_ACTION = "register";
     private static final String FORGOT_PASSWORD_ACTION = "forgot_password";
+    private static final String CONTACT_ACTION = "contact";
 
     private final CaptchaProperties captchaProperties;
     private final CaptchaVerifier captchaVerifier;
@@ -26,6 +27,10 @@ public class CaptchaService {
 
     public void verifyForgotPassword(String token, String remoteIp) {
         verifyRequired(token, FORGOT_PASSWORD_ACTION, remoteIp);
+    }
+
+    public void verifyContact(String token, String remoteIp) {
+        verifyRequired(token, CONTACT_ACTION, remoteIp);
     }
 
     private void verifyRequired(String token, String expectedAction, String remoteIp) {

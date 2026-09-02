@@ -18,8 +18,9 @@ info:
     with Stripe PaymentIntent and stock hold, POST payment confirm after Stripe.js),
     Stripe webhooks (`POST /api/payments/webhooks/stripe`), JWT order history
     (`GET /api/orders`, `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/cancel`),
-    Google Address Validation, and the authenticated customer profile
-    (`GET/PUT /api/profile`). Contact details, shipping address snapshots,
+    Google Address Validation, the authenticated customer profile
+    (`GET/PUT /api/profile`), the public contact form (`POST /api/contact`),
+    and typeahead suggestions (`GET /api/products/suggestions`). Contact details, shipping address snapshots,
     payment `provider_reference`, guest identity, and registered-user
     `profile` / `address` PII are encrypted at rest; the API returns decrypted
     shipping addresses and never exposes the PaymentIntent id. Passwords and
@@ -79,6 +80,10 @@ tags:
       contact for shipping. Never returns Stripe PaymentIntent ids.
   - name: Profile
     description: Customer profile and address operations.
+  - name: Contact
+    description: >
+      Public contact form. CAPTCHA-protected. Mail is sent as plain text to the
+      configured shop inbox (`CONTACT_EMAIL_TO`). Docker Compose delivers to Mailpit.
   - name: Reviews
     description: Product review operations.
 paths:
@@ -438,6 +443,36 @@ paths:
           $ref: "#/components/responses/BadRequestProblem"
         "401":
           $ref: "#/components/responses/UnauthorizedProblem"
+  /api/contact:
+    post:
+      tags: [Contact]
+      operationId: submitContact
+      x-implementation-status: implemented
+      summary: Send a contact-form message to the shop inbox.
+      description: >
+        Public write. Validates name, email, subject, and message, then verifies
+        reCAPTCHA action `contact`. On success the body is mailed as plain text
+        (never HTML) to `CONTACT_EMAIL_TO` and the response is 202. Rate limiting
+        is reserved for SC-18.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactRequest"
+            examples:
+              valid:
+                value:
+                  name: Ada
+                  email: ada@example.test
+                  subject: Stock question
+                  message: Do you restock the pillar candle?
+                  captchaToken: example-captcha-token
+      responses:
+        "202":
+          description: Message accepted for delivery.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
   /api/products:
     get:
       tags: [Products]
@@ -492,7 +527,7 @@ paths:
       description: >
         Public read. Ordered by rating average descending, then paid sales quantity,
         then id. Soft-deleted and out-of-stock products are excluded. Size comes from
-        `PRODUCT_FEATURED_SIZE`, not a query parameter.
+        `PRODUCT_FEATURED_SIZE` (5 on the storefront), not a query parameter.
       responses:
         "200":
           description: Featured product summaries.
@@ -502,6 +537,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ProductSummaryResponse"
+  /api/products/suggestions:
+    get:
+      tags: [Products]
+      operationId: listProductSuggestions
+      x-implementation-status: implemented
+      summary: Typeahead suggestions for product and category names.
+      description: >
+        Public read. Case-insensitive substring match on product.name and
+        category.name. Soft-deleted rows are excluded. An empty or blank `q`
+        returns empty lists without querying. Each list is capped by
+        `PRODUCT_SUGGESTION_SIZE`, not a query parameter. Declared before
+        `/api/products/{productId}` so `suggestions` is not parsed as an id.
+      parameters:
+        - $ref: "#/components/parameters/SearchQuery"
+      responses:
+        "200":
+          description: Product and category name suggestions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSuggestionsResponse"
   /api/products/{productId}:
     get:
       tags: [Products]
@@ -2439,6 +2495,13 @@ components:
           description: >
             When true, the caller is an ADMIN who still must enrol TOTP.
             `accessToken` is enrolment-scoped; no refresh cookie is set.
+        firstName:
+          type:
+            - string
+            - "null"
+          description: >
+            Profile first name for the Welcome greeting. Null when unset.
+            Never an email address.
     AuthResponse:
       type: object
       required: [accessToken, tokenType, expiresIn, message]
@@ -2453,6 +2516,11 @@ components:
           format: int64
         message:
           type: string
+        firstName:
+          type:
+            - string
+            - "null"
+          description: Profile first name for the Welcome greeting. Null when unset.
     ForgotPasswordRequest:
       type: object
       required: [email]
@@ -2714,6 +2782,60 @@ components:
           type: integer
           format: int64
           minimum: 0
+    ProductSuggestionsResponse:
+      type: object
+      required: [products, categories]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductNameSuggestionResponse"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryNameSuggestionResponse"
+    ProductNameSuggestionResponse:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+        name:
+          type: string
+    CategoryNameSuggestionResponse:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    ContactRequest:
+      type: object
+      required: [name, email, subject, message]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          minLength: 7
+          maxLength: 64
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 200
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        captchaToken:
+          type: string
+          description: Optional CAPTCHA token when CAPTCHA verification is enabled.
     DimensionsDto:
       type: object
       properties:

@@ -81,4 +81,13 @@ class CaptchaServiceTest {
         assertThatThrownBy(() -> captchaService.verifyForgotPassword("token", "127.0.0.1"))
                 .isInstanceOf(CaptchaVerificationException.class);
     }
+
+    @Test
+    void acceptsContactWhenProviderActionAndScoreMatch() {
+        captchaProperties.setEnabled(true);
+        when(captchaVerifier.verify("token", "contact", "127.0.0.1"))
+                .thenReturn(CaptchaVerificationResult.success("contact", 0.9));
+
+        captchaService.verifyContact("token", "127.0.0.1");
+    }
 }

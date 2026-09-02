@@ -3,8 +3,9 @@
  *
  * Follows the WAI-ARIA carousel pattern: named region, previous/next controls,
  * slide indicators, and a pause toggle. Autoplay is off when the user pauses,
- * when pointer or focus is inside the region, or when the system requests
- * reduced motion.
+ * when the pointer is over the region, when keyboard focus is inside it, or
+ * when the system requests reduced motion. Pointer leave does not resume
+ * autoplay while focus remains on the controls, and the reverse is also true.
  */
 import { useEffect, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { HOME_CAROUSEL_SLIDES } from "./homeCarouselSlides.ts";
@@ -13,7 +14,7 @@ const AUTOPLAY_MS = 6000;
 const SLIDE_COUNT = HOME_CAROUSEL_SLIDES.length;
 
 const CONTROL_BUTTON_CLASS =
-    "rounded-full border border-amber-100 bg-[#fffaf0]/90 p-2 text-stone-800 shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500";
+    "rounded-full border border-amber-100 bg-white/90 p-2 text-stone-800 shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500";
 
 /**
  * Wraps a slide index into the valid range.
@@ -54,8 +55,9 @@ function HomeCarousel() {
     const reducedMotion = usePrefersReducedMotion();
     const [index, setIndex] = useState(0);
     const [userPaused, setUserPaused] = useState(false);
-    const [interactionPaused, setInteractionPaused] = useState(false);
-    const autoplay = !reducedMotion && !userPaused && !interactionPaused;
+    const [pointerPaused, setPointerPaused] = useState(false);
+    const [focusPaused, setFocusPaused] = useState(false);
+    const autoplay = !reducedMotion && !userPaused && !pointerPaused && !focusPaused;
 
     useEffect(() => {
         if (!autoplay) {
@@ -86,7 +88,7 @@ function HomeCarousel() {
         if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
             return;
         }
-        setInteractionPaused(false);
+        setFocusPaused(false);
     }
 
     return (
@@ -96,13 +98,13 @@ function HomeCarousel() {
             aria-label="Featured collections"
             aria-live="off"
             className="relative"
-            onMouseEnter={() => setInteractionPaused(true)}
-            onMouseLeave={() => setInteractionPaused(false)}
-            onFocus={() => setInteractionPaused(true)}
+            onMouseEnter={() => setPointerPaused(true)}
+            onMouseLeave={() => setPointerPaused(false)}
+            onFocus={() => setFocusPaused(true)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
         >
-            <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-amber-100 bg-amber-50 sm:aspect-[16/9]">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-amber-100 bg-amber-50 sm:aspect-[2/1]">
                 {HOME_CAROUSEL_SLIDES.map((slide, slideIndex) => {
                     const isActive = slideIndex === index;
                     return (

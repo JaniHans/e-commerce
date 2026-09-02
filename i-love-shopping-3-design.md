@@ -688,12 +688,12 @@ The always-available UI and the pages that do not exist yet at all.
 
 ### WHAT
 
-- [] Contact/Support page includes a functioning contact form, next to the cart on the left
-- [] About page includes company information, mission, team and links to social media, next to the product, goes down of the bottom of the page to footer
-- [] Error page (404) includes a catch-all error message
+- [x] Contact/Support page includes a functioning contact form, next to the cart on the left
+- [x] About page includes company information, mission, team and links to social media, next to the product, goes down of the bottom of the page to footer
+- [x] Error page (404) includes a catch-all error message
 - ++[] Quick cart preview (pop-up/drop-down or similar) is implemented++
-- [] Quick search with dynamic suggestions is implemented
-- [] Trending products limit to 5
+- [x] Quick search with dynamic suggestions is implemented
+- [x] Trending products limit to 5
 - [x] Add a carousel with two different photos that i add into the chat
 
 

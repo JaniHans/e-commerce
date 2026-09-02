@@ -104,7 +104,11 @@ public class RefreshTokenService {
 
         String accessToken = jwtTokenService.generateAccessTokenOnRefresh(refreshToken.getUser());
 
-        return new RefreshTokenRotationDto(token, jwtProperties.getRefreshExpiry(), accessToken);
+        return new RefreshTokenRotationDto(
+                token,
+                jwtProperties.getRefreshExpiry(),
+                accessToken,
+                GreetingName.firstNameOf(refreshToken.getUser()));
     }
 
     /**

@@ -97,7 +97,7 @@ function LoginPage() {
                 return;
             }
             if (data.kind === "login") {
-                const session = { ...data, displayName: username };
+                const session = data;
                 context.login(session);
                 setIsLoading(false);
                 setMessage(data.message);

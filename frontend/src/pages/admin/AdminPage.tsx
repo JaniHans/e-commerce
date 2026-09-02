@@ -9,6 +9,7 @@ import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { authApi } from "../../auth/api.ts";
 import { useAuth } from "../../context/useAuth.ts";
+import { greetingFirstName } from "../../auth/greetingName.ts";
 import AdminTwoFactorEnrollmentBanner from "../../admin/AdminTwoFactorEnrollmentBanner.tsx";
 
 /**
@@ -43,6 +44,7 @@ const ADMIN_PANELS: readonly AdminPanel[] = [
 function AdminPage() {
     const { authenticatedSession, logout } = useAuth();
     const navigate = useNavigate();
+    const greetingName = greetingFirstName(authenticatedSession?.displayName);
 
     async function handleLogout(): Promise<void> {
         await authApi.logout();
@@ -65,7 +67,7 @@ function AdminPage() {
                             Admin
                         </p>
                         <h1 className="mt-1 text-2xl font-semibold text-stone-950">
-                            Welcome{authenticatedSession?.displayName ? `, ${authenticatedSession.displayName}` : ""}
+                            Welcome{greetingName ? `, ${greetingName}` : ""}
                         </h1>
                         <p className="mt-1 text-sm text-stone-600">
                             Manage the storefront catalog, orders, and accounts.

@@ -43,9 +43,10 @@ class RelatedProductServiceTest {
     @BeforeEach
     void setUp() {
         ProductProperties properties = new ProductProperties();
-        properties.setFeaturedSize(8);
+        properties.setFeaturedSize(5);
         properties.setRelatedSize(3);
         properties.setDescriptionExcerptLength(160);
+        properties.setSuggestionSize(8);
         relatedProductService = new RelatedProductService(productRepository, productMapper, properties);
     }
 

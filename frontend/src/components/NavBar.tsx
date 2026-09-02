@@ -14,6 +14,8 @@ import { cartApi } from "../cart/api.ts";
 import { CART_UPDATED_EVENT } from "../cart/cartEvents.ts";
 import { isCartError } from "../cart/types.ts";
 import { useAuth } from "../context/useAuth.ts";
+import { greetingFirstName } from "../auth/greetingName.ts";
+import SearchTypeahead from "./SearchTypeahead.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -28,7 +30,7 @@ function NavBar() {
     const location = useLocation();
     const isAuthenticated = authenticatedSession !== null;
     const isAdmin = authenticatedSession?.authority === ADMIN_AUTHORITY;
-    const greetingName = authenticatedSession?.displayName?.trim();
+    const greetingName = greetingFirstName(authenticatedSession?.displayName);
     const [cartLineCount, setCartLineCount] = useState(0);
 
     useEffect(() => {
@@ -66,7 +68,7 @@ function NavBar() {
     }
 
     return (
-        <header className="sticky top-0 z-50 border-b border-amber-100 bg-[#fffaf0]/95 shadow-sm backdrop-blur">
+        <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur">
             <nav className="mx-auto flex min-h-[76px] max-w-7xl items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
                 <div className="flex shrink-0 items-center gap-2">
                     <Link to="/" className="flex shrink-0 items-center" aria-label="Profumo home">
@@ -111,38 +113,15 @@ function NavBar() {
                     >
                         Products
                     </Link>
+                    <Link
+                        to="/about"
+                        className="rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
+                    >
+                        About
+                    </Link>
                 </div>
 
-                <form
-                    className="hidden flex-[1.4] items-center md:flex"
-                    role="search"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const form = event.currentTarget;
-                        const data = new FormData(form);
-                        const q = String(data.get("search") ?? "").trim();
-                        const params = new URLSearchParams();
-                        if (q) {
-                            params.set("q", q);
-                        }
-                        const query = params.toString();
-                        navigate(query ? `/search?${query}` : "/search");
-                    }}
-                >
-                    <label htmlFor="site-search" className="sr-only">Search products</label>
-                    <div className="flex h-11 w-full items-center rounded-full border border-amber-200 bg-white px-4 shadow-inner">
-                        <svg className="h-4 w-4 text-amber-700" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                        </svg>
-                        <input
-                            id="site-search"
-                            name="search"
-                            type="search"
-                            placeholder="Search candles"
-                            className="w-full bg-transparent px-3 text-sm text-stone-800 outline-none placeholder:text-stone-400"
-                        />
-                    </div>
-                </form>
+                <SearchTypeahead inputId="site-search" variant="desktop" />
 
                 <div className="flex flex-1 items-center justify-end gap-2">
                     {isAuthenticated && (
@@ -153,7 +132,7 @@ function NavBar() {
 
                     <Link
                         to="/cart"
-                        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
+                        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100"
                         aria-label={cartLineCount > 0 ? `Cart, ${cartLineCount} items` : "Cart"}
                     >
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -179,7 +158,7 @@ function NavBar() {
                     <div className="group relative">
                         <button
                             type="button"
-                            className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-200 bg-white text-stone-800 shadow-sm transition hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                             aria-label="User menu"
                         >
                             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -207,31 +186,9 @@ function NavBar() {
                     </div>
                 </div>
             </nav>
-            <form
-                className="border-t border-amber-100 px-4 py-3 md:hidden"
-                role="search"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    const form = event.currentTarget;
-                    const data = new FormData(form);
-                    const q = String(data.get("search") ?? "").trim();
-                    const params = new URLSearchParams();
-                    if (q) {
-                        params.set("q", q);
-                    }
-                    const query = params.toString();
-                    navigate(query ? `/search?${query}` : "/search");
-                }}
-            >
-                <label htmlFor="mobile-site-search" className="sr-only">Search products</label>
-                <input
-                    id="mobile-site-search"
-                    name="search"
-                    type="search"
-                    placeholder="Search candles"
-                    className="w-full rounded-full border border-amber-200 bg-white px-4 py-2 text-sm text-stone-800 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-amber-500"
-                />
-            </form>
+            <div className="border-t border-stone-200 px-4 py-3 md:hidden">
+                <SearchTypeahead inputId="mobile-site-search" variant="mobile" />
+            </div>
         </header>
     );
 }

@@ -146,6 +146,22 @@ export type BulkProductResponse = {
     products: ProductDetailResponse[];
 };
 
+export type ProductSuggestionsResponse = {
+    products: ProductNameSuggestionResponse[];
+    categories: CategoryNameSuggestionResponse[];
+};
+
+export type ProductNameSuggestionResponse = {
+    id: ProductId;
+    name: string;
+};
+
+export type CategoryNameSuggestionResponse = {
+    id: number;
+    name: string;
+};
+
+export type ProductSuggestionsResult = ProductSuggestionsResponse | ErrorResponse;
 export type ProductListResult = ProductSummaryPageResponse | ErrorResponse;
 export type ProductSummariesResult = ProductSummaryResponse[] | ErrorResponse;
 export type ProductFacetsResult = FacetResponse | ErrorResponse;

@@ -21,7 +21,7 @@ export type LoginResponse = {
     message: string;
     kind: "login";
     authority?: string;
-    /** Human-friendly identifier shown in the navbar greeting (e.g. "Welcome, ..."). */
+    /** Profile first name shown in Welcome. Never an email address. */
     displayName?: string;
     /**
      * When true the caller is an ADMIN who still must enrol TOTP. The access token
@@ -47,6 +47,8 @@ export type LoginApiResponse = {
     challengeId?: string | null;
     /** True when an ADMIN logged in without an enabled TOTP credential. */
     adminTwoFactorEnrollmentRequired?: boolean;
+    /** Profile first name for Welcome. Null when unset. Never an email. */
+    firstName?: string | null;
 };
 
 /**
@@ -134,6 +136,8 @@ export type AuthResponse = {
     tokenType: string;
     expiresIn: number;
     message: string;
+    /** Profile first name for Welcome. Null when unset. Never an email. */
+    firstName?: string | null;
 };
 
 export type ForgotPasswordRequest = {

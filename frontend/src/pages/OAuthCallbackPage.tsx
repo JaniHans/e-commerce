@@ -2,29 +2,9 @@ import {useEffect, useRef, useState} from "react";
 import {useNavigate, useSearchParams} from "react-router";
 import {readAccessTokenClaims} from "../auth/accessTokenClaims.ts";
 import {authApi} from "../auth/api.ts";
+import {greetingFirstName} from "../auth/greetingName.ts";
 import type {LoginResponse} from "../auth/types.ts";
 import {useAuth} from "../context/useAuth.ts";
-
-/**
- * Picks a short greeting label from OAuth handoff query params.
- * Preference: OIDC given_name → app username → email.
- */
-function resolveOAuthDisplayName(
-    firstName: string | null,
-    username: string | null,
-    email: string | null,
-): string | undefined {
-    const trimmedFirstName = firstName?.trim();
-    if (trimmedFirstName) {
-        return trimmedFirstName;
-    }
-    const trimmedUsername = username?.trim();
-    if (trimmedUsername) {
-        return trimmedUsername;
-    }
-    const trimmedEmail = email?.trim();
-    return trimmedEmail || undefined;
-}
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");
@@ -58,11 +38,9 @@ function OAuthCallbackPage() {
                     throw new Error("Access token claims could not be read");
                 }
 
-                const displayName = resolveOAuthDisplayName(
-                    searchParams.get("firstName"),
-                    searchParams.get("username"),
-                    searchParams.get("email"),
-                );
+                const displayName =
+                    greetingFirstName(response.firstName) ??
+                    greetingFirstName(searchParams.get("firstName"));
 
                 // Keep the same in-memory session shape PrivateRoute expects after password login.
                 const adminEnrolmentRequired = searchParams.get("admin2fa") === "required";

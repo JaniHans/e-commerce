@@ -1,4 +1,4 @@
-export type CaptchaAction = "register" | "forgot_password" | "login";
+export type CaptchaAction = "register" | "forgot_password" | "login" | "contact";
 
 export type CaptchaToken = string;
 

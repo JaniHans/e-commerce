@@ -87,7 +87,12 @@ public class AuthController {
         }
         RefreshTokenRotationDto refreshTokenRotationDto = refreshTokenService.rotateRefreshToken(cookie);
         authCookieService.addCookieForTheBrowser(refreshTokenRotationDto, httpResponse);
-        return ResponseEntity.ok(new AuthResponse(refreshTokenRotationDto.getAccessToken(), "Bearer", jwtProperties.getAccessExpiry().getSeconds(), "You are again authenticated!"));
+        return ResponseEntity.ok(new AuthResponse(
+                refreshTokenRotationDto.getAccessToken(),
+                "Bearer",
+                jwtProperties.getAccessExpiry().getSeconds(),
+                "You are again authenticated!",
+                refreshTokenRotationDto.getFirstName()));
     }
 
     /**

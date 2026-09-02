@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { authApi } from "../auth/api.ts";
 import { registerAccessTokenRefresh } from "../auth/accessTokenRefresh.ts";
 import { readAccessTokenClaims } from "../auth/accessTokenClaims.ts";
+import { greetingFirstName } from "../auth/greetingName.ts";
 import {
     clearSessionHint,
     hasSessionHint,
@@ -28,6 +29,7 @@ interface AuthContextProps {
  * @param tokenType - Token type from the auth response.
  * @param expiresIn - Access-token lifetime in seconds.
  * @param message - Human-readable status message.
+ * @param firstName - Profile first name from the auth response, when present.
  * @returns A session object suitable for {@link AuthContextType.login}, or `null`
  *          when the token payload cannot be read.
  */
@@ -36,6 +38,7 @@ function sessionFromAccessToken(
     tokenType: string,
     expiresIn: number,
     message: string,
+    firstName?: string | null,
 ): LoginResponse | null {
     const claims = readAccessTokenClaims(accessToken);
     if (!claims) {
@@ -51,6 +54,7 @@ function sessionFromAccessToken(
         success: true,
         message,
         kind: "login",
+        displayName: greetingFirstName(firstName),
     };
 }
 
@@ -102,6 +106,7 @@ function AuthProvider({ children }: AuthContextProps) {
                     response.tokenType,
                     response.expiresIn,
                     response.message,
+                    response.firstName,
                 );
                 if (!session) {
                     throw new Error("Access token claims could not be read");
@@ -133,6 +138,7 @@ function AuthProvider({ children }: AuthContextProps) {
                     response.tokenType,
                     response.expiresIn,
                     response.message,
+                    response.firstName,
                 );
                 if (!session) {
                     throw new Error("Access token claims could not be read");
@@ -141,7 +147,7 @@ function AuthProvider({ children }: AuthContextProps) {
                 setIsGuest(false);
                 setAuthenticatedSession((previous) => ({
                     ...session,
-                    displayName: previous?.displayName ?? session.displayName,
+                    displayName: session.displayName ?? greetingFirstName(previous?.displayName),
                     adminTwoFactorEnrollmentRequired: previous?.adminTwoFactorEnrollmentRequired,
                 }));
                 return session.accessToken;

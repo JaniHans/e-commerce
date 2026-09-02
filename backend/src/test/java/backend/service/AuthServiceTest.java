@@ -17,6 +17,7 @@ import backend.dto.login.user.SignUpRequest;
 import backend.dto.login.user.SignUpResponse;
 import backend.entity.Authority;
 import backend.entity.PasswordCredential;
+import backend.entity.Profile;
 import backend.entity.User;
 import backend.enums.Role;
 import backend.exception.CaptchaVerificationException;
@@ -99,12 +100,21 @@ class AuthServiceTest {
     }
 
     private static SecurityUser securityUser(UUID id) {
+        return securityUser(id, null);
+    }
+
+    private static SecurityUser securityUser(UUID id, String firstName) {
         Authority authority = new Authority();
         authority.setRole(Role.USER);
         User user = new User();
         user.setId(id);
-        user.setEmail("shopper@example.test");
+        user.setEmail("shopper@gmail.com");
         user.setAuthority(authority);
+        if (firstName != null) {
+            Profile profile = new Profile();
+            profile.setFirstName(firstName);
+            user.setProfile(profile);
+        }
         return new SecurityUser(user, "bcrypt-hash");
     }
 
@@ -185,7 +195,23 @@ class AuthServiceTest {
         assertThat(response.getChallengeId()).isNull();
         assertThat(response.getAccessToken()).isEqualTo("access-token");
         assertThat(response.getId()).isEqualTo(userId.toString());
+        assertThat(response.getFirstName()).isNull();
         verify(twoFactorChallengeService, never()).createLoginChallenge(any(UUID.class));
+    }
+
+    @Test
+    void loginReturnsProfileFirstNameInsteadOfEmail() {
+        UUID userId = UUID.randomUUID();
+        LoginRequest request = new LoginRequest("shopper@gmail.com", "ValidPassword123!");
+        Authentication authentication = new UsernamePasswordAuthenticationToken(securityUser(userId, "Ada"), null);
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(twoFactorCredentialRepository.existsByUserIdAndEnabledTrue(userId)).thenReturn(false);
+        when(jwtTokenService.generateAccessTokenOnLogin(authentication)).thenReturn("access-token");
+
+        LoginResponse response = authService.login(request);
+
+        assertThat(response.getFirstName()).isEqualTo("Ada");
+        assertThat(response.getFirstName()).doesNotContain("@");
     }
 
     @Test

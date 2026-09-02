@@ -15,4 +15,10 @@ public class AuthResponse {
     private String tokenType;
     private long expiresIn;
     private String message;
+
+    /**
+     * Profile first name for the Welcome greeting. Null when the profile has no first name.
+     * Never an email address.
+     */
+    private String firstName;
 }

@@ -95,7 +95,7 @@ function ProductDetailPage() {
         : "";
 
     return (
-        <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+        <div className="min-h-screen bg-stone-50 text-stone-900">
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link

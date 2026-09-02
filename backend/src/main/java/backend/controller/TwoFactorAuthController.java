@@ -8,6 +8,7 @@ import backend.entity.User;
 import backend.repository.UserRepository;
 import backend.security.twofactor.TwoFactorVerifyRateLimiter;
 import backend.service.AuthCookieService;
+import backend.service.GreetingName;
 import backend.service.JwtTokenService;
 import backend.service.RefreshTokenService;
 import backend.service.twofactor.TwoFactorChallengeService;
@@ -85,7 +86,8 @@ public class TwoFactorAuthController {
                 user.getAuthority().getRole().toString(),
                 false,
                 null,
-                false);
+                false,
+                GreetingName.firstNameOf(user));
         return ResponseEntity.ok(response);
     }
 }

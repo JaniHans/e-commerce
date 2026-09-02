@@ -18,4 +18,5 @@ public class RefreshTokenRotationDto implements RefreshCookieToken {
     private String refreshToken;
     private Duration exp;
     private String accessToken;
+    private String firstName;
 }

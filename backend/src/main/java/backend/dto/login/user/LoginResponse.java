@@ -35,4 +35,10 @@ public class LoginResponse {
      * enrol TOTP. An enrolment-scoped access token is returned; no refresh cookie is issued.
      */
     private boolean adminTwoFactorEnrollmentRequired;
+
+    /**
+     * Profile first name for the Welcome greeting. Null when the profile has no first name.
+     * Never an email address.
+     */
+    private String firstName;
 }

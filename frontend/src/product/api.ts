@@ -28,6 +28,8 @@ import type {
     ProductPatchRequest,
     ProductSummaryPageResponse,
     ProductSummaryResponse,
+    ProductSuggestionsResponse,
+    ProductSuggestionsResult,
 } from "./types.ts";
 import { productIdString } from "./types.ts";
 
@@ -139,6 +141,17 @@ class ProductApi {
             httpClient.get("/products/featured"),
             (data) => data,
             "Could not load featured products",
+        );
+    }
+
+    /**
+     * Loads typeahead matches for product and category names.
+     */
+    async getSuggestions(q: string): Promise<ProductSuggestionsResult> {
+        return this.handleResponse<ProductSuggestionsResponse, ProductSuggestionsResponse>(
+            httpClient.get("/products/suggestions", { params: { q } }),
+            (data) => data,
+            "Could not load suggestions",
         );
     }
 

@@ -113,6 +113,7 @@ class RefreshTokenServiceTest {
         assertThat(newToken.getHashedToken()).isNotEqualTo(oldToken.getHashedToken());
         assertThat(newToken.getExpiredAt()).isEqualTo(newToken.getCreatedAt().plus(jwtProperties.getRefreshExpiry()));
         assertThat(rotation.getAccessToken()).isEqualTo("new-access-token");
+        assertThat(rotation.getFirstName()).isNull();
     }
 
     @Test

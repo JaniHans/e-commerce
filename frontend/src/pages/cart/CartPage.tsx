@@ -117,7 +117,7 @@ function CartPage() {
         : "";
 
     return (
-        <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+        <div className="min-h-screen bg-stone-50 text-stone-900">
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Your cart</h1>

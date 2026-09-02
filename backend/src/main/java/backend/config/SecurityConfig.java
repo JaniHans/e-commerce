@@ -80,6 +80,7 @@ public class SecurityConfig {
                             "/login/oauth2/**"
                     ).permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/contact").permitAll();
                     auth.requestMatchers("/api/admin/**").hasAuthority("ADMIN");
                     // 2FA enrollment/management requires a fully authenticated app session (USER or ADMIN).
                     auth.requestMatchers("/api/account/2fa/**").hasAnyAuthority("USER", "ADMIN");

@@ -3,10 +3,12 @@ package backend.controller;
 import backend.dto.product.FacetResponse;
 import backend.dto.product.PageResponse;
 import backend.dto.product.ProductDetailResponse;
+import backend.dto.product.ProductSuggestionsResponse;
 import backend.dto.product.ProductSummaryResponse;
 import backend.enums.ProductSort;
 import backend.service.product.FeaturedProductService;
 import backend.service.product.ProductQueryService;
+import backend.service.product.ProductSuggestionService;
 import backend.service.product.RelatedProductService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,14 +28,17 @@ public class ProductController {
     private final ProductQueryService productQueryService;
     private final FeaturedProductService featuredProductService;
     private final RelatedProductService relatedProductService;
+    private final ProductSuggestionService productSuggestionService;
 
     public ProductController(
             ProductQueryService productQueryService,
             FeaturedProductService featuredProductService,
-            RelatedProductService relatedProductService) {
+            RelatedProductService relatedProductService,
+            ProductSuggestionService productSuggestionService) {
         this.productQueryService = productQueryService;
         this.featuredProductService = featuredProductService;
         this.relatedProductService = relatedProductService;
+        this.productSuggestionService = productSuggestionService;
     }
 
     @GetMapping
@@ -71,6 +76,12 @@ public class ProductController {
     @GetMapping("/featured")
     public ResponseEntity<List<ProductSummaryResponse>> featured() {
         return ResponseEntity.ok(featuredProductService.listFeatured());
+    }
+
+    @GetMapping("/suggestions")
+    public ResponseEntity<ProductSuggestionsResponse> suggestions(
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok(productSuggestionService.suggest(q));
     }
 
     @GetMapping("/{productId}")

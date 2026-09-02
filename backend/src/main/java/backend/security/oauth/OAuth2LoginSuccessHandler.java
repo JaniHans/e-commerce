@@ -96,8 +96,8 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     }
 
     /**
-     * Appends optional display-name hints from OIDC ({@code given_name}, email) and the app username.
-     * The frontend picks {@code firstName ?? username ?? email} for Welcome; these are not auth credentials.
+     * Appends optional first-name and identity hints from OIDC. The frontend uses
+     * {@code firstName} for Welcome and never falls back to Gmail or email.
      */
     private String buildSuccessRedirectUrl(
             Authentication authentication, User user, boolean adminEnrolmentRequired) {

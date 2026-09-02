@@ -213,7 +213,8 @@ class AuthControllerTest {
                 "USER",
                 false,
                 null,
-                false
+                false,
+                "Ada"
         ));
         when(refreshTokenService.issueInitialRefreshToken(userId))
                 .thenReturn(new RefreshTokenDto("refresh-token", Duration.ofDays(7)));
@@ -231,6 +232,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.accessToken").value("access-token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.authority").value("USER"))
+                .andExpect(jsonPath("$.firstName").value("Ada"))
                 .andExpect(cookie().value("refresh", "refresh-token"))
                 .andExpect(cookie().httpOnly("refresh", true));
     }
@@ -248,7 +250,8 @@ class AuthControllerTest {
                 "ADMIN",
                 false,
                 null,
-                true
+                true,
+                "Ada"
         ));
 
         mockMvc.perform(post("/api/auth/login")
@@ -322,7 +325,7 @@ class AuthControllerTest {
     @Test
     void refreshWithValidCookieReturnsNewAccessTokenAndHttpOnlyCookie() throws Exception {
         when(refreshTokenService.rotateRefreshToken("valid-refresh"))
-                .thenReturn(new RefreshTokenRotationDto("rotated-refresh", Duration.ofDays(7), "new-access-token"));
+                .thenReturn(new RefreshTokenRotationDto("rotated-refresh", Duration.ofDays(7), "new-access-token", "Ada"));
 
         mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new jakarta.servlet.http.Cookie("refresh", "valid-refresh")))
@@ -330,6 +333,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.accessToken").value("new-access-token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.expiresIn").value(Duration.ofMinutes(15).getSeconds()))
+                .andExpect(jsonPath("$.firstName").value("Ada"))
                 .andExpect(cookie().value("refresh", "rotated-refresh"))
                 .andExpect(cookie().httpOnly("refresh", true));
     }

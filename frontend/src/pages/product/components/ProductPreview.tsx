@@ -15,7 +15,7 @@ type ProductPreviewProps = {
  */
 function ProductPreview({ products }: ProductPreviewProps) {
     return (
-        <section className="bg-[#fffaf0] px-4 py-16 sm:px-6 lg:px-8">
+        <section className="bg-[#eef2ea] px-4 py-16 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl">
                 <p className="text-sm font-semibold uppercase text-amber-700">Featured</p>
                 <h2 className="mt-2 text-3xl font-semibold text-stone-950 sm:text-4xl">
@@ -26,7 +26,7 @@ function ProductPreview({ products }: ProductPreviewProps) {
                         Featured products will appear here when the catalog has in-stock items.
                     </p>
                 ) : (
-                    <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                         {products.map((product) => (
                             <ProductCard
                                 key={productIdString(product.id)}

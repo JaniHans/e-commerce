@@ -1,5 +1,5 @@
 /**
- * Storefront home page with a live featured grid and category collections.
+ * Storefront home page with a lifestyle carousel, featured grid, and collections.
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -13,9 +13,10 @@ import {
 } from "../../product/types.ts";
 import MarketSchedule from "../market/MarketSchedule.tsx";
 import ProductPreview from "../product/components/ProductPreview.tsx";
+import HomeCarousel from "./HomeCarousel.tsx";
 
 /**
- * Renders the home page, loading featured products and collections from the catalog APIs.
+ * Renders the home page: lifestyle carousel, featured products, and collections.
  */
 function HomePage() {
     const [featured, setFeatured] = useState<ProductSummaryResponse[]>([]);
@@ -57,25 +58,22 @@ function HomePage() {
     }, []);
 
     return (
-        <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+        <div className="min-h-screen bg-stone-50 text-stone-900">
             <NavBar/>
             <main>
-                <section className="bg-[#fffaf0] px-4 py-16 sm:px-6 lg:px-8">
+                <section className="bg-stone-50 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
                     <div className="mx-auto max-w-7xl">
-                        <p className="text-sm font-semibold uppercase text-amber-700">Naturalmente amati</p>
-                        <h1 className="mt-5 max-w-3xl text-4xl font-semibold text-stone-950 sm:text-6xl">
-                            Bee wax candles for warm, quiet rooms.
-                        </h1>
-                        <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-700">
-                            Profumo sells soft natural candles with a warm white and honey-toned visual system, keeping the storefront simple, readable, and calm.
-                        </p>
-                        <div className="mt-8 flex flex-wrap gap-3">
-                            <Link to="/product" className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700">
-                                Shop candles
-                            </Link>
-                            <Link to="/market" className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50">
-                                Market schedule
-                            </Link>
+                        <h1 className="sr-only">Profumo beeswax candles</h1>
+                        <div className="mx-auto max-w-5xl">
+                            <HomeCarousel />
+                            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                                <Link to="/product" className="rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-stone-700">
+                                    Shop candles
+                                </Link>
+                                <Link to="/market" className="rounded-md border border-amber-200 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-amber-50">
+                                    Market schedule
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -87,10 +85,10 @@ function HomePage() {
                     </div>
                 )}
                 {categories.length > 0 && (
-                    <section className="bg-[#fffaf0] px-4 pb-8 sm:px-6 lg:px-8">
-                        <div className="mx-auto max-w-7xl">
+                    <section className="bg-[#eef2ea] px-4 pb-8 sm:px-6 lg:px-8">
+                        <div className="mx-auto max-w-7xl text-center">
                             <h2 className="text-2xl font-semibold text-stone-950">Collections</h2>
-                            <ul className="mt-4 flex flex-wrap gap-3">
+                            <ul className="mt-4 flex flex-wrap items-center justify-center gap-3">
                                 {categories.map((category) => (
                                     <li key={category.id}>
                                         <Link

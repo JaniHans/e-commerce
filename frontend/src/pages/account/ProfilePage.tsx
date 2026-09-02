@@ -10,6 +10,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
 import { authApi } from "../../auth/api.ts";
+import { greetingFirstName } from "../../auth/greetingName.ts";
 import { useAuth } from "../../context/useAuth.ts";
 import { profileApi } from "../../profile/api.ts";
 import {
@@ -186,7 +187,7 @@ function mapProfileFieldErrors(errors: Record<string, string> | undefined): Reco
  * Renders the signed-in user's editable profile form.
  */
 function ProfilePage() {
-    const { authenticatedSession, logout } = useAuth();
+    const { authenticatedSession, login, logout } = useAuth();
     const accessToken = authenticatedSession?.accessToken ?? "";
     const navigate = useNavigate();
     const isAdmin = authenticatedSession?.authority === ADMIN_AUTHORITY;
@@ -259,6 +260,12 @@ function ProfilePage() {
         setForm(profileToForm(result));
         setOriginalEmail(result.email);
         setSuccess("Account details saved.");
+        if (authenticatedSession) {
+            login({
+                ...authenticatedSession,
+                displayName: greetingFirstName(result.firstName),
+            });
+        }
     }
 
     if (isAdmin) {

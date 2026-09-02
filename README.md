@@ -106,9 +106,19 @@ Logged-in shoppers use a persistent cart keyed by `user_id`. Guests rely on the 
 
 **Storefront product reads** (required — copy from `.env.example`):
 
-- `PRODUCT_FEATURED_SIZE` — how many in-stock products `GET /api/products/featured` returns (home grid)
+- `PRODUCT_FEATURED_SIZE` — how many in-stock products `GET /api/products/featured` returns (home grid, `5`)
 - `PRODUCT_RELATED_SIZE` — how many same-category products `GET /api/products/{productId}/related` returns
 - `PRODUCT_DESCRIPTION_EXCERPT_LENGTH` — character cap for `descriptionExcerpt` on product summaries (list view)
+- `PRODUCT_SUGGESTION_SIZE` — cap per list on `GET /api/products/suggestions` (product names and category names)
+
+**Contact form** (required in prod — copy from `.env.example`):
+
+- `CONTACT_EMAIL_TO` — shop inbox that receives `POST /api/contact` (Mailpit in Docker)
+- `CONTACT_EMAIL_FROM` — envelope From
+- `CONTACT_EMAIL_SUBJECT` — subject prefix; the visitor's subject is appended
+
+The contact endpoint is public (`permitAll`) and protected with reCAPTCHA action `contact`. Docker Compose
+sets `SPRING_MAIL_HOST: mailpit`, so messages sent under the `prod` profile appear in Mailpit on port 8025.
 
 Reviews are limited to verified buyers: `POST /api/reviews` accepts a rating only when the account
 owns an order in `paid`, `shipped`, or `delivered` status containing that product. Anything else is

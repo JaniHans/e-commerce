@@ -118,7 +118,8 @@ public class AuthService {
                     securityUser.getRole().toString(),
                     false,
                     null,
-                    true);
+                    true,
+                    GreetingName.firstNameOf(securityUser.getUser()));
             return enrolment;
         }
 
@@ -132,7 +133,8 @@ public class AuthService {
                 securityUser.getRole().toString(),
                 false,
                 null,
-                false);
+                false,
+                GreetingName.firstNameOf(securityUser.getUser()));
 
     }
     @Transactional

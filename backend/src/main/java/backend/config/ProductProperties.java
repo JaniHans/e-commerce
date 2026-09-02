@@ -8,7 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Caps for storefront product reads: featured grid, related strip, and list excerpts.
+ * Caps for storefront product reads: featured grid, related strip, list excerpts, and typeahead.
+
  * <p>
  * Bound from {@code app.product.*}. No literals in the query services.
  * </p>
@@ -33,4 +34,9 @@ public class ProductProperties {
     @NotNull
     @Min(1)
     private Integer descriptionExcerptLength;
+
+    /** How many product and category name hits {@code GET /api/products/suggestions} returns each. */
+    @NotNull
+    @Min(1)
+    private Integer suggestionSize;
 }

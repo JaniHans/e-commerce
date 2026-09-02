@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 function Footer() {
     return (
         <footer className="border-t border-amber-100 bg-stone-950 px-4 py-12 text-stone-100 sm:px-6 lg:px-8">
@@ -19,10 +21,13 @@ function Footer() {
                 </div>
 
                 <div className="md:text-right">
-                    <h2 className="text-2xl font-semibold">Contact placeholder</h2>
+                    <h2 className="text-2xl font-semibold">Visit</h2>
                     <div className="mt-5 space-y-2 text-sm leading-6 text-stone-300">
-                        <p>Phone number</p>
-                        <p>Email</p>
+                        <p>
+                            <Link to="/about" className="hover:text-amber-200">
+                                About
+                            </Link>
+                        </p>
                     </div>
                     <div className="mt-6 flex items-center gap-3 md:justify-end">
                         <a href="https://www.facebook.com/share/1KKwbgrebU/" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-700 text-stone-200 transition hover:border-amber-200 hover:text-amber-200" aria-label="Facebook">

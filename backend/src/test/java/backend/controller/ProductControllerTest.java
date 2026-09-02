@@ -6,11 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import backend.dto.product.ProductSuggestionsResponse;
 import backend.dto.product.ProductSummaryResponse;
 import backend.exception.GlobalExceptionHandler;
 import backend.exception.ResourceNotFoundException;
 import backend.service.product.FeaturedProductService;
 import backend.service.product.ProductQueryService;
+import backend.service.product.ProductSuggestionService;
 import backend.service.product.RelatedProductService;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -28,6 +30,7 @@ class ProductControllerTest {
     private ProductQueryService productQueryService;
     private FeaturedProductService featuredProductService;
     private RelatedProductService relatedProductService;
+    private ProductSuggestionService productSuggestionService;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -35,8 +38,13 @@ class ProductControllerTest {
         productQueryService = Mockito.mock(ProductQueryService.class);
         featuredProductService = Mockito.mock(FeaturedProductService.class);
         relatedProductService = Mockito.mock(RelatedProductService.class);
+        productSuggestionService = Mockito.mock(ProductSuggestionService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new ProductController(productQueryService, featuredProductService, relatedProductService))
+                        new ProductController(
+                                productQueryService,
+                                featuredProductService,
+                                relatedProductService,
+                                productSuggestionService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -62,6 +70,19 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$[0].id").value(9));
 
         verify(relatedProductService).listRelated(PRODUCT_ID);
+    }
+
+    @Test
+    void suggestionsAreRoutedBeforeProductId() throws Exception {
+        when(productSuggestionService.suggest("wax"))
+                .thenReturn(new ProductSuggestionsResponse(List.of(), List.of()));
+
+        mockMvc.perform(get("/api/products/suggestions").param("q", "wax"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products").isArray())
+                .andExpect(jsonPath("$.categories").isArray());
+
+        verify(productSuggestionService).suggest("wax");
     }
 
     @Test

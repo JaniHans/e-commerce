@@ -29,6 +29,9 @@ import AdminOrdersPage from "../pages/admin/orders/AdminOrdersPage.tsx";
 import AdminOrderDetailPage from "../pages/admin/orders/AdminOrderDetailPage.tsx";
 import AdminUsersPage from "../pages/admin/users/AdminUsersPage.tsx";
 import AdminUserDetailPage from "../pages/admin/users/AdminUserDetailPage.tsx";
+import ContactPage from "../pages/ContactPage.tsx";
+import About from "../components/About.tsx";
+import NotFoundPage from "../pages/NotFoundPage.tsx";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -125,6 +128,9 @@ function App() {
                     </PrivateRoute>
                 }
             ></Route>
+            <Route path="/contact" element={<ContactPage/>}></Route>
+            <Route path="/about" element={<About/>}></Route>
+            <Route path="*" element={<NotFoundPage/>}></Route>
         </Routes>
     </>
   )

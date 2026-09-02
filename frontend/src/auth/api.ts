@@ -32,6 +32,7 @@ import type {
     TwoFactorVerifyRequest,
     TwoFactorVerifyResult,
 } from "./types.ts";
+import { greetingFirstName } from "./greetingName.ts";
 
 /**
  * Builds an Authorization header for endpoints protected by the in-memory app access token.
@@ -41,6 +42,19 @@ import type {
  */
 function bearer(accessToken: string): { headers: { Authorization: string } } {
     return { headers: { Authorization: `Bearer ${accessToken}` } };
+}
+
+/**
+ * Maps a login/2FA payload into the in-memory session, using first name only for Welcome.
+ */
+function toLoginSession(data: LoginApiResponse): LoginResponse {
+    return {
+        ...data,
+        kind: "login",
+        message: "logging in...",
+        adminTwoFactorEnrollmentRequired: data.adminTwoFactorEnrollmentRequired === true,
+        displayName: greetingFirstName(data.firstName),
+    };
 }
 
 /**
@@ -108,12 +122,7 @@ class AuthApi {
             (data) =>
                 data.twoFactorRequired && data.challengeId
                     ? { kind: "two_factor_required", challengeId: data.challengeId, expiresIn: data.expiresIn }
-                    : {
-                          ...data,
-                          kind: "login",
-                          message: "logging in...",
-                          adminTwoFactorEnrollmentRequired: data.adminTwoFactorEnrollmentRequired === true,
-                      },
+                    : toLoginSession(data),
             "Login failed",
         );
     }
@@ -127,7 +136,7 @@ class AuthApi {
     async verifyTwoFactor(request: TwoFactorVerifyRequest): Promise<TwoFactorVerifyResult> {
         return this.handleResponse<LoginApiResponse, LoginResponse>(
             httpClient.post("/auth/2fa/verify", request),
-            (data) => ({ ...data, kind: "login", message: "logging in..." }),
+            (data) => toLoginSession(data),
             "Verification failed",
         );
     }

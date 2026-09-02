@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.entity.Category;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -18,4 +19,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findByDeletedAtIsNull(Sort sort);
 
     Optional<Category> findByIdAndDeletedAtIsNull(Long id);
+
+    List<Category> findByDeletedAtIsNullAndNameContainingIgnoreCase(String name, Pageable pageable);
 }

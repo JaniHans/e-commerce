@@ -38,6 +38,7 @@ class FeaturedProductServiceTest {
         properties.setFeaturedSize(2);
         properties.setRelatedSize(4);
         properties.setDescriptionExcerptLength(160);
+        properties.setSuggestionSize(8);
         featuredProductService = new FeaturedProductService(productRepository, productMapper, properties);
     }
 

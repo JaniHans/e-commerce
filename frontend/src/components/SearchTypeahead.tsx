@@ -226,7 +226,7 @@ function SearchTypeahead({ inputId, variant }: SearchTypeaheadProps) {
                 <ul
                     id={listboxId}
                     role="listbox"
-                    className="absolute top-full z-50 mt-1 max-h-72 w-full overflow-auto rounded-md border border-stone-200 bg-white py-1 shadow-lg"
+                    className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 max-w-[calc(100vw-1.5rem)] overflow-auto rounded-md border border-stone-200 bg-white py-1 shadow-lg"
                 >
                     {suggestions.map((item, index) => {
                         const isActive = index === activeIndex;

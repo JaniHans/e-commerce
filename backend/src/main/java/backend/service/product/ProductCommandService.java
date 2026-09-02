@@ -15,6 +15,8 @@ import backend.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigInteger;
@@ -30,6 +32,7 @@ public class ProductCommandService {
     private final DimensionConverter dimensionConverter;
     private final ProductMapper productMapper;
     private final AdminProperties adminProperties;
+    private final ProductImageVariantService productImageVariantService;
     private final TransactionTemplate transactionTemplate;
 
     public ProductCommandService(
@@ -38,18 +41,21 @@ public class ProductCommandService {
             DimensionConverter dimensionConverter,
             ProductMapper productMapper,
             AdminProperties adminProperties,
+            ProductImageVariantService productImageVariantService,
             PlatformTransactionManager transactionManager) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.dimensionConverter = dimensionConverter;
         this.productMapper = productMapper;
         this.adminProperties = adminProperties;
+        this.productImageVariantService = productImageVariantService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Transactional
     public ProductDetailResponse createProduct(ProductCreateRequest request) {
         Product saved = productRepository.save(toNewProduct(request));
+        generateVariantsAfterCommit(request.imageKey());
         return productMapper.toDetail(saved);
     }
 
@@ -69,6 +75,7 @@ public class ProductCommandService {
             try {
                 ProductDetailResponse saved = transactionTemplate.execute(status -> {
                     Product persisted = productRepository.save(toNewProduct(item));
+                    generateVariantsAfterCommit(item.imageKey());
                     return productMapper.toDetail(persisted);
                 });
                 created.add(saved);
@@ -120,6 +127,9 @@ public class ProductCommandService {
         }
         product.setUpdatedAt(Instant.now());
         Product saved = productRepository.save(product);
+        if (request.imageKey() != null) {
+            generateVariantsAfterCommit(request.imageKey());
+        }
         return productMapper.toDetail(saved);
     }
 
@@ -159,6 +169,26 @@ public class ProductCommandService {
         }
         return categoryRepository.findByIdAndDeletedAtIsNull(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+    }
+
+    /**
+     * Runs variant generation after the product row commits so a failed fetch cannot
+     * mark the transaction rollback-only.
+     */
+    private void generateVariantsAfterCommit(String imageKey) {
+        if (imageKey == null || imageKey.isBlank()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    productImageVariantService.generateSafely(imageKey);
+                }
+            });
+            return;
+        }
+        productImageVariantService.generateSafely(imageKey);
     }
 
     private static String publicRowMessage(RuntimeException ex) {

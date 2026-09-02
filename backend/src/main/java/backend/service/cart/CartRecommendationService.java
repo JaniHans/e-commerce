@@ -65,7 +65,8 @@ public class CartRecommendationService {
                 product.getId(),
                 product.getName(),
                 product.getPrice(),
-                productImageStorageService.buildPublicUrl(product.getImageObjectKey())
+                productImageStorageService.buildPublicUrl(product.getImageObjectKey()),
+                productImageStorageService.buildVariantUrls(product.getImageObjectKey())
         );
     }
 }

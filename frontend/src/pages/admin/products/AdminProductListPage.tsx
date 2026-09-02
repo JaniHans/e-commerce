@@ -306,7 +306,8 @@ function AdminProductListPage() {
                     </form>
                 )}
 
-                <div className="mt-8 overflow-hidden rounded-md border border-amber-100 bg-white shadow-sm">
+                <p className="mt-6 text-xs text-stone-500 sm:hidden">Swipe sideways to see all columns.</p>
+                <div className="mt-2 overflow-x-auto rounded-md border border-amber-100 bg-white shadow-sm sm:mt-8">
                     {loading ? (
                         <p className="px-5 py-8 text-sm text-stone-600">
                             {uploadingCsv ? "Uploading CSV and refreshing…" : "Loading products…"}
@@ -314,7 +315,7 @@ function AdminProductListPage() {
                     ) : products.length === 0 ? (
                         <p className="px-5 py-8 text-sm text-stone-600">No products yet. Create the first one.</p>
                     ) : (
-                        <table className="min-w-full divide-y divide-amber-100 text-left text-sm">
+                        <table className="min-w-[40rem] divide-y divide-amber-100 text-left text-sm">
                             <thead className="bg-[#fffdf7] text-xs uppercase tracking-wide text-stone-500">
                                 <tr>
                                     <th className="px-4 py-3 font-semibold">Name</th>

@@ -38,7 +38,8 @@ public class ProductMapper {
                 product.getRatingCount(),
                 productImageStorageService.buildPublicUrl(product.getImageObjectKey()),
                 product.getStockQuantity() > 0,
-                excerpt(product.getDescription(), productProperties.getDescriptionExcerptLength())
+                excerpt(product.getDescription(), productProperties.getDescriptionExcerptLength()),
+                productImageStorageService.buildVariantUrls(product.getImageObjectKey())
         );
     }
 
@@ -59,7 +60,8 @@ public class ProductMapper {
                 product.getRatingAvg(),
                 product.getRatingCount(),
                 dimensions,
-                productImageStorageService.buildPublicUrl(product.getImageObjectKey())
+                productImageStorageService.buildPublicUrl(product.getImageObjectKey()),
+                productImageStorageService.buildVariantUrls(product.getImageObjectKey())
         );
     }
 

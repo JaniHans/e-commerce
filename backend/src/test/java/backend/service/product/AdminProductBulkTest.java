@@ -42,6 +42,8 @@ class AdminProductBulkTest {
     @Mock
     private ProductMapper productMapper;
     @Mock
+    private ProductImageVariantService productImageVariantService;
+    @Mock
     private PlatformTransactionManager transactionManager;
 
     private ProductCommandService commandService;
@@ -58,6 +60,7 @@ class AdminProductBulkTest {
                 dimensionConverter,
                 productMapper,
                 adminProperties,
+                productImageVariantService,
                 transactionManager);
     }
 

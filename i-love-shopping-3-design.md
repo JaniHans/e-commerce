@@ -72,7 +72,7 @@ Measured against the current `feature/design/SC-13.0` tree, not against older do
 | Delivery options      | MISSING as data         | Hardcoded in `CheckoutService.shippingMethods()` + [CheckoutProperties.java](backend/src/main/java/backend/config/CheckoutProperties.java)                                  |
 | 2FA                   | OPTIONAL per user       | [AuthService](backend/src/main/java/backend/service/AuthService.java) login gate; no admin enforcement                                                                      |
 | Rate limiting         | PARTIAL                 | `TwoFactorVerifyRateLimiter` only; no platform token bucket                                                                                                                 |
-| TLS                   | MISSING                 | `application.properties` has `server.port=8080`, no `server.ssl.*`                                                                                                          |
+| TLS                   | MISSING                 | Nginx listens on 5173 HTTP only ([frontend/nginx.conf](frontend/nginx.conf)); backend is plaintext `server.port=8080`. No edge HTTPS listener, no cert mount.               |
 | Encryption at rest    | PARTIAL                 | `Address`, `Profile`, `GuestUser`, `OrderCustomerDetails`, `OrderShippingAddress`, `Payment.providerReference`, 2FA secret                                                  |
 | Roles                 | DONE                    | `Role.ADMIN / USER / GUEST_USER`, [Authority.java](backend/src/main/java/backend/entity/Authority.java)                                                                     |
 
@@ -107,7 +107,9 @@ login lookup. Those are hashing decisions, not encryption gaps.
 ### Infrastructure
 
 `docker-compose.yml` runs postgres, rabbitmq, mailpit, backend on 8080, and an nginx frontend on 5173
-([frontend/nginx.conf](frontend/nginx.conf)). No HTTPS listener yet.
+([frontend/nginx.conf](frontend/nginx.conf)). No HTTPS listener yet. SC-18.0 adds TLS at this nginx
+edge and leaves Spring HTTP on the Compose network; a later real host reuses that topology with a
+public certificate.
 
 ---
 
@@ -127,7 +129,7 @@ One major number per theme. A sub-number is used only when a theme is too large 
 | `feature/storefront-pages/SC-16.0`   | Home, PLP view toggle, PDP reviews and related, search results, delivery estimate | SC-14.0          |
 | `feature/global-ui/SC-16.1`          | Cart preview, quick search, contact, about, 404                                   | SC-16.0          |
 | `feature/media-responsive/SC-17.0`   | Multi-size product images, 320/768/1024/1440 viewports                            | SC-16.1          |
-| `feature/security-hardening/SC-18.0` | Self-signed TLS, token bucket, encryption audit                                   | SC-15.0          |
+| `feature/security-hardening/SC-18.0` | Nginx-edge TLS (self-signed demo), token bucket, encryption audit                 | SC-15.0          |
 | `feature/seo-accessibility/SC-19.0`  | Titles, meta, heading hierarchy, alt text, 200% zoom                              | SC-17.0          |
 | `feature/test-suite/SC-20.0`         | Unit, API, user flow, and security automation                                     | SC-18.0, SC-19.0 |
 | `feature/load-performance/SC-21.0`   | Load scenarios and bottleneck report                                              | SC-20.0          |
@@ -886,7 +888,13 @@ green. Fix every failure before calling the branch done.
 
 ## feature/security-hardening/SC-18.0
 
-TLS, platform-wide rate limiting, and a documented encryption audit.
+TLS at the Compose nginx edge (self-signed for the local demo, swappable for a later deploy),
+platform-wide rate limiting, and a documented encryption audit.
+
+The testing point is "self-signed TLS certificate is configured". That is proven on
+`docker compose up`, not by putting a PKCS12 on Tomcat. Local demo and a later public host share
+one topology: the browser talks HTTPS to nginx; Spring stays HTTP on the private network and is
+HTTPS-aware through env and forwarded headers. Only the certificate and the hostname values change.
 
 ### WHAT
 
@@ -902,15 +910,40 @@ TLS, platform-wide rate limiting, and a documented encryption audit.
 
 TLS:
 
-1. Generate a self-signed certificate into a PKCS12 keystore and keep it out of git. Add a documented
-  generation command to the README, in the same style as the reCAPTCHA and Google OAuth sections.
-2. Add `server.ssl.*` bound to `.env` values, with keystore path, password, and alias as properties.
-3. Terminate TLS at nginx for the frontend as well: add a 443 listener to
-  [frontend/nginx.conf](frontend/nginx.conf) and mount the certificate in `docker-compose.yml`.
-4. Redirect HTTP to HTTPS and update `VITE_API_URL`, the CORS origins in
-  [CorsProperties.java](backend/src/main/java/backend/config/CorsProperties.java), and the Stripe
-   `return_url` origin accordingly.
-5. Mark session and refresh cookies `Secure` once HTTPS is the default path.
+1. Treat TLS as an edge concern. Terminate it on the frontend nginx in Compose. Spring keeps
+  `server.port=8080` HTTP on the Compose network. Do **not** add `server.ssl.*` for this testing
+  point: a keystore on Tomcat is a second terminator that a later reverse proxy or load balancer
+  would have to undo, and it would break the existing in-container `curl http://localhost:8080/actuator/health`
+  check. Official split: [Spring Boot SSL](https://docs.spring.io/spring-boot/reference/howto/webserver.html#howto.webserver.configure-ssl)
+  when the app **is** the edge; [nginx HTTPS](https://nginx.org/en/docs/http/configuring_https_servers.html)
+  when nginx is the edge. This stack already has nginx in front of the UI.
+2. Generate a self-signed PEM pair for `localhost` (`openssl req -x509` or equivalent), keep it out
+  of git, and mount it into the frontend container from a Compose volume. Document the generation
+  command in the README in the same style as the reCAPTCHA and Google OAuth sections. Do not `COPY`
+  the cert into the frontend image. A later deploy reuses the same `ssl_certificate` /
+  `ssl_certificate_key` paths with a publicly trusted pair (Let's Encrypt or the platform load
+  balancer) per [OWASP Transport Layer Protection](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Protection_Cheat_Sheet.html);
+  the application image does not change.
+3. Add a `443` listener to [frontend/nginx.conf](frontend/nginx.conf), publish it as `443:443` so
+  the demo URL is `https://localhost`, and redirect remaining HTTP listeners (`80` and, if still
+  published, `5173`) to HTTPS. Proxy `/api/`, `/oauth2/`, and `/login/oauth2/` to
+  `http://backend:8080` so the browser has one HTTPS origin. Keep host port `8080` published for
+  Stripe CLI webhook forwarding (`stripe listen --forward-to localhost:8080/...`); that port is not
+  the storefront entry point.
+4. Drive every HTTPS-aware URL from env, never hardcode `https://localhost`. Compose demo values go
+  in `.env.example`: `VITE_API_URL=https://localhost/api`, `APP_CORS_ALLOWED_ORIGINS=https://localhost`,
+  OAuth success / failure / 2FA redirects on `https://localhost`, Google Cloud redirect URI
+  `https://localhost/login/oauth2/code/google`, Stripe `return_url` origin `https://localhost`. A
+  later host sets the public hostname in the same keys. Bind
+  `server.forward-headers-strategy=framework` so Spring honours `X-Forwarded-Proto` from nginx
+  ([Spring forwarded headers](https://docs.spring.io/spring-boot/reference/web/servlet.html#web.servlet.embedded-container)).
+5. Mark refresh, cart, and guest-order cookies `Secure` from the existing env flags
+  (`CART_GUEST_COOKIE_SECURE`, `CHECKOUT_GUEST_ORDER_COOKIE_SECURE`, plus the same pattern for the
+  refresh cookie in [AuthCookieService.java](backend/src/main/java/backend/service/AuthCookieService.java)
+  — it currently hardcodes `setSecure(false)`). On the Compose HTTPS path those flags are `true`.
+  Host-dev (`npm run dev` + `spring-boot:run` on HTTP) may keep them `false`; that path is not the
+  testing-point demonstration. Changing CORS, cookie flags, and the Stripe return origin together
+  is mandatory: one without the others silently breaks checkout.
 
 Token bucket:
 
@@ -945,10 +978,20 @@ Encryption audit:
 - Rate limiting is in-memory per instance. That is correct for this deployment; note in the README that
 a distributed backing store would be required behind more than one instance.
 - The limiter sits in the filter chain ahead of authentication so unauthenticated floods are cheap to reject.
-- A self-signed certificate makes browsers warn. The README must say so and give the trust steps, or
-the reviewer will read the warning as a broken build.
-- Turning on HTTPS touches CORS, cookies, and the Stripe return URL together. Changing one without the
-others silently breaks checkout, which is why they are one step here.
+- Local demo and later deploy are the same nginx-edge topology. The self-signed cert proves the
+testing point on Docker; it is not the production credential. External-facing hosts must use a
+publicly trusted certificate ([skills/security/security.md](skills/security/security.md)).
+- A self-signed certificate makes browsers show "Not secure" even though the channel is encrypted.
+That warning is an untrusted-issuer problem, not a missing handshake. The README must say so and
+give the trust / proceed steps, or the reviewer will read the warning as a broken build.
+- Mixed schemes (HTTPS UI talking to HTTP API, or the reverse) make the two localhost ports
+cross-site and drop credentialed cookies. The nginx single origin (`https://localhost` serving UI
+and `/api`) avoids that. Do not leave `VITE_API_URL` on `http://localhost:8080` once the UI is HTTPS.
+- Turning on HTTPS touches CORS, cookies, OAuth redirect URIs (app + Google Cloud Console), and the
+Stripe `return_url` together. Changing one without the others silently breaks checkout or Google
+login, which is why they are one step here.
+- Postgres, RabbitMQ, Mailpit, and the Stripe CLI path to published `8080` stay HTTP on the private
+or host-local network. TLS is browser-to-nginx only.
 
 
 
@@ -960,7 +1003,8 @@ others silently breaks checkout, which is why they are one step here.
 | `RateLimitFilterTest`        | Bucket consumed per request, 429 after capacity, refill restores access, per-user and per-address keys separate |
 | `RateLimitPropertiesTest`    | Configuration binds, invalid values rejected at startup                                                         |
 | `StripeWebhookRateLimitTest` | Webhook route is not throttled                                                                                  |
-| `TlsConfigurationIT`         | Application starts with the keystore and serves HTTPS                                                           |
+| Compose TLS smoke (README)   | `curl -kI https://localhost` succeeds; `openssl s_client -connect localhost:443` shows the self-signed issuer; backend health stays HTTP inside the container |
+| Cookie `Secure` flag tests   | Refresh, cart, and guest-order cookies follow configuration; Compose HTTPS `.env.example` sets the flags `true` |
 | `EncryptionAuditIT`          | `@DataJpaTest` with Testcontainers: every audited column is ciphertext or a hash in native SQL, never plaintext |
 | Security suite (SC-20.0)     | Injection and malformed input rejected on the new endpoints                                                     |
 
@@ -971,7 +1015,8 @@ others silently breaks checkout, which is why they are one step here.
 
 Both major items change `SecurityConfig` and the filter chain:
 
-1. TLS, cookie flags, and CORS origins.
+1. Cookie `Secure` flags and CORS origins (HTTPS scheme). Nginx TLS itself does not belong in
+  `SecurityConfig`; Spring does not terminate TLS in this branch.
 2. The token bucket filter and its position in the chain.
 
 Get sign-off on the filter ordering before implementation.
@@ -984,8 +1029,10 @@ normal single-user manual testing; if it does, the bucket is misconfigured.
 
 ### DONE WHEN
 
-The stack serves HTTPS from Docker, the limiter returns 429 with `Retry-After` under abuse, the
-encryption audit table is in the README, and the full backend suite is green.
+The Docker stack serves the storefront on `https://localhost` from nginx with a mounted self-signed
+certificate, Spring remains HTTP behind it, the README documents local trust steps and how a later
+host swaps in a public cert on the same paths, the limiter returns 429 with `Retry-After` under
+abuse, the encryption audit table is in the README, and the full backend suite is green.
 
 **BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
 context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
@@ -1004,7 +1051,6 @@ Runs after every page exists, so nothing is retrofitted twice.
 - [] Basic SEO: title tags under 60 characters, proper heading hierarchy (H2-H6), logical URL structure, descriptive alt text
 - [] All meaningful images include descriptive alt text
 - [] Text remains readable when zoomed to 200%
-- [] Student can explain the importance of semantic HTML for accessibility
 
 
 
@@ -1274,7 +1320,9 @@ Final quality pass and the deliverable documentation.
 2. Update the README with every `.env.example` value added across SC-14.0 to SC-21.0, each with an
   explanation and external setup steps where relevant, matching the existing reCAPTCHA and Google
    OAuth sections.
-3. Add the TLS trust walkthrough from SC-18.0 and the admin 2FA enrolment walkthrough from SC-15.0.
+3. Add the TLS trust walkthrough from SC-18.0 (self-signed local demo, browser warning, and how a
+  later host replaces the cert without changing the app) and the admin 2FA enrolment walkthrough
+  from SC-15.0.
 4. Summarise the SC-21.0 performance report in the README and link the full document.
 5. Verify the clean-clone path: fresh clone, copy `.env.example`, `docker compose up --build`, and
   confirm nothing beyond Docker and the Stripe CLI is required.

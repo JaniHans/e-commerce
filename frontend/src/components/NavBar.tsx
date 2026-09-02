@@ -69,10 +69,10 @@ function NavBar() {
 
     return (
         <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur">
-            <nav className="mx-auto flex min-h-[76px] max-w-7xl items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
-                <div className="flex shrink-0 items-center gap-2">
+            <nav className="mx-auto flex min-h-[64px] max-w-7xl items-center gap-2 px-3 py-2 sm:min-h-[76px] sm:gap-4 sm:px-6 lg:px-8">
+                <div className="flex min-w-0 shrink items-center gap-1 sm:gap-2">
                     <Link to="/" className="flex shrink-0 items-center" aria-label="Profumo home">
-                        <svg className="h-14 w-40 sm:h-16 sm:w-48" viewBox="0 0 320 200" fill="none" aria-hidden="true">
+                        <svg className="h-10 w-[7.5rem] sm:h-14 sm:w-40 md:h-16 md:w-48" viewBox="0 0 320 200" fill="none" aria-hidden="true">
                             <g fill="#d2b78f" stroke="#2f2a24" strokeWidth="2.2" strokeLinejoin="round">
                                 <polygon points="120,8 142,8 153,27 142,46 120,46 109,27"/>
                                 <polygon points="200,8 222,8 233,27 222,46 200,46 189,27"/>
@@ -109,13 +109,13 @@ function NavBar() {
                     )}
                     <Link
                         to="/product"
-                        className="rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
+                        className="hidden rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950 md:inline"
                     >
                         Products
                     </Link>
                     <Link
                         to="/about"
-                        className="rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950"
+                        className="hidden rounded-md px-2 py-1.5 text-sm font-semibold text-stone-800 transition hover:bg-amber-100 hover:text-stone-950 md:inline"
                     >
                         About
                     </Link>
@@ -123,7 +123,7 @@ function NavBar() {
 
                 <SearchTypeahead inputId="site-search" variant="desktop" />
 
-                <div className="flex flex-1 items-center justify-end gap-2">
+                <div className="flex shrink-0 items-center justify-end gap-2">
                     {isAuthenticated && (
                         <span className="hidden text-sm font-semibold text-stone-800 sm:inline">
                             Welcome{greetingName ? `, ${greetingName}` : ""}
@@ -149,7 +149,7 @@ function NavBar() {
                     {isAuthenticated && !isAdmin && (
                         <Link
                             to="/account/orders"
-                            className="rounded-md border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-100"
+                            className="hidden rounded-md border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 shadow-sm transition hover:bg-amber-100 sm:inline-flex"
                         >
                             Orders
                         </Link>
@@ -186,7 +186,21 @@ function NavBar() {
                     </div>
                 </div>
             </nav>
-            <div className="border-t border-stone-200 px-4 py-3 md:hidden">
+            <div className="border-t border-stone-200 px-3 py-3 md:hidden">
+                <div className="mb-2 flex items-center gap-3">
+                    <Link
+                        to="/product"
+                        className="text-sm font-semibold text-stone-800"
+                    >
+                        Products
+                    </Link>
+                    <Link
+                        to="/about"
+                        className="text-sm font-semibold text-stone-800"
+                    >
+                        About
+                    </Link>
+                </div>
                 <SearchTypeahead inputId="mobile-site-search" variant="mobile" />
             </div>
         </header>

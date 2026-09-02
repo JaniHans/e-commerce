@@ -30,6 +30,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -389,6 +390,9 @@ public class CartService {
         String imageUrl = product != null
                 ? productImageStorageService.buildPublicUrl(product.getImageObjectKey())
                 : null;
+        Map<String, String> imageVariants = product != null
+                ? productImageStorageService.buildVariantUrls(product.getImageObjectKey())
+                : Map.of();
         BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
         return new CartItemResponse(
                 item.getId(),
@@ -397,7 +401,8 @@ public class CartService {
                 (int) item.getQuantity(),
                 unitPrice,
                 lineTotal,
-                imageUrl
+                imageUrl,
+                imageVariants
         );
     }
 

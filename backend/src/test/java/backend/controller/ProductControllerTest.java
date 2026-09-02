@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import backend.dto.product.ProductDetailResponse;
 import backend.dto.product.ProductSuggestionsResponse;
 import backend.dto.product.ProductSummaryResponse;
 import backend.exception.GlobalExceptionHandler;
@@ -17,6 +18,7 @@ import backend.service.product.RelatedProductService;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -56,9 +58,27 @@ class ProductControllerTest {
         mockMvc.perform(get("/api/products/featured"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].descriptionExcerpt").value("Warm wax"));
+                .andExpect(jsonPath("$[0].descriptionExcerpt").value("Warm wax"))
+                .andExpect(jsonPath("$[0].imageUrl").value("https://cdn.example/candles/ball.jpg"))
+                .andExpect(jsonPath("$[0].imageVariants.full").value("https://cdn.example/candles/ball.jpg"))
+                .andExpect(jsonPath("$[0].imageVariants.thumb").value("https://cdn.example/candles/ball-thumb.jpg"))
+                .andExpect(jsonPath("$[0].imageVariants.card").value("https://cdn.example/candles/ball-card.jpg"));
 
         verify(featuredProductService).listFeatured();
+    }
+
+    @Test
+    void productDetailKeepsImageUrlAndExposesVariants() throws Exception {
+        when(productQueryService.getProduct(PRODUCT_ID)).thenReturn(sampleDetail());
+
+        mockMvc.perform(get("/api/products/42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value("https://cdn.example/candles/ball.jpg"))
+                .andExpect(jsonPath("$.imageVariants.full").value("https://cdn.example/candles/ball.jpg"))
+                .andExpect(jsonPath("$.imageVariants.thumb").value("https://cdn.example/candles/ball-thumb.jpg"))
+                .andExpect(jsonPath("$.imageVariants.card").value("https://cdn.example/candles/ball-card.jpg"));
+
+        verify(productQueryService).getProduct(PRODUCT_ID);
     }
 
     @Test
@@ -105,8 +125,33 @@ class ProductControllerTest {
                 "Candles",
                 new BigDecimal("4.5"),
                 3,
-                null,
+                "https://cdn.example/candles/ball.jpg",
                 true,
-                "Warm wax");
+                "Warm wax",
+                variantMap());
+    }
+
+    private static ProductDetailResponse sampleDetail() {
+        return new ProductDetailResponse(
+                PRODUCT_ID,
+                "Candle",
+                "Warm wax",
+                BigDecimal.TEN,
+                4L,
+                "Profumo",
+                1L,
+                "Candles",
+                new BigDecimal("4.5"),
+                3,
+                null,
+                "https://cdn.example/candles/ball.jpg",
+                variantMap());
+    }
+
+    private static Map<String, String> variantMap() {
+        return Map.of(
+                "full", "https://cdn.example/candles/ball.jpg",
+                "thumb", "https://cdn.example/candles/ball-thumb.jpg",
+                "card", "https://cdn.example/candles/ball-card.jpg");
     }
 }

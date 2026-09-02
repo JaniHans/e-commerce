@@ -182,7 +182,9 @@ function CartPage() {
                                         <div className="h-24 w-24 shrink-0 overflow-hidden rounded-md border border-amber-100 bg-[#fffaf0]">
                                             <ProductImage
                                                 imageUrl={item.imageUrl}
+                                                imageVariants={item.imageVariants}
                                                 name={item.productName}
+                                                sizes="thumb"
                                             />
                                         </div>
                                         <div className="min-w-0 flex-1">
@@ -267,7 +269,12 @@ function CartPage() {
                                 >
                                     <Link to={`/product/${item.productId}`} className="block">
                                         <div className="h-32 overflow-hidden rounded-md bg-[#fffaf0]">
-                                            <ProductImage imageUrl={item.imageUrl} name={item.name} />
+                                            <ProductImage
+                                                imageUrl={item.imageUrl}
+                                                imageVariants={item.imageVariants}
+                                                name={item.name}
+                                                sizes="thumb"
+                                            />
                                         </div>
                                         <p className="mt-3 text-sm font-semibold text-stone-950">{item.name}</p>
                                         <p className="mt-1 text-sm text-stone-600">

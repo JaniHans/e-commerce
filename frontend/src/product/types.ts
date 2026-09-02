@@ -31,6 +31,7 @@ export type ProductSummaryResponse = {
     imageUrl: string | null;
     inStock: boolean;
     descriptionExcerpt: string | null;
+    imageVariants?: Record<string, string>;
 };
 
 export type MetricDimensionsDto = {
@@ -65,6 +66,7 @@ export type ProductDetailResponse = {
     ratingCount: number;
     dimensions: DimensionsDto;
     imageUrl: string | null;
+    imageVariants?: Record<string, string>;
 };
 
 export type PageResponse<T> = {

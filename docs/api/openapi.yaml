@@ -25,9 +25,10 @@ info:
     `profile` / `address` PII are encrypted at rest; the API returns decrypted
     shipping addresses and never exposes the PaymentIntent id. Passwords and
     session tokens remain hashed (BCrypt / SHA-256), not AES-encrypted. Each product has one
-    image: admin write payloads use `imageKey` (S3 object key);
-    read responses expose a ready-to-use `imageUrl`. There is no multipart image
-    upload endpoint and no separate product-image resource table in the API.
+    original image: admin write payloads use `imageKey` (S3 object key);
+    read responses expose a ready-to-use `imageUrl` for that original plus an `imageVariants`
+    map of public URLs derived from object-key convention (`thumb`, `card`, `full`).
+    There is no multipart image upload endpoint and no separate product-image resource table in the API.
     Google OAuth login is handled by Spring Security filters at
     `/oauth2/authorization/{provider}` and `/login/oauth2/code/{provider}` (not
     listed as controller routes below). Operations marked with
@@ -2671,6 +2672,15 @@ components:
             Truncated product description for list views. Null when the product has
             no description. Length is capped by `PRODUCT_DESCRIPTION_EXCERPT_LENGTH`.
           description: True when stockQuantity is greater than zero. Catalog cards use this to disable add-to-cart without exposing the numeric stock.
+        imageVariants:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+          description: >
+            Public URLs keyed by variant name (`thumb`, `card`, `full`). Derived at
+            read time from the stored object key. `full` matches `imageUrl`. Empty
+            when no image key is stored.
     ProductDetailResponse:
       type: object
       required: [id, name, description, price, stockQuantity, brand, ratingAvg, ratingCount, dimensions]
@@ -2719,6 +2729,15 @@ components:
             - "null"
           format: uri
           description: Public image URL built from configured media base URL and stored object key.
+        imageVariants:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+          description: >
+            Public URLs keyed by variant name (`thumb`, `card`, `full`). Derived at
+            read time from the stored object key. `full` matches `imageUrl`. Empty
+            when no image key is stored.
     ProductSummaryPageResponse:
       type: object
       required: [content, page, size, totalElements, totalPages]
@@ -3213,6 +3232,14 @@ components:
           type: string
           format: uri
           nullable: true
+        imageVariants:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+          description: >
+            Public URLs keyed by variant name (`thumb`, `card`, `full`). Same convention
+            as product reads. Empty when the suggestion has no product image.
     CartItem:
       type: object
       required: [id, productId, productName, quantity, unitPrice, lineTotal]
@@ -3239,7 +3266,15 @@ components:
           type: string
           format: uri
           nullable: true
-          description: Ready-to-use product thumbnail URL, or null when no image.
+          description: Ready-to-use original product image URL, or null when no image.
+        imageVariants:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+          description: >
+            Public URLs keyed by variant name (`thumb`, `card`, `full`). Cart lines
+            should prefer `thumb`. Empty when no image key is stored.
     AddCartItemRequest:
       type: object
       required: [productId, quantity]

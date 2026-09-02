@@ -50,7 +50,12 @@ function ProductCard({ product, variant = "grid" }: ProductCardProps) {
                         : "group block aspect-square overflow-hidden bg-amber-50"
                 }
             >
-                <ProductImage imageUrl={product.imageUrl} name={product.name} />
+                <ProductImage
+                    imageUrl={product.imageUrl}
+                    imageVariants={product.imageVariants}
+                    name={product.name}
+                    sizes="card"
+                />
             </Link>
 
             <div className={isList ? "flex min-w-0 flex-1 flex-col" : "flex flex-1 flex-col"}>

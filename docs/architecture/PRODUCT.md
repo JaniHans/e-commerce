@@ -6,7 +6,7 @@ This document is the single source of truth for how the product catalog is desig
 
 - API contract: [`docs/api/openapi.yaml`](../api/openapi.yaml)
 - Database overview: [`docs/architecture/DATABASE.md`](DATABASE.md) (note: the catalog section in DATABASE.md may lag behind migrations V14/V16; this document reflects the current schema)
-- Environment: `.env.example` (`APP_MEDIA_PUBLIC_BASE_URL`)
+- Environment: `.env.example` (`APP_MEDIA_PUBLIC_BASE_URL`, optional `APP_MEDIA_S3_*` for variant writes)
 
 ---
 
@@ -17,7 +17,8 @@ Project 1/3 delivers a browsable product catalog with:
 - Full-text search, faceted filtering, and sorting
 - Category browsing (flat list with optional parent hierarchy)
 - Product detail with metric and imperial dimensions
-- One image per product (S3 object key stored in PostgreSQL)
+- One original image per product (S3 object key stored in PostgreSQL); thumb and card
+  variants are derived objects in the same bucket, not a second table
 - Admin-only create, bulk create, partial update, and soft delete
 
 Out of scope here: cart, checkout, orders (Project 2), admin UI polish and CDN hardening (Project 3).
@@ -62,10 +63,11 @@ Controller
 
 Service
   ProductQueryService        → ProductRepository + ProductSpecifications
-  ProductCommandService      → ProductRepository, CategoryRepository
+  ProductCommandService      → ProductRepository, CategoryRepository, ProductImageVariantService
   ProductMapper              → DimensionConverter, ProductImageStorageService
   DimensionConverter         → metric storage, imperial derivation
-  ProductImageStorageService → APP_MEDIA_PUBLIC_BASE_URL + object key → imageUrl
+  ProductImageStorageService → APP_MEDIA_PUBLIC_BASE_URL + object key → imageUrl; variant URLs from key convention
+  ProductImageVariantService → Thumbnailator thumb/card objects (optional S3 write)
 ```
 
 ---
@@ -120,11 +122,12 @@ API responses expose both via `DimensionsDto { metric, imperial }`.
 
 ### Single image per product (V16 migration)
 
-Earlier design used a separate `product_image` table. Migration `V16__product_single_image.sql` moved to **one image per product**:
+Earlier design used a separate `product_image` table. Migration `V16__product_single_image.sql` moved to **one original image per product**:
 
-- Column `product.image_object_key` holds the S3 key
+- Column `product.image_object_key` holds the S3 key of the original (`full`)
 - Table `product_image` was dropped
 - No gallery, no separate image CRUD endpoints
+- Thumb and card files live in the same bucket under a key convention (see Decision D3). V30 stays unused — variants are not a table.
 
 ---
 
@@ -150,8 +153,26 @@ image_object_key:                        APP_MEDIA_PUBLIC_BASE_URL:          ima
 
 - **Database** stores *what* the image is (`image_object_key`)
 - **Environment** stores *where* images are hosted (`APP_MEDIA_PUBLIC_BASE_URL` → `app.media.public-base-url`)
-- **API read responses** return a ready-to-use `imageUrl`
+- **API read responses** return a ready-to-use `imageUrl` (the original) and an `imageVariants` map
 - **Admin write payloads** accept `imageKey` (the object key), never a full URL
+
+### Size variants (still Decision D3, no extra table)
+
+Variants are **separate objects** in the same bucket, not CSS `width` on the original. A 320px client must download fewer bytes than a 1440px client.
+
+Key convention (suffixes are configuration, not code literals):
+
+```text
+candles/ball_bubble.jpg        → full  (stored image_object_key; imageUrl)
+candles/ball_bubble-thumb.jpg  → thumb (cart, compact previews)
+candles/ball_bubble-card.jpg   → card  (PLP / home / related)
+```
+
+Read mapping is string concatenation via `ProductImageStorageService.buildVariantUrls`. Write path (`ProductImageVariantService`) downloads the public original, resizes with Thumbnailator (aspect ratio kept), and `PutObject`s thumb and card. The same key is overwritten on regenerate.
+
+If S3 write is not configured (`APP_MEDIA_S3_BUCKET` / `APP_MEDIA_S3_REGION` empty), the app still starts; generation and the startup backfill are no-ops. `imageUrl` never changes meaning. Failed generation does not roll back the product row; the map still exposes convention URLs so the browser can fall back to `src={imageUrl}`.
+
+Startup `ApplicationRunner` backfill: for each active product with an `image_object_key`, skip when the thumb object already exists, otherwise generate. Safe on an empty database.
 
 ### Why object key, not full URL?
 
@@ -180,8 +201,9 @@ sequenceDiagram
   Admin->>S3: PutObject (upload image)
   Admin->>BE: POST /api/admin/products (JSON incl. imageKey)
   BE->>PG: INSERT product incl. image_object_key
+  BE->>BE: generate thumb/card objects (best-effort, after commit)
   BE->>BE: imageUrl = publicBaseUrl + imageKey
-  BE-->>Admin: ProductDetailResponse with imageUrl
+  BE-->>Admin: ProductDetailResponse with imageUrl and imageVariants
 ```
 
 ### Read flow
@@ -195,8 +217,9 @@ sequenceDiagram
   FE->>BE: GET /api/products/{id}
   BE->>PG: SELECT product WHERE deleted_at IS NULL
   BE->>BE: imageUrl = publicBaseUrl + imageObjectKey
-  BE-->>FE: ProductDetailResponse with imageUrl
-  FE->>FE: img src={imageUrl} alt={name}
+  BE->>BE: imageVariants from key convention
+  BE-->>FE: ProductDetailResponse with imageUrl and imageVariants
+  FE->>FE: img src={imageUrl} srcSet from imageVariants
 ```
 
 The frontend never needs the raw object key for display.
@@ -230,7 +253,7 @@ Invalid sort value → `400 Bad Request`.
 
 ```json
 {
-  "content": [ { "id": "1001", "name": "...", "price": 19.99, "brand": "...", "categoryId": 1, "categoryName": "Candles", "ratingAvg": 4.5, "ratingCount": 12, "imageUrl": "https://..." } ],
+  "content": [ { "id": "1001", "name": "...", "price": 19.99, "brand": "...", "categoryId": 1, "categoryName": "Candles", "ratingAvg": 4.5, "ratingCount": 12, "imageUrl": "https://...", "imageVariants": { "full": "https://...", "thumb": "https://...", "card": "https://..." } } ],
   "page": 0,
   "size": 20,
   "totalElements": 42,
@@ -238,7 +261,7 @@ Invalid sort value → `400 Bad Request`.
 }
 ```
 
-`categoryId` and `categoryName` are `null` when no category is assigned. `imageUrl` is `null` when no image key is stored.
+`categoryId` and `categoryName` are `null` when no category is assigned. `imageUrl` is `null` and `imageVariants` is empty when no image key is stored.
 
 ### Facet counts
 
@@ -254,7 +277,7 @@ Use facet counts to populate filter UI; re-fetch when filters change.
 
 `GET /api/products/{productId}`
 
-**Response:** `ProductDetailResponse` with full description, stock, dimensions (metric + imperial), and `imageUrl`.
+**Response:** `ProductDetailResponse` with full description, stock, dimensions (metric + imperial), `imageUrl`, and `imageVariants`.
 
 Product IDs are BigInteger values serialized as numeric strings (e.g. `"1001"`).
 
@@ -360,7 +383,7 @@ Admin writes are **not** exposed on public product paths. Catalog `permitAll` is
 - [x] Use OpenAPI types/schemas from [`docs/api/openapi.yaml`](../api/openapi.yaml) as the contract
 - [x] Product list: wire filters (`q`, `brand`, `categoryId`, price range) to `GET /api/products` and facet counts to `GET /api/products/facets`
 - [x] Pagination: read `totalPages` / `totalElements` from `PageResponse`; clamp `size` ≤ 50
-- [x] Product cards and detail: render `imageUrl` directly; handle `null` (placeholder image)
+- [x] Product cards and detail: render `imageUrl` as `src` fallback; when `imageVariants` is present, set `srcset`/`sizes`. Keep the CSS-gradient placeholder when `imageUrl` is null
 - [x] Category nav: fetch `GET /api/categories` (flat `{ id, name }`; backend does not expose `parentId`)
 - [x] Sort dropdown: only send allow-listed values; handle 400 on invalid sort
 - [x] Admin forms: collect `imageKey` after S3 upload; map form fields to `ProductCreateRequest` / `ProductPatchRequest`
@@ -372,12 +395,13 @@ Admin writes are **not** exposed on public product paths. Catalog `permitAll` is
 ## Local development setup
 
 1. Set `APP_MEDIA_PUBLIC_BASE_URL` in `.env` (see `.env.example`).
-2. Upload product images to your S3 bucket (console or CLI).
-3. Seed categories if needed (direct DB or future admin category API).
-4. Create products via admin API:
+2. Optional: set `APP_MEDIA_S3_BUCKET` and `APP_MEDIA_S3_REGION` (and AWS credentials) so admin writes and the startup backfill can PutObject thumb/card variants. Without them the API still serves `imageUrl` and convention `imageVariants` URLs.
+3. Upload product images to your S3 bucket (console or CLI).
+4. Seed categories if needed (direct DB or future admin category API).
+5. Create products via admin API:
    - Single: `POST /api/admin/products`
    - Batch: `POST /api/admin/products/bulk`
-5. Verify public reads: `GET /api/products`, `GET /api/products/{id}`.
+6. Verify public reads: `GET /api/products`, `GET /api/products/{id}`.
 
 ---
 

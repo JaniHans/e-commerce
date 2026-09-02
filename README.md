@@ -79,6 +79,13 @@ openssl rand -base64 32
 
 Also set `APP_MEDIA_PUBLIC_BASE_URL` to your S3 (or CDN) public base URL.
 
+Optional image-variant writes (copy from `.env.example`):
+
+- `APP_MEDIA_S3_BUCKET` / `APP_MEDIA_S3_REGION` — when both are set, admin create/patch/bulk and a startup backfill write `thumb` and `card` objects next to the original. Credentials use the standard AWS environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+- `APP_MEDIA_S3_ENDPOINT` — MinIO or other S3-compatible endpoint; leave empty for AWS.
+- `APP_MEDIA_THUMB_*` / `APP_MEDIA_CARD_*` / `APP_MEDIA_FULL_*` — variant names, max widths, and object-key suffixes. `imageUrl` is always the original key.
+- Without bucket/region the backend still starts; variant generation is a no-op.
+
 **Guest cart** (required — copy from `.env.example`):
 
 - `CART_GUEST_COOKIE_NAME` — HttpOnly cookie that identifies an anonymous cart

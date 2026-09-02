@@ -465,8 +465,8 @@ function CheckoutForm({
     const currency = session.paymentCurrency;
 
     return (
-        <form onSubmit={(event) => void handleSubmit(event)} className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
-            <div className="space-y-8">
+        <form onSubmit={(event) => void handleSubmit(event)} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="min-w-0 space-y-8">
                 <section className="rounded-md border border-amber-100 bg-white p-5 shadow-sm">
                     <h2 className="text-lg font-semibold text-stone-950">Contact</h2>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -614,7 +614,7 @@ function CheckoutForm({
                 </section>
             </div>
 
-            <aside className="h-fit rounded-md border border-amber-100 bg-white p-5 shadow-sm">
+            <aside className="h-fit min-w-0 rounded-md border border-amber-100 bg-white p-5 shadow-sm">
                 <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>
                 <ul className="mt-4 divide-y divide-amber-100 text-sm">
                     {session.cart.items.map((item) => (

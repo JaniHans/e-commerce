@@ -42,6 +42,7 @@ export function normalizeCart(raw: Cart): Cart {
             unitPrice: Number(item.unitPrice),
             lineTotal: Number(item.lineTotal),
             imageUrl: item.imageUrl ?? null,
+            imageVariants: item.imageVariants ?? {},
         })),
         warnings: raw.warnings ?? [],
         recommendations: (raw.recommendations ?? []).map((item) => ({
@@ -49,6 +50,7 @@ export function normalizeCart(raw: Cart): Cart {
             name: item.name,
             price: Number(item.price),
             imageUrl: item.imageUrl ?? null,
+            imageVariants: item.imageVariants ?? {},
         })),
     };
 }

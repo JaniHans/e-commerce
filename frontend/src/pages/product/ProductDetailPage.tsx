@@ -120,7 +120,12 @@ function ProductDetailPage() {
                     <section className="mt-8 grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-start">
                         <div className="overflow-hidden rounded-md border border-amber-100 bg-white shadow-sm">
                             <div className="aspect-square">
-                                <ProductImage imageUrl={product.imageUrl} name={product.name} />
+                                <ProductImage
+                                    imageUrl={product.imageUrl}
+                                    imageVariants={product.imageVariants}
+                                    name={product.name}
+                                    sizes="full"
+                                />
                             </div>
                         </div>
 

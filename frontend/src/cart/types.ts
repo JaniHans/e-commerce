@@ -14,6 +14,7 @@ export type CartItem = {
     unitPrice: number;
     lineTotal: number;
     imageUrl?: string | null;
+    imageVariants?: Record<string, string>;
 };
 
 export type CartRecommendation = {
@@ -21,6 +22,7 @@ export type CartRecommendation = {
     name: string;
     price: number;
     imageUrl?: string | null;
+    imageVariants?: Record<string, string>;
 };
 
 /**

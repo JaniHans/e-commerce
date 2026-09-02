@@ -688,11 +688,13 @@ The always-available UI and the pages that do not exist yet at all.
 
 ### WHAT
 
-- [] Contact/Support page includes a functioning contact form
-- [] About page includes company information, mission, team and links to social media
+- [] Contact/Support page includes a functioning contact form, next to the cart on the left
+- [] About page includes company information, mission, team and links to social media, next to the product, goes down of the bottom of the page to footer
 - [] Error page (404) includes a catch-all error message
 - ++[] Quick cart preview (pop-up/drop-down or similar) is implemented++
 - [] Quick search with dynamic suggestions is implemented
+- [] Trending products limit to 5
+- [x] Add a carousel with two different photos that i add into the chat
 
 
 
@@ -733,6 +735,15 @@ Quick search:
 2. Add a debounced typeahead to the NavBar search, with arrow-key navigation, `Enter` to go to the
   highlighted suggestion, and `Escape` to dismiss.
 3. Submitting without a selection falls through to the `/search` page from SC-16.0.
+
+Home carousel:
+
+1. Bundle the two lifestyle photographs as hashed Vite assets and list them in
+  [homeCarouselSlides.ts](frontend/src/pages/home/homeCarouselSlides.ts).
+2. Render [HomeCarousel.tsx](frontend/src/pages/home/HomeCarousel.tsx) in place of the home copy
+  (`Naturalmente amati`, heading, and body). Keep Shop candles and Market schedule under the slides.
+3. Follow the WAI-ARIA carousel pattern: previous/next, indicators, pause, keyboard arrows, and no
+  autoplay when `prefers-reduced-motion` is set. Keep one `sr-only` `<h1>` on the page.
 
 
 

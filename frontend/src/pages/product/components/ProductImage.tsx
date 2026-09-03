@@ -1,12 +1,16 @@
 /**
  * Shared product image rendering with null-safe placeholder and optional srcset.
  */
+import { productImageAlt } from "../../../seo/documentTitle.ts";
+
 export type ProductImageUsage = "thumb" | "card" | "full";
 
 type ProductImageProps = {
     imageUrl: string | null | undefined;
     imageVariants?: Record<string, string> | null;
     name: string;
+    /** Brand or category; combined with `name` for alt text, never an object key. */
+    distinctive?: string | null;
     className?: string;
     /** Layout hint for `sizes`, or a raw sizes string. */
     sizes?: ProductImageUsage | string;
@@ -59,9 +63,11 @@ function ProductImage({
     imageUrl,
     imageVariants,
     name,
+    distinctive,
     className = "",
     sizes = "card",
 }: ProductImageProps) {
+    const alt = productImageAlt(name, distinctive);
     if (imageUrl) {
         const srcSet = srcSetFromVariants(imageVariants);
         return (
@@ -69,7 +75,7 @@ function ProductImage({
                 src={imageUrl}
                 srcSet={srcSet}
                 sizes={srcSet ? sizesValue(sizes) : undefined}
-                alt={name}
+                alt={alt}
                 className={`h-full w-full object-cover ${className}`}
             />
         );
@@ -79,7 +85,7 @@ function ProductImage({
         <div
             className={`flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_50%_30%,#fff3c4_0,#f0c261_34%,#c08a3e_62%,#5d3d24_100%)] ${className}`}
             role="img"
-            aria-label={name}
+            aria-label={alt}
         >
             <span className="px-4 text-center text-sm font-semibold text-white/90">{name}</span>
         </div>

@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { authApi } from "../auth/api.ts";
 import type { ForgotPasswordRequest, PasswordRecoveryResult } from "../auth/types.ts";
 import { captchaProvider } from "../security/captcha/provider.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
@@ -49,7 +51,8 @@ function ForgotPasswordPage() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900">
+        <main className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900">
+            <PageMeta title={ROUTE_META.forgotPassword.title} description={ROUTE_META.forgotPassword.description} />
             <section className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
                 <div className="mb-8 text-center">
                     <p className="text-sm font-semibold tracking-[0.28em] text-amber-700">ACCOUNT RECOVERY</p>
@@ -95,7 +98,7 @@ function ForgotPasswordPage() {
                     </Link>
                 </p>
             </section>
-        </div>
+        </main>
     );
 }
 

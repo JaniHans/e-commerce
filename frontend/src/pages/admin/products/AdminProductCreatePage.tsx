@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
+import PageMeta from "../../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../../seo/routeMeta.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import { productApi } from "../../../product/api.ts";
 import { isProductError, productIdString, type CategoryResponse } from "../../../product/types.ts";
@@ -71,6 +73,7 @@ function AdminProductCreatePage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.adminProductCreate.title} description={ROUTE_META.adminProductCreate.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link

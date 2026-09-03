@@ -9,6 +9,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 import { authApi } from "../../auth/api.ts";
 import { greetingFirstName } from "../../auth/greetingName.ts";
 import { useAuth } from "../../context/useAuth.ts";
@@ -274,6 +276,7 @@ function ProfilePage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.profile.title} description={ROUTE_META.profile.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="mb-8">

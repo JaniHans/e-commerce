@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import NavBar from "../components/NavBar.tsx";
 import Footer from "../components/Footer.tsx";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 /**
  * Renders a not-found page that is not a dead end.
@@ -21,6 +23,7 @@ function NotFoundPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.notFound.title} description={ROUTE_META.notFound.description} />
             <NavBar />
             <main className="mx-auto max-w-xl px-4 py-16 sm:px-6 lg:px-8">
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">404</p>

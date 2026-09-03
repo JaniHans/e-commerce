@@ -5,6 +5,8 @@ import {authApi} from "../auth/api.ts";
 import {greetingFirstName} from "../auth/greetingName.ts";
 import type {LoginResponse} from "../auth/types.ts";
 import {useAuth} from "../context/useAuth.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 function OAuthCallbackPage() {
     const [message, setMessage] = useState("Completing Google sign-in...");
@@ -69,12 +71,13 @@ function OAuthCallbackPage() {
     }, [auth, navigate, searchParams]);
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-6 text-stone-900">
+        <main className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-6 text-stone-900">
+            <PageMeta title={ROUTE_META.oauthCallback.title} description={ROUTE_META.oauthCallback.description} />
             <div className="rounded-md border border-amber-100 bg-white px-8 py-6 text-center shadow-sm">
                 <p className="text-sm font-semibold tracking-[0.18em] text-amber-700">GOOGLE LOGIN</p>
                 <h1 className="mt-3 text-2xl font-semibold">{message}</h1>
             </div>
-        </div>
+        </main>
     );
 }
 

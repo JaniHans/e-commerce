@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+html {
+  overflow-x: auto;
+}
+
+body,
+#root {
+  min-width: 0;
+  max-width: 100%;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}

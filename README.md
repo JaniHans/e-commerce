@@ -310,6 +310,10 @@ cd ..
 
 OpenAPI specification: [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
+## Semantic HTML
+
+Storefront landmarks, heading rank, alt text, keyboard disclosures, 200% zoom, and contrast are explained in [docs/architecture/SEMANTIC-HTML.md](docs/architecture/SEMANTIC-HTML.md).
+
 ## Deployment
 
 TBD

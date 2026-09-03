@@ -7,6 +7,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
+import PageMeta from "../../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../../seo/routeMeta.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import { productApi } from "../../../product/api.ts";
 import {
@@ -206,6 +208,7 @@ function AdminProductEditPage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.adminProductEdit.title} description={ROUTE_META.adminProductEdit.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link

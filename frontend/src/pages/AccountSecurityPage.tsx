@@ -9,6 +9,10 @@ import * as React from "react";
 import { useNavigate } from "react-router";
 import { authApi } from "../auth/api.ts";
 import { useAuth } from "../context/useAuth.ts";
+import NavBar from "../components/NavBar.tsx";
+import Footer from "../components/Footer.tsx";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 type StatusStage = "loading" | "ready" | "unavailable";
 
@@ -97,8 +101,11 @@ function AccountSecurityPage() {
     }
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
-            <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
+        <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.accountSecurity.title} description={ROUTE_META.accountSecurity.description} />
+            <NavBar />
+            <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="w-full rounded-md border border-amber-100 bg-white p-8 shadow-sm">
                 <h1 className="text-2xl font-semibold text-stone-950">Account security</h1>
 
                 {stage === "loading" && (
@@ -239,6 +246,8 @@ function AccountSecurityPage() {
                     </div>
                 )}
             </div>
+            </main>
+            <Footer />
         </div>
     );
 }

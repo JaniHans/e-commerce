@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
+import PageMeta from "../../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../../seo/routeMeta.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import { adminUserApi } from "../../../admin/users/api.ts";
 import {
@@ -112,6 +114,7 @@ function AdminUserDetailPage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.adminUserDetail.title} description={ROUTE_META.adminUserDetail.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link

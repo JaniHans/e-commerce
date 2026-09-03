@@ -13,6 +13,8 @@ import {
 } from "../../product/types.ts";
 import MarketSchedule from "../market/MarketSchedule.tsx";
 import ProductPreview from "../product/components/ProductPreview.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 import HomeCarousel from "./HomeCarousel.tsx";
 
 /**
@@ -59,6 +61,7 @@ function HomePage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.home.title} description={ROUTE_META.home.description} />
             <NavBar/>
             <main>
                 <section className="bg-stone-50 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -104,7 +107,7 @@ function HomePage() {
                     </section>
                 )}
                 <ProductPreview products={featured} />
-                <MarketSchedule/>
+                <MarketSchedule embedded/>
             </main>
             <Footer/>
         </div>

@@ -11,6 +11,8 @@ import * as React from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { authApi } from "../auth/api.ts";
 import { useAuth } from "../context/useAuth.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -58,7 +60,8 @@ function TwoFactorVerifyPage() {
 
     if (!challengeId) {
         return (
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 text-stone-900">
+            <main className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 text-stone-900">
+                <PageMeta title={ROUTE_META.twoFactorVerify.title} description={ROUTE_META.twoFactorVerify.description} />
                 <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 text-center shadow-sm">
                     <h1 className="text-2xl font-semibold">Verification session expired</h1>
                     <p className="mt-3 text-sm text-stone-600">Please return to the login page and sign in again.</p>
@@ -70,14 +73,15 @@ function TwoFactorVerifyPage() {
                         Back to login
                     </button>
                 </div>
-            </div>
+            </main>
         );
     }
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+        <main className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+            <PageMeta title={ROUTE_META.twoFactorVerify.title} description={ROUTE_META.twoFactorVerify.description} />
             <div className="mb-8 text-center">
-                <h2 className="text-3xl font-semibold text-stone-950">Two-step verification</h2>
+                <h1 className="text-3xl font-semibold text-stone-950">Two-step verification</h1>
                 <p className="mt-2 text-sm text-stone-600">
                     Enter the 6-digit code from your authenticator app, or a recovery code.
                 </p>
@@ -113,7 +117,7 @@ function TwoFactorVerifyPage() {
                     <div className="text-center text-sm font-medium text-red-500">{errorMessage}</div>
                 </form>
             </div>
-        </div>
+        </main>
     );
 }
 

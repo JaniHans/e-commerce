@@ -1048,9 +1048,9 @@ Runs after every page exists, so nothing is retrofitted twice.
 
 ### WHAT
 
-- [] Basic SEO: title tags under 60 characters, proper heading hierarchy (H2-H6), logical URL structure, descriptive alt text
-- [] All meaningful images include descriptive alt text
-- [] Text remains readable when zoomed to 200%
+- [x] Basic SEO: title tags under 60 characters, proper heading hierarchy (H2-H6), logical URL structure, descriptive alt text
+- [x] All meaningful images include descriptive alt text
+- [x] Text remains readable when zoomed to 200%
 
 
 

@@ -54,6 +54,7 @@ function ProductCard({ product, variant = "grid" }: ProductCardProps) {
                     imageUrl={product.imageUrl}
                     imageVariants={product.imageVariants}
                     name={product.name}
+                    distinctive={product.brand || product.categoryName}
                     sizes="card"
                 />
             </Link>

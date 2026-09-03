@@ -154,6 +154,16 @@ function SearchTypeahead({ inputId, variant }: SearchTypeaheadProps) {
         if (event.key === "ArrowUp") {
             event.preventDefault();
             setActiveIndex((current) => (current <= 0 ? suggestions.length - 1 : current - 1));
+            return;
+        }
+        if (event.key === "Home") {
+            event.preventDefault();
+            setActiveIndex(0);
+            return;
+        }
+        if (event.key === "End") {
+            event.preventDefault();
+            setActiveIndex(suggestions.length - 1);
         }
     }
 
@@ -189,6 +199,7 @@ function SearchTypeahead({ inputId, variant }: SearchTypeaheadProps) {
                         aria-controls={listboxId}
                         aria-activedescendant={activeOptionId}
                         aria-autocomplete="list"
+                        aria-haspopup="listbox"
                         onChange={(event) => handleQueryChange(event.target.value)}
                         onKeyDown={handleKeyDown}
                         onFocus={() => {
@@ -212,6 +223,7 @@ function SearchTypeahead({ inputId, variant }: SearchTypeaheadProps) {
                     aria-controls={listboxId}
                     aria-activedescendant={activeOptionId}
                     aria-autocomplete="list"
+                    aria-haspopup="listbox"
                     onChange={(event) => handleQueryChange(event.target.value)}
                     onKeyDown={handleKeyDown}
                     onFocus={() => {
@@ -243,7 +255,7 @@ function SearchTypeahead({ inputId, variant }: SearchTypeaheadProps) {
                                 }}
                             >
                                 <span className="font-medium">{item.name}</span>
-                                <span className="ml-2 text-xs uppercase tracking-wide text-stone-400">
+                                <span className="ml-2 text-xs uppercase tracking-wide text-stone-600">
                                     {item.kind === "product" ? "Product" : "Category"}
                                 </span>
                             </li>

@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 import { useAuth } from "../../context/useAuth.ts";
 import { checkoutApi } from "../../checkout/api.ts";
 import { isCheckoutError, type Order } from "../../checkout/types.ts";
@@ -97,6 +99,7 @@ function CheckoutConfirmationPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.checkoutConfirmation.title} description={ROUTE_META.checkoutConfirmation.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Order confirmed</h1>

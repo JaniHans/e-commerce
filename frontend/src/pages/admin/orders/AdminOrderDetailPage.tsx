@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
+import PageMeta from "../../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../../seo/routeMeta.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import { adminOrderApi } from "../../../admin/orders/api.ts";
 import {
@@ -83,6 +85,7 @@ function AdminOrderDetailPage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.adminOrderDetail.title} description={ROUTE_META.adminOrderDetail.description} />
             <NavBar />
             <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link
@@ -102,7 +105,7 @@ function AdminOrderDetailPage() {
                     <section className="mt-8 space-y-6 rounded-md border border-amber-100 bg-white p-6 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-stone-600">Order {order.id}</p>
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-amber-800">
                                 {order.status}
                             </span>
                         </div>

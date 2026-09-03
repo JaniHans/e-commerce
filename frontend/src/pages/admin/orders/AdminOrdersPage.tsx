@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import NavBar from "../../../components/NavBar.tsx";
 import Footer from "../../../components/Footer.tsx";
+import PageMeta from "../../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../../seo/routeMeta.ts";
 import { useAuth } from "../../../context/useAuth.ts";
 import { adminOrderApi } from "../../../admin/orders/api.ts";
 import {
@@ -140,6 +142,7 @@ function AdminOrdersPage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.adminOrders.title} description={ROUTE_META.adminOrders.description} />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">Admin</p>

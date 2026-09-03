@@ -4,6 +4,8 @@
 import { useState, type FormEvent } from "react";
 import NavBar from "../components/NavBar.tsx";
 import Footer from "../components/Footer.tsx";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 import { contactApi } from "../contact/api.ts";
 import type { ContactFieldErrors, ContactRequest } from "../contact/types.ts";
 import { captchaProvider } from "../security/captcha/provider.ts";
@@ -62,6 +64,7 @@ function ContactPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.contact.title} description={ROUTE_META.contact.description} />
             <NavBar />
             <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">Support</p>

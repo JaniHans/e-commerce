@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 import { useAuth } from "../../context/useAuth.ts";
 import { orderApi } from "../../order/api.ts";
 import {
@@ -193,6 +195,7 @@ function OrdersPage() {
 
     return (
         <div className="min-h-screen bg-[#fffaf0] text-stone-900">
+            <PageMeta title={ROUTE_META.orders.title} description={ROUTE_META.orders.description} />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="mb-8">
@@ -320,7 +323,7 @@ function OrdersPage() {
                                                 <p className="text-sm font-semibold text-stone-950">
                                                     Order {order.id}
                                                 </p>
-                                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-amber-800">
                                                     {order.status}
                                                 </span>
                                             </div>

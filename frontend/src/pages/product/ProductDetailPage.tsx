@@ -11,6 +11,8 @@ import { isProductError, productIdString, type ProductDetailResponse, type Produ
 import ProductImage from "./components/ProductImage.tsx";
 import ProductReviewSection from "./components/ProductReviewSection.tsx";
 import ProductCard from "./components/ProductCard.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 
 /**
  * Renders a single product detail view loaded from GET /api/products/{id}.
@@ -96,6 +98,14 @@ function ProductDetailPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta
+                title={product?.name ?? ROUTE_META.productFallback.title}
+                description={
+                    product
+                        ? `${product.name} by ${product.brand}. ${product.description}`
+                        : ROUTE_META.productFallback.description
+                }
+            />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link
@@ -124,6 +134,7 @@ function ProductDetailPage() {
                                     imageUrl={product.imageUrl}
                                     imageVariants={product.imageVariants}
                                     name={product.name}
+                                    distinctive={product.brand || product.categoryName}
                                     sizes="full"
                                 />
                             </div>

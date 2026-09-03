@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { authApi } from "../auth/api.ts";
 import type { PasswordRecoveryResult, ResetPasswordRequest } from "../auth/types.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 function ResetPasswordPage() {
     // Reads the one-time reset token from /reset-password?token=... without storing it in component state.
@@ -64,7 +66,8 @@ function ResetPasswordPage() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900">
+        <main className="flex min-h-screen items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900">
+            <PageMeta title={ROUTE_META.resetPassword.title} description={ROUTE_META.resetPassword.description} />
             <section className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
                 <div className="mb-8 text-center">
                     <p className="text-sm font-semibold tracking-[0.28em] text-amber-700">NEW PASSWORD</p>
@@ -126,7 +129,7 @@ function ResetPasswordPage() {
                     </Link>
                 </p>
             </section>
-        </div>
+        </main>
     );
 }
 

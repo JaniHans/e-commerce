@@ -21,6 +21,8 @@ import ProductCard from "./components/ProductCard.tsx";
 import ProductFilters, { type CatalogFilterState } from "./components/ProductFilters.tsx";
 import ProductPagination from "./components/ProductPagination.tsx";
 import ProductSortSelect from "./components/ProductSortSelect.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 
 const DEFAULT_PAGE_SIZE = 20;
 const FILTER_APPLY_COOLDOWN_MS = 5000;
@@ -114,6 +116,16 @@ function ProductCatalogPage() {
     const [totalElements, setTotalElements] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const selectedCategoryName = categories.find(
+        (category) => String(category.id) === appliedFilters.categoryId,
+    )?.name;
+    const catalogTitle = isSearch
+        ? appliedFilters.q.trim()
+            ? `Search: ${appliedFilters.q.trim()}`
+            : ROUTE_META.search.title
+        : selectedCategoryName ?? ROUTE_META.catalog.title;
+    const catalogDescription = isSearch ? ROUTE_META.search.description : ROUTE_META.catalog.description;
 
     useEffect(() => {
         return () => {
@@ -268,6 +280,7 @@ function ProductCatalogPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={catalogTitle} description={catalogDescription} />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="mb-8">
@@ -275,7 +288,7 @@ function ProductCatalogPage() {
                         {isSearch ? "Search" : "Catalog"}
                     </p>
                     <h1 className="mt-1 text-3xl font-semibold text-stone-950">
-                        {isSearch ? "Search results" : "Products"}
+                        {isSearch ? "Search results" : selectedCategoryName ?? "Products"}
                     </h1>
                     <p className="mt-2 max-w-2xl text-sm text-stone-600">
                         {isSearch

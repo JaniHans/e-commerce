@@ -4,7 +4,9 @@ import {useState} from "react";
 import * as React from "react";
 import {useAuth} from "../context/useAuth.ts";
 import {Link, useNavigate} from "react-router";
-import { googleRedirect } from "../auth/oAuth.ts";
+import {googleRedirect} from "../auth/oAuth.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 const ADMIN_AUTHORITY = "ADMIN";
 
@@ -126,7 +128,8 @@ function LoginPage() {
     const redirect = googleRedirect;
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+        <main className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+            <PageMeta title={ROUTE_META.login.title} description={ROUTE_META.login.description} />
             <div className="mb-8 text-center">
                 <div className="mb-5 flex flex-col items-center">
                     <svg className="h-24 w-60" viewBox="0 0 320 200" fill="none" aria-hidden="true">
@@ -157,7 +160,7 @@ function LoginPage() {
                     </svg>
                     <span className="mt-1 text-sm font-semibold tracking-[0.28em] text-stone-800">NaturalMente Amati</span>
                 </div>
-                <h2 className="text-3xl font-semibold text-stone-950">Log in to your account</h2>
+                <h1 className="text-3xl font-semibold text-stone-950">Log in to your account</h1>
             </div>
             <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
                 <form onSubmit={handleSubmit} action="#" method="POST" id="login" className="space-y-6">
@@ -264,7 +267,7 @@ function LoginPage() {
                 </p>
 
             </div>
-        </div>
+        </main>
     );
 }
 

@@ -5,6 +5,8 @@ import * as React from "react";
 import {useNavigate} from "react-router";
 import { googleRedirect } from "../auth/oAuth.ts";
 import { captchaProvider } from "../security/captcha/provider.ts";
+import PageMeta from "../seo/PageMeta.tsx";
+import { ROUTE_META } from "../seo/routeMeta.ts";
 
 function RegisterPage() {
 
@@ -117,13 +119,14 @@ function RegisterPage() {
     const redirect = googleRedirect;
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+        <main className="flex min-h-screen flex-col items-center justify-center bg-[#fffaf0] px-4 py-12 text-stone-900 sm:px-6 lg:px-8">
+            <PageMeta title={ROUTE_META.register.title} description={ROUTE_META.register.description} />
             <div className="mb-5 flex flex-row items-center">
-                <img src="/logo.svg" alt="logo" className="h-16 w-auto"/>
+                <img src="/logo.svg" alt="Naturalmente Amati" className="h-16 w-auto"/>
                 <span className="mt-1 text-sm font-semibold tracking-[0.28em] text-stone-800">NaturalMente Amati</span>
             </div>
             <div className="mb-8 text-center">
-                <h2 className="text-3xl font-semibold text-stone-950">Sign up</h2>
+                <h1 className="text-3xl font-semibold text-stone-950">Sign up</h1>
 
             </div>
             <div className="w-full max-w-md rounded-md border border-amber-100 bg-white p-8 shadow-sm">
@@ -232,7 +235,7 @@ function RegisterPage() {
                 </p>
 
             </div>
-        </div>
+        </main>
     );
 }
 

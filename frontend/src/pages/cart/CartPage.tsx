@@ -10,6 +10,8 @@ import { cartApi } from "../../cart/api.ts";
 import { notifyCartUpdated } from "../../cart/cartEvents.ts";
 import { isCartError, type Cart, type CartItem } from "../../cart/types.ts";
 import ProductImage from "../product/components/ProductImage.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 
 const QUANTITY_DEBOUNCE_MS = 400;
 
@@ -118,6 +120,7 @@ function CartPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.cart.title} description={ROUTE_META.cart.description} />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Your cart</h1>

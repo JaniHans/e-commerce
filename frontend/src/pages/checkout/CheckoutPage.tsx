@@ -15,6 +15,8 @@ import {
 import { loadStripe } from "@stripe/stripe-js";
 import NavBar from "../../components/NavBar.tsx";
 import Footer from "../../components/Footer.tsx";
+import PageMeta from "../../seo/PageMeta.tsx";
+import { ROUTE_META } from "../../seo/routeMeta.ts";
 import { useAuth } from "../../context/useAuth.ts";
 import { cartApi } from "../../cart/api.ts";
 import { notifyCartUpdated } from "../../cart/cartEvents.ts";
@@ -205,6 +207,7 @@ function CheckoutPage() {
 
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900">
+            <PageMeta title={ROUTE_META.checkout.title} description={ROUTE_META.checkout.description} />
             <NavBar />
             <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold text-stone-950 sm:text-4xl">Checkout</h1>

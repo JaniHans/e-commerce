@@ -898,11 +898,11 @@ HTTPS-aware through env and forwarded headers. Only the certificate and the host
 
 ### WHAT
 
-- [] Self-signed TLS certificate is configured
-- [] All sensitive data stored in the database is encrypted at rest
-- [] Encryption verified for user credentials, PII, shipping addresses, order details, and session tokens
-- [] Token bucket rate limiting is implemented
-- [] Student can explain CIA principles
+- [x] Self-signed TLS certificate is configured
+- [x] All sensitive data stored in the database is encrypted at rest
+- [x] Encryption verified for user credentials, PII, shipping addresses, order details, and session tokens
+- [x] Token bucket rate limiting is implemented
+- [x] Student can explain CIA principles
 
 
 

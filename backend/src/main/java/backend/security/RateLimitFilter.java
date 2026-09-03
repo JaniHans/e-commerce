@@ -32,8 +32,9 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * Sits in the security chain after JWT parsing and before authorization so
  * unauthenticated floods never reach controllers, while authenticated writes
- * can be keyed by user id. Stripe webhooks are excluded. Bucket state is
- * per JVM instance.
+ * can be keyed by user id. Address keys ignore client {@code X-Forwarded-*}
+ * unless the TCP peer is a configured trusted proxy. Stripe webhooks are
+ * excluded. Bucket state is per JVM instance.
  * </p>
  */
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -42,11 +43,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties properties;
     private final JsonMapper jsonMapper;
+    private final ClientAddressResolver clientAddressResolver;
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
 
     public RateLimitFilter(RateLimitProperties properties, JsonMapper jsonMapper) {
         this.properties = properties;
         this.jsonMapper = jsonMapper;
+        this.clientAddressResolver = new ClientAddressResolver(properties);
     }
 
     @Override
@@ -106,11 +109,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 return "user:" + userId;
             }
         }
-        String address = request.getRemoteAddr();
-        if (address == null || address.isBlank()) {
-            address = "unknown";
-        }
-        return "addr:" + address;
+        return "addr:" + clientAddressResolver.resolve(request);
     }
 
     private static String authenticatedUserId() {

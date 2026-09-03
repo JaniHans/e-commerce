@@ -207,6 +207,8 @@ Limits are per backend process. More than one instance needs a shared bucket sto
 
 **Rate limit** (copy from `.env.example`): `APP_RATE_LIMIT_*` capacity and refill per route class. A `429` Problem Detail includes `Retry-After`. If a normal single-user click path hits 429, raise that bucket rather than removing the filter.
 
+Nginx overwrites `X-Forwarded-For` with `$remote_addr` (it does not append a client-supplied value). The limiter and Spring forwarded-header support trust those headers only when the TCP peer is `APP_RATE_LIMIT_TRUSTED_PROXIES` (Compose: `frontend`). Hits on published `localhost:8080` keep the connecting address, so a spoofed `X-Forwarded-For` cannot mint a new bucket.
+
 **Stripe test payments** — create sandbox keys in the [Stripe Dashboard](https://dashboard.stripe.com/test/apikeys):
 
 - `STRIPE_SECRET_KEY` — secret key (`sk_test_...`), backend only, never a `VITE_*` variable

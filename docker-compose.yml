@@ -60,6 +60,7 @@ services:
       CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-shop@example.test}
       CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-no-reply@example.test}
       CONTACT_EMAIL_SUBJECT: ${CONTACT_EMAIL_SUBJECT:-Shop contact form}
+      APP_RATE_LIMIT_TRUSTED_PROXIES: ${APP_RATE_LIMIT_TRUSTED_PROXIES:-frontend}
     depends_on:
       postgres:
         condition: service_healthy

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
+import backend.config.RateLimitProperties;
 
 class RateLimitFilterTest {
 
@@ -151,6 +152,56 @@ class RateLimitFilterTest {
                     return request;
                 }))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void spoofedForwardedForFromUntrustedPeerDoesNotMintANewBucket() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.1")
+                        .with(request -> {
+                            request.setRemoteAddr("203.0.113.20");
+                            return request;
+                        }))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.2")
+                        .with(request -> {
+                            request.setRemoteAddr("203.0.113.20");
+                            return request;
+                        }))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void trustedProxyUsesForwardedClientAddressAsTheBucketKey() throws Exception {
+        RateLimitProperties properties = RateLimitTestSupport.properties(1, Duration.ofHours(1));
+        properties.setTrustedProxies("10.0.0.1");
+        MockMvc trustedMvc = MockMvcBuilders.standaloneSetup(new StubApiController())
+                .addFilters(new RateLimitFilter(properties, new JsonMapper()))
+                .build();
+
+        trustedMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.10")
+                        .with(request -> {
+                            request.setRemoteAddr("10.0.0.1");
+                            return request;
+                        }))
+                .andExpect(status().isOk());
+        trustedMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.11")
+                        .with(request -> {
+                            request.setRemoteAddr("10.0.0.1");
+                            return request;
+                        }))
+                .andExpect(status().isOk());
+        trustedMvc.perform(post("/api/auth/login")
+                        .header("X-Forwarded-For", "198.51.100.10")
+                        .with(request -> {
+                            request.setRemoteAddr("10.0.0.1");
+                            return request;
+                        }))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test

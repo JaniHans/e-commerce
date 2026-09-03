@@ -27,6 +27,7 @@ class RateLimitPropertiesTest {
                     assertThat(properties.getAuth().getRefillTokens()).isEqualTo(30L);
                     assertThat(properties.getAuth().getRefillPeriod()).hasSeconds(60);
                     assertThat(properties.getWrite().getCapacity()).isEqualTo(120L);
+                    assertThat(properties.getTrustedProxies()).isEqualTo("frontend");
                 });
     }
 
@@ -77,7 +78,8 @@ class RateLimitPropertiesTest {
                 "app.rate-limit.catalog.refill-period=1m",
                 "app.rate-limit.write.capacity=120",
                 "app.rate-limit.write.refill-tokens=120",
-                "app.rate-limit.write.refill-period=1m"
+                "app.rate-limit.write.refill-period=1m",
+                "app.rate-limit.trusted-proxies=frontend"
         };
     }
 

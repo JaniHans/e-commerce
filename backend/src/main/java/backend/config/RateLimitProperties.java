@@ -28,6 +28,13 @@ public class RateLimitProperties {
     @NotNull
     private Boolean enabled;
 
+    /**
+     * Comma-separated hostnames, IPs, or CIDRs allowed to set {@code X-Forwarded-*}
+     * and {@code X-Real-IP}. Empty means trust none (host-dev and published {@code :8080}).
+     * Compose sets {@code frontend} so nginx is the only trusted hop.
+     */
+    private String trustedProxies = "";
+
     @Valid
     @NotNull
     @NestedConfigurationProperty

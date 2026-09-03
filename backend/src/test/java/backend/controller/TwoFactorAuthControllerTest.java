@@ -24,6 +24,7 @@ import backend.exception.TwoFactorRateLimitExceededException;
 import backend.repository.UserRepository;
 import backend.security.twofactor.TwoFactorVerifyRateLimiter;
 import backend.service.AuthCookieService;
+import backend.service.AuthCookieTestSupport;
 import backend.service.JwtTokenService;
 import backend.service.RefreshTokenService;
 import backend.service.twofactor.TwoFactorChallengeService;
@@ -59,7 +60,7 @@ class TwoFactorAuthControllerTest {
         jwtTokenService = mock(JwtTokenService.class);
         refreshTokenService = mock(RefreshTokenService.class);
         rateLimiter = mock(TwoFactorVerifyRateLimiter.class);
-        AuthCookieService authCookieService = new AuthCookieService();
+        AuthCookieService authCookieService = AuthCookieTestSupport.insecure();
         JwtProperties jwtProperties = new JwtProperties();
         jwtProperties.setAccessExpiry(Duration.ofMinutes(15));
 

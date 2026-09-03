@@ -4,6 +4,8 @@ package backend.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -63,6 +65,17 @@ public class GlobalExceptionHandler {
     public ProblemDetail twoFactorRateLimitExceeded(TwoFactorRateLimitExceededException ex) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getLocalizedMessage());
         problemDetail.setTitle("Too many two-factor verification attempts");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ProblemDetail rateLimitExceeded(RateLimitExceededException ex, HttpServletResponse response) {
+        response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()));
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.TOO_MANY_REQUESTS, ex.getLocalizedMessage());
+        problemDetail.setTitle("Too many requests");
+        problemDetail.setProperty("retryAfter", ex.getRetryAfterSeconds());
         return problemDetail;
     }
 

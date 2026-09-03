@@ -27,6 +27,11 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
+# Local TLS material (generate; never commit private keys)
+certs/*.crt
+certs/*.key
+certs/*.pem
+
 # Docker
 postgres_data/
 

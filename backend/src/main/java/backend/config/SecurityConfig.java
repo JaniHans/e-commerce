@@ -2,6 +2,7 @@ package backend.config;
 
 import backend.repository.TwoFactorCredentialRepository;
 import backend.security.AdminTwoFactorEnrollmentFilter;
+import backend.security.RateLimitFilter;
 import backend.security.oauth.OAuth2LoginFailureHandler;
 import backend.security.oauth.OAuth2LoginSuccessHandler;
 import lombok.AllArgsConstructor;
@@ -46,7 +47,9 @@ import java.util.Arrays;
         MediaStorageProperties.class,
         CartProperties.class,
         CorsProperties.class,
-        SecurityProperties.class
+        SecurityProperties.class,
+        AuthCookieProperties.class,
+        RateLimitProperties.class
 })
 public class SecurityConfig {
 
@@ -56,6 +59,7 @@ public class SecurityConfig {
     private final SecurityProperties securityProperties;
     private final TwoFactorCredentialRepository twoFactorCredentialRepository;
     private final JsonMapper jsonMapper;
+    private final RateLimitProperties rateLimitProperties;
 
     @Bean
     public SecurityFilterChain appSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -102,6 +106,9 @@ public class SecurityConfig {
                 .oauth2ResourceServer(configure ->
                         configure.jwt(jwt ->
                                 jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .addFilterBefore(
+                        new RateLimitFilter(rateLimitProperties, jsonMapper),
+                        AuthorizationFilter.class)
                 .addFilterAfter(
                         new AdminTwoFactorEnrollmentFilter(
                                 securityProperties, twoFactorCredentialRepository, jsonMapper),

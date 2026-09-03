@@ -60,6 +60,7 @@ services:
       CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-shop@example.test}
       CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-no-reply@example.test}
       CONTACT_EMAIL_SUBJECT: ${CONTACT_EMAIL_SUBJECT:-Shop contact form}
+      APP_RATE_LIMIT_TRUSTED_PROXIES: ${APP_RATE_LIMIT_TRUSTED_PROXIES:-frontend}
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,7 +83,12 @@ services:
         VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY}
     container_name: i-love-shopping-frontend
     ports:
+      - "443:443"
+      - "80:80"
       - "5173:5173"
+    volumes:
+      - ./certs/localhost.crt:/etc/nginx/certs/localhost.crt:ro
+      - ./certs/localhost.key:/etc/nginx/certs/localhost.key:ro
     depends_on:
       backend:
         condition: service_healthy

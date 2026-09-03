@@ -31,6 +31,31 @@ class CartGuestCookieServiceTest {
     }
 
     @Test
+    void writeGuestCookieOmitsSecureWhenConfiguredFalse() {
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        UUID token = UUID.randomUUID();
+
+        service.writeGuestCookie(token, response);
+
+        ArgumentCaptor<String> headerCaptor = ArgumentCaptor.forClass(String.class);
+        verify(response).addHeader(org.mockito.ArgumentMatchers.eq(HttpHeaders.SET_COOKIE), headerCaptor.capture());
+        assertThat(headerCaptor.getValue()).doesNotContain("Secure");
+    }
+
+    @Test
+    void writeGuestCookieSetsSecureWhenConfiguredTrue() {
+        cartProperties.setGuestCookieSecure(true);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        UUID token = UUID.randomUUID();
+
+        service.writeGuestCookie(token, response);
+
+        ArgumentCaptor<String> headerCaptor = ArgumentCaptor.forClass(String.class);
+        verify(response).addHeader(org.mockito.ArgumentMatchers.eq(HttpHeaders.SET_COOKIE), headerCaptor.capture());
+        assertThat(headerCaptor.getValue()).contains("Secure");
+    }
+
+    @Test
     void writeGuestCookieUsesConfiguredCookieName() {
         HttpServletResponse response = mock(HttpServletResponse.class);
         UUID token = UUID.randomUUID();

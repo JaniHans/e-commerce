@@ -2,6 +2,7 @@ package backend.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import backend.config.OrderDataEncryptionConfig;
 import backend.entity.Order;
 import backend.entity.User;
 import backend.service.checkout.CheckoutOrderFactory;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
@@ -23,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DataJpaTest
 @Testcontainers
 @ActiveProfiles("test")
+@Import(OrderDataEncryptionConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class OrderRepositoryAdminGraphTest {
 

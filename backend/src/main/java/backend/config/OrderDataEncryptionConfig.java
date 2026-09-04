@@ -2,6 +2,8 @@ package backend.config;
 
 import backend.security.crypto.AesGcmFieldEncryptor;
 import backend.security.crypto.CryptoSupport;
+import backend.security.crypto.EmailBlindIndex;
+import backend.security.crypto.EmailBlindIndexSupport;
 import backend.security.crypto.FieldEncryptor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -28,5 +30,18 @@ public class OrderDataEncryptionConfig {
         FieldEncryptor encryptor = new AesGcmFieldEncryptor(properties);
         CryptoSupport.setEncryptor(encryptor);
         return encryptor;
+    }
+
+    /**
+     * Deterministic HMAC index for equality lookup of encrypted user emails.
+     *
+     * @param properties encryption key material used with domain separation
+     * @return configured email blind-index
+     */
+    @Bean
+    public EmailBlindIndex emailBlindIndex(OrderDataEncryptionProperties properties) {
+        EmailBlindIndex index = new EmailBlindIndex(properties);
+        EmailBlindIndexSupport.setIndex(index);
+        return index;
     }
 }

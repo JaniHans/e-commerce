@@ -77,8 +77,8 @@ Measured against the current `feature/design/SC-13.0` tree, not against older do
 | Roles                 | DONE                    | `Role.ADMIN / USER / GUEST_USER`, [Authority.java](backend/src/main/java/backend/entity/Authority.java)                                                                     |
 
 
-Passwords stay BCrypt, refresh and reset tokens stay SHA-256. `app_user.email` stays plaintext for
-login lookup. Those are hashing decisions, not encryption gaps.
+Passwords stay BCrypt, refresh and reset tokens stay SHA-256. `app_user.email` uses AES-GCM and a
+keyed HMAC blind-index for normalized equality lookup.
 
 ### Frontend
 
@@ -963,8 +963,8 @@ Encryption audit:
 
 1. Produce a table of every column holding sensitive data with its protection: AES-GCM `v1:` ciphertext,
   BCrypt, SHA-256, or deliberate plaintext with a reason.
-2. Close any gap the table exposes. Known deliberate plaintext today is `app_user.email`, kept for login
-  lookup; record that decision and its compensating controls rather than silently leaving it.
+2. Close any gap the table exposes. Registered-user email uses AES-GCM ciphertext plus a keyed HMAC
+  blind-index so login lookup does not require plaintext storage.
 3. Verify session tokens: refresh tokens are SHA-256 hashed, reset tokens are hashed, and neither is
   recoverable from the database.
 4. Write the CIA section: what confidentiality, integrity, and availability mean in this codebase and
@@ -1303,7 +1303,12 @@ Final quality pass and the deliverable documentation.
 
 ### WHAT
 
-- [] README contains project overview, entity relationship diagram, performance analysis report, setup instructions, and usage guide
+- [] README is a concise entry point containing the project overview, architecture, Docker quick start,
+  usage guide, performance summary, and links to detailed documentation
+- [] TLS, encryption, key handling, and certificate operations are documented in
+  `docs/operations/TLS-AND-ENCRYPTION.md`, not duplicated in the README
+- [] Environment-variable explanations, detailed test instructions, and Stripe test-card data live in
+  their owning documents; the README links to them
 - [] UI/UX design quality, consistency, and responsiveness across all pages
 - [] Admin interface functionality, data presentation, and workflow efficiency
 - [] Error handling and user guidance throughout all interactions and edge cases
@@ -1311,58 +1316,206 @@ Final quality pass and the deliverable documentation.
 - [] Security implementation quality, performance optimisation, and accessibility compliance
 - [] Project application is containerised using Docker
 - [] Host prerequisites limited to Docker and the payment simulation CLI
+- [] The single Maven backend module passes a clean compile, test compile, complete test run, and package
+- [] Backend and frontend images build without cache and the clean Docker stack reaches healthy state
+- [] Checkout, Stripe settlement, signed webhooks, refunds, stock handling, and RabbitMQ payment events
+  pass the automated and sandbox regression matrix
+- [] Release evidence records every command, result, test count, skipped test, and manual verification
 
 
 
 ### HOW
 
-1. Regenerate the ERD from the schema after V30 and embed it in the README.
-2. Update the README with every `.env.example` value added across SC-14.0 to SC-21.0, each with an
-  explanation and external setup steps where relevant, matching the existing reCAPTCHA and Google
-   OAuth sections.
-3. Add the TLS trust walkthrough from SC-18.0 (self-signed local demo, browser warning, and how a
-  later host replaces the cert without changing the app) and the admin 2FA enrolment walkthrough
-  from SC-15.0.
-4. Summarise the SC-21.0 performance report in the README and link the full document.
-5. Verify the clean-clone path: fresh clone, copy `.env.example`, `docker compose up --build`, and
-  confirm nothing beyond Docker and the Stripe CLI is required.
-6. Walk every user-facing error path and confirm the message tells the user what to do next, not just
-  what failed. Cover payment declines, stock conflicts, expired sessions, rate limiting, and 404.
-7. Consistency pass across the storefront and admin console: spacing, button hierarchy, empty states,
-  and loading states.
-8. List the features built beyond the requirements, for example cart recommendations, guest cart merge
-  on login, order status events, and the dead letter queues.
+Documentation:
+
+1. Replace the current long README with a concise navigation document:
+   - project purpose and completed scope;
+   - a small architecture diagram and current ERD generated from the shipped migration set;
+   - Docker-only quick start and the storefront, Mailpit, RabbitMQ, and API URLs;
+   - short customer and admin usage flows;
+   - one-command summaries for build and test verification;
+   - the measured SC-21.0 performance result, with a link to the full report;
+   - a documentation index for API, database, testing, operations, security, accessibility, and
+     performance.
+2. Move detailed configuration setup out of the README. Keep the source-of-truth values in
+   `.env.example` and `frontend/.env.local.example`, and document their categories and external setup
+   links in an environment guide. Never copy real secret values into a document.
+3. Create `docs/operations/TLS-AND-ENCRYPTION.md` with:
+   - the browser -> nginx HTTPS -> Spring HTTP topology and why TLS terminates only at nginx;
+   - a Docker-based self-signed certificate generation path, local trust instructions, expiry and
+     replacement, and the unchanged PEM mount paths used by a public certificate;
+   - the atomic HTTPS checklist covering `VITE_API_URL`, CORS, Secure cookies, OAuth redirects,
+     password-reset URLs, forwarded headers, and the Stripe return origin;
+   - TLS 1.2/1.3 handshake verification, certificate inspection, mixed-content diagnosis, and common
+     startup failures;
+   - the AES-GCM, BCrypt, and SHA-256 column audit, deliberate plaintext decisions, key generation,
+     separation, rotation limits, backup implications, and recovery consequences;
+   - the production boundary: a publicly trusted certificate is mandatory, while Spring, Postgres,
+     RabbitMQ, and Mailpit remain private-network services in this Compose topology.
+4. Keep detailed test commands and category coverage in `TESTING-PLAN.md`, API details in
+   `docs/api/README.md`, and measured load results in `docs/performance/LOAD-TEST-REPORT.md`. Move
+   Stripe test cards and webhook simulation instructions into the testing guide. The README gives each
+   one a short description and a link instead of duplicating it.
+5. Replace the README Deployment `TBD` with a link to the operations documentation and a concise
+   explanation of how a public host supplies its trusted certificate and environment values without
+   changing either application image.
+6. Record the commands and outcomes below in `docs/release/SC-22.0-VERIFICATION.md`. The record includes
+   the commit, date, environment, command, exit result, test count, skipped tests with reasons,
+   container health, and every manual-flow result.
+
+Backend release gate:
+
+1. Confirm that `backend/pom.xml` is the only Maven module and that the SC-20.0 coverage tooling has
+   actually landed. Do not document a Failsafe integration-test phase unless the POM configures one;
+   the current suite runs through Surefire, including the Testcontainers classes.
+2. From `backend/`, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` on POSIX without
+   `-DskipTests`. `verify` must compile main and test sources, run the complete suite, and package the
+   executable JAR. Docker Engine must be available to the Testcontainers tests.
+3. Treat any compiler error, failed test, unexplained skipped test, Spring context failure, or missing
+   package as a failed gate. The Dockerfile's `clean package -DskipTests` is an image-build optimisation,
+   not a substitute for this release gate.
+
+Frontend release gate:
+
+1. Confirm that the Vitest, Playwright, and axe scripts promised by SC-20.0 exist in
+   `frontend/package.json`; this repository snapshot does not yet contain them, so SC-22.0 may not
+   invent commands or mark the dependency complete.
+2. From `frontend/`, run `npm ci`, `npm run lint`, the committed non-watch unit-test command, the
+   committed Playwright/axe commands, and `npm run build`. Record the exact script names and results.
+3. Run the Playwright flows against the Docker stack, not a mocked frontend. Exercise all required
+   viewports and the 200 percent zoom checks from SC-17.0 and SC-19.0.
+
+Docker and clean-clone gate:
+
+1. Use a fresh clone or an isolated Compose project with no project images, build cache, `.env`, or
+   application volumes. This must not destroy a developer's existing local database.
+2. Copy `.env.example` to `.env`, supply only documented demo secrets, and generate the localhost
+   certificate through Docker so OpenSSL is not an additional host prerequisite.
+3. Run `docker compose config --quiet`, `docker compose build --no-cache`, then
+   `docker compose up -d --build --wait`.
+4. Prove that Postgres and RabbitMQ are healthy, the backend health check is green, Mailpit is
+   reachable, HTTP redirects to HTTPS, and `curl -kI https://localhost` reaches the nginx storefront.
+   Inspect service logs for migration, bean-creation, TLS, and connection failures.
+5. Confirm that the runtime/reviewer path needs only Docker and Stripe CLI. Java 21 and Node.js remain
+   optional contributor tools when Maven or npm gates are run directly on the host.
+
+Payment regression gate:
+
+1. Run the complete Maven suite first. Then run and record the focused checkout/payment group so its
+   result is visible independently: `CheckoutServiceTest`, `CheckoutControllerTest`,
+   `OrderPaymentSettlementServiceTest`, `StripeWebhookServiceTest`,
+   `StripeWebhookControllerTest`, `StripePaymentClientImplTest`, `StripeExceptionMapperTest`,
+   `PaymentDeclineMapperTest`, `PaymentStatusConsumerTest`, `PendingOrderExpiryTaskTest`,
+   `OrderCancellationServiceTest`, `StripeWebhookRateLimitTest`, `ComposeHttpsEnvExampleTest`,
+   `EncryptionAuditTest`, and `OrderPaymentFailedEmailListenerTest`.
+2. Start Stripe CLI with
+   `stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe`. Port 8080 deliberately
+   stays published for this host-local callback while shoppers use `https://localhost`.
+3. Against the running stack with Stripe test-mode keys and `CAPTCHA_ENABLED=false`, walk guest and
+   signed-in successful card checkout through order confirmation. Confirm the pending stock hold,
+   terminal `paid` state, cart result, confirmation email, and payment-status message.
+4. Exercise insufficient funds and a payment requiring additional authentication. A retryable decline
+   keeps the order pending and its stock held for retry; cancellation or pending-order expiry restores
+   stock. Confirm the user sees an actionable message without provider internals.
+5. Send a valid signed webhook twice and prove one idempotent settlement. Send a missing or invalid
+   signature and prove rejection. Confirm legitimate Stripe webhook traffic is excluded from the
+   address-keyed rate-limit bucket.
+6. Refund a paid order through the supported admin flow and verify the Stripe/refund status,
+   RabbitMQ event, stock rule, and Mailpit notification.
+7. Verify through native database reads and API responses that `payment.provider_reference` is stored
+   as `v1:` ciphertext and remains readable through the application, while the PaymentIntent id never
+   appears in an order response. Only the Stripe client secret required by Payment Element may reach
+   the browser; PAN, CVC, and expiry must remain inside Stripe Elements.
+
+Final quality pass:
+
+1. Walk every user-facing error path and confirm the message tells the user what to do next, not just
+   what failed. Cover payment declines, stock conflicts, expired sessions, rate limiting, and 404.
+2. Check storefront and admin consistency: spacing, button hierarchy, responsive layouts, keyboard
+   operation, loading states, empty states, validation, destructive-action confirmation, and recovery
+   from failed requests.
+3. List and link the features built beyond the minimum requirements, including cart recommendations,
+   guest-cart merge on login, order-status events, encrypted order snapshots, and dead-letter queues.
 
 
 
 ### TECHNICAL CONSIDERATIONS
 
-- No migration and no behaviour change. If this branch has to fix a bug, that fix belongs in its own
-commit with its own test.
-- The ERD must match the shipped schema. A diagram that predates V30 is worse than none.
-- The clean-clone check has to run somewhere that has never built this project, or cached layers and
-a stale `.env` will hide a missing step.
+- No migration, domain-model change, `SecurityConfig` change, or intentional application behaviour
+  change belongs in this documentation branch.
+- If verification exposes a bug, fix it in a separate commit with a failing regression test first. A
+  security-configuration or domain-model fix still requires the permission gate; SC-22.0 does not
+  bypass it because the issue was found during release verification.
+- The README is a release entry point, not the storage location for every configuration value. Its
+  completeness comes from a tested quick start and maintained links to focused documents.
+- TLS remains an nginx-edge concern. Adding `server.ssl.*` to Spring would create a second terminator
+  and break the established health-check and Stripe CLI topology.
+- The ERD must match the latest migration actually shipped, not the earlier V30 reservation. An
+  outdated diagram is worse than no diagram.
+- Clean-clone verification must use uncached images and new volumes; otherwise a stale `.env`,
+  downloaded dependency, certificate, or database can hide a missing setup step.
+- `clean verify` currently means Surefire tests plus packaging because no Failsafe phase is configured.
+  Documentation must describe the POM that exists at release time, not the tooling originally planned.
+- Runtime prerequisites and contributor prerequisites are different. The demonstrated application
+  remains Docker + Stripe CLI only even though direct host builds optionally use Java 21 and Node.js.
+- There is no CI configuration in this repository. Until an equivalent pipeline exists, the signed-off
+  verification document is the mandatory release evidence.
 
 
 
 ### TESTING
 
-Full regression: the entire backend suite, the Vitest suite, the Playwright flows, and the axe
-accessibility suite, all green against the Docker stack. A clean-clone `docker compose up --build`
-reaching a healthy backend and a served frontend is part of the exit criteria, not an afterthought.
+| Gate | Command or evidence | Pass condition |
+| --- | --- | --- |
+| Backend release | `backend/ .\mvnw.cmd clean verify` or `./mvnw clean verify` | Compile, test compile, every Surefire test, and JAR packaging pass; skips are explained |
+| Payment focus | Named checkout, settlement, webhook, queue, expiry, encryption, and HTTPS tests above | The focused group passes independently after the full suite |
+| Frontend quality | `npm ci`, lint, committed Vitest, Playwright/axe, and production-build scripts | SC-20.0 scripts exist and all finish non-watch with exit code zero |
+| Docker build | `docker compose config --quiet` and `docker compose build --no-cache` | Both local images build from the clean clone |
+| Docker runtime | `docker compose up -d --build --wait`, health checks, logs, HTTPS smoke | Dependencies and backend are healthy; nginx serves HTTPS without startup errors |
+| Payment sandbox | Stripe CLI plus guest, signed-in, decline, authentication, expiry, duplicate webhook, and refund passes | Order, payment, inventory, message, email, and user-visible results match the matrix |
+| Security boundary | Native ciphertext inspection and response review | No PAN/CVC/expiry reaches the app, no PaymentIntent id leaks, hashes/ciphertext remain protected |
+| Quality pass | All routes, required viewports, keyboard, 200 percent zoom, admin workflows, and error recovery | No blocking usability, accessibility, responsiveness, or guidance regression |
+
+All results go into `docs/release/SC-22.0-VERIFICATION.md`. A checkbox without command output or a
+recorded manual observation is not release evidence.
 
 ### REGRESSION GUARD
 
-This branch is the regression guard for the whole project. Everything in the cross-branch invariants
-list is verified explicitly and recorded.
+This branch is the regression guard for the whole project. Every cross-branch invariant is mapped to a
+command or manual step in the release record. In particular:
+
+1. guest and signed-in carts still add, update, remove, and merge on login;
+2. checkout creates one pending order and stock hold, and only card payments are accepted;
+3. Stripe signatures, event idempotency, retryable declines, cancellation, expiry, and refunds preserve
+   the documented order/payment/inventory state machine;
+4. payment and order status events still traverse RabbitMQ and failed messages retain their DLQ path;
+5. encrypted fields remain readable and are never rewritten or exposed as plaintext by documentation
+   setup changes;
+6. the fresh Docker stack serves one HTTPS browser origin while direct port 8080 remains only for
+   health/development and Stripe CLI forwarding;
+7. access-token memory handling, refresh rotation, Secure cookies, CORS, OAuth redirects, and Stripe
+   return URLs remain coherent after the TLS documentation split;
+8. the real-user walkthrough supplements automated tests; neither one substitutes for the other.
 
 ### DONE WHEN
 
-The README is complete, the clean clone works, and the full test suite is green.
-
-**BUILD GATE (mandatory):** `backend` `./mvnw -DskipTests compile test-compile` is green, the Spring
-context starts without bean or import failures, `frontend` `npm run lint` and `npm run build` are
-green. Fix every failure before calling the branch done.
+- The README is concise, its quick start works verbatim, and every detailed subject links to an
+  existing maintained document.
+- `docs/operations/TLS-AND-ENCRYPTION.md` covers local TLS, production certificate replacement,
+  HTTPS-coupled configuration, cryptographic storage, key operations, verification, and troubleshooting.
+- The ERD and performance summary match the artifacts actually shipped.
+- `backend/ .\mvnw.cmd clean verify` (or POSIX equivalent) passes without `-DskipTests`; all skips are
+  justified and the packaged JAR exists.
+- The SC-20.0 frontend unit, user-flow, security/accessibility scripts exist and pass alongside lint and
+  the production build.
+- A no-cache Docker build and isolated clean-clone startup reach healthy dependencies, backend, and
+  HTTPS frontend using only the documented runtime prerequisites.
+- The complete Stripe sandbox matrix passes without breaking PCI boundaries, webhook idempotency,
+  inventory settlement, RabbitMQ events, refunds, or encrypted provider references.
+- `docs/release/SC-22.0-VERIFICATION.md` contains the reproducible evidence for every gate and
+  cross-branch invariant.
+- No unresolved compiler, test, context, container, TLS, payment, usability, accessibility, or
+  documentation-link failure remains.
 
 ---
 

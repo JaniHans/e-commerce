@@ -52,8 +52,6 @@ tags:
     description: >
       ADMIN user directory and role assignment. List responses omit decrypted
       profile/address PII. Role changes revoke the target's refresh tokens.
-  - name: Demo
-    description: Protected diagnostic route currently present in the backend.
   - name: Products
     description: Product catalog browsing and management.
   - name: Categories
@@ -205,24 +203,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedProblem"
         "500":
           $ref: "#/components/responses/InternalServerErrorProblem"
-  /api/demo:
-    get:
-      tags: [Demo]
-      operationId: getAuthenticatedDemo
-      x-implementation-status: implemented
-      summary: Confirm bearer-token authentication.
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Request is authenticated.
-          content:
-            text/plain:
-              schema:
-                type: string
-                example: You are authenticated
-        "401":
-          $ref: "#/components/responses/UnauthorizedProblem"
   /api/auth/logout:
     post:
       tags: [Auth]

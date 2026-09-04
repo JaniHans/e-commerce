@@ -1,5 +1,8 @@
 package backend.entity;
 
+import backend.security.crypto.EmailBlindIndexSupport;
+import backend.security.crypto.EncryptedStringUserType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -8,12 +11,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Type;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +38,12 @@ public class User {
     private String username;
 
     @Email
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "email", length = 1024)
     private String email;
+
+    @Column(name = "email_lookup_hash", length = 64)
+    private String emailLookupHash;
 
     private Instant createdAt;
     private Instant deletedAt;
@@ -65,4 +75,9 @@ public class User {
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "user")
     private List<RefreshToken>  refreshTokens = new ArrayList<>();
 
+    @PrePersist
+    @PreUpdate
+    private void protectEmailLookup() {
+        emailLookupHash = EmailBlindIndexSupport.hash(email);
+    }
 }

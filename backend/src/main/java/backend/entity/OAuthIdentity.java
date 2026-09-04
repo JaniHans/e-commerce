@@ -1,5 +1,7 @@
 package backend.entity;
 
+import backend.security.crypto.EncryptedStringUserType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,6 +12,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Type;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -25,7 +28,11 @@ public class OAuthIdentity {
     private UUID id;
     private String provider;
     private String providerSubject;
+
+    @Type(EncryptedStringUserType.class)
+    @Column(name = "email_at_link_time", length = 1024)
     private String emailAtLinkTime;
+
     private boolean emailVerified;
     private Instant linkedAt;
 

@@ -1,0 +1,74 @@
+# Load test overlay — run with:
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up --build
+#
+# Raises rate-limit buckets so load traffic is not throttled by the per-IP limiter.
+# The production docker-compose.yml defaults are NOT changed.
+# k6 browser needs SYS_ADMIN or a Chrome seccomp profile.
+
+services:
+  backend:
+    environment:
+      # Raise rate-limit buckets for load-test traffic (per-IP, in-memory).
+      # Production defaults in .env.example stay unchanged.
+      APP_RATE_LIMIT_AUTH_CAPACITY: "5000"
+      APP_RATE_LIMIT_AUTH_REFILL_TOKENS: "5000"
+      APP_RATE_LIMIT_AUTH_REFILL_PERIOD: "1m"
+      APP_RATE_LIMIT_SUGGESTIONS_CAPACITY: "10000"
+      APP_RATE_LIMIT_SUGGESTIONS_REFILL_TOKENS: "10000"
+      APP_RATE_LIMIT_SUGGESTIONS_REFILL_PERIOD: "1m"
+      APP_RATE_LIMIT_CATALOG_CAPACITY: "20000"
+      APP_RATE_LIMIT_CATALOG_REFILL_TOKENS: "20000"
+      APP_RATE_LIMIT_CATALOG_REFILL_PERIOD: "1m"
+      APP_RATE_LIMIT_WRITE_CAPACITY: "10000"
+      APP_RATE_LIMIT_WRITE_REFILL_TOKENS: "10000"
+      APP_RATE_LIMIT_WRITE_REFILL_PERIOD: "1m"
+      APP_RATE_LIMIT_CONTACT_CAPACITY: "5000"
+      APP_RATE_LIMIT_CONTACT_REFILL_TOKENS: "5000"
+      APP_RATE_LIMIT_CONTACT_REFILL_PERIOD: "1m"
+      # Trust k6 container as proxy so X-Forwarded-For is used for bucket keys
+      APP_RATE_LIMIT_TRUSTED_PROXIES: "frontend,k6"
+      # Disable CAPTCHA for automated registration
+      CAPTCHA_ENABLED: "false"
+      # Disable address validation for checkout speed
+      ADDRESS_VALIDATION_ENABLED: "false"
+
+  loadtest-seed:
+    build:
+      context: backend
+      dockerfile: Dockerfile
+    container_name: loadtest-seed
+    env_file:
+      - .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_PROFILES_ACTIVE: loadtest-seed
+      SPRING_RABBITMQ_HOST: rabbitmq
+      CAPTCHA_ENABLED: "false"
+      ADDRESS_VALIDATION_ENABLED: "false"
+      APP_PAYMENTS_QUEUE_ENABLED: "false"
+      LOADTEST_PRODUCTS: "${LOADTEST_PRODUCTS:-200}"
+      LOADTEST_USERS: "${LOADTEST_USERS:-100}"
+      LOADTEST_STOCK_PER_PRODUCT: "${LOADTEST_STOCK_PER_PRODUCT:-10000}"
+    depends_on:
+      backend:
+        condition: service_healthy
+    profiles:
+      - loadtest-seed
+
+  k6:
+    image: grafana/k6:latest-with-browser
+    container_name: k6
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      K6_BROWSER_ARGS: "ignore-certificate-errors"
+      BASE_URL: "http://backend:8080/api"
+      FRONTEND_URL: "https://frontend"
+    volumes:
+      - ./loadtest/k6:/scripts:ro
+    working_dir: /scripts
+    depends_on:
+      backend:
+        condition: service_healthy
+    profiles:
+      - loadtest

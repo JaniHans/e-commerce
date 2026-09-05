@@ -200,6 +200,7 @@ function ProductDetailPage() {
                             <div className="mt-8 flex flex-wrap gap-3">
                                 <button
                                     type="button"
+                                    data-testid="add-to-cart"
                                     disabled={adding || outOfStock}
                                     onClick={() => {
                                         if (product) {

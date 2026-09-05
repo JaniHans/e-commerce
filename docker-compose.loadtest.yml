@@ -1,5 +1,8 @@
-# Load test overlay — run with:
-#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up --build
+# Load test overlay — run against the shop catalog already in the database.
+# Upload bulk_upload_csv/candles-bulk.csv and decorations-bulk.csv as admin first.
+# Do not seed extra products or categories.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js
 #
 # Raises rate-limit buckets so load traffic is not throttled by the per-IP limiter.
 # The production docker-compose.yml defaults are NOT changed.
@@ -31,29 +34,6 @@ services:
       CAPTCHA_ENABLED: "false"
       # Disable address validation for checkout speed
       ADDRESS_VALIDATION_ENABLED: "false"
-
-  loadtest-seed:
-    build:
-      context: backend
-      dockerfile: Dockerfile
-    container_name: loadtest-seed
-    env_file:
-      - .env
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      SPRING_PROFILES_ACTIVE: loadtest-seed
-      SPRING_RABBITMQ_HOST: rabbitmq
-      CAPTCHA_ENABLED: "false"
-      ADDRESS_VALIDATION_ENABLED: "false"
-      APP_PAYMENTS_QUEUE_ENABLED: "false"
-      LOADTEST_PRODUCTS: "${LOADTEST_PRODUCTS:-200}"
-      LOADTEST_USERS: "${LOADTEST_USERS:-100}"
-      LOADTEST_STOCK_PER_PRODUCT: "${LOADTEST_STOCK_PER_PRODUCT:-10000}"
-    depends_on:
-      backend:
-        condition: service_healthy
-    profiles:
-      - loadtest-seed
 
   k6:
     image: grafana/k6:latest-with-browser

@@ -6,7 +6,7 @@
 import { check, sleep } from "k6";
 import { apiGet } from "./helpers.js";
 
-const SEARCH_TERMS = ["candle", "vanilla", "lavender", "gift", "cedar", "rose", "premium", "eco"];
+const SEARCH_TERMS = ["candle", "bubble", "bosco", "vetro", "snow", "ginger", "decoration", "peonia"];
 
 export default function search() {
     const term = SEARCH_TERMS[Math.floor(Math.random() * SEARCH_TERMS.length)];

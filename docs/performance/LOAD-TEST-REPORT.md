@@ -180,30 +180,16 @@ because checkout connections are no longer starved by catalog reads.
 
 ## How to Run
 
-```powershell
-# 1. Start the full stack
+```sh
 docker compose up --build -d
 
-# 2. Seed load-test data
-docker compose -f docker-compose.yml -f docker-compose.loadtest.yml `
-    --profile loadtest-seed run --rm loadtest-seed
+# smoke
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js -e SMOKE=true
 
-# 3. Smoke test (1 VU, validates scripts work)
-docker compose -f docker-compose.yml -f docker-compose.loadtest.yml `
-    --profile loadtest run --rm k6 run /scripts/loadtest.js --env SMOKE=true
+# full run — SC-21.0 block prints in this terminal
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js
 
-# 4. Full ramping run
-docker compose -f docker-compose.yml -f docker-compose.loadtest.yml `
-    --profile loadtest run --rm k6 run /scripts/loadtest.js
-
-# 5. Capture container stats during the sustained peak
 docker stats --no-stream
 ```
 
-Environment variables for the seeder:
-
-| Variable                     | Default | Purpose                          |
-|------------------------------|---------|----------------------------------|
-| `LOADTEST_PRODUCTS`          | 200     | Number of products to seed       |
-| `LOADTEST_USERS`             | 100     | Number of registered users       |
-| `LOADTEST_STOCK_PER_PRODUCT` | 10 000  | Stock quantity per product       |
+Uses the shop catalog already in the database. No product seeder.

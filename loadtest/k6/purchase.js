@@ -19,6 +19,7 @@ export default async function purchase() {
     const page = await browser.newPage({
         ignoreHTTPSErrors: true,
     });
+    let step = "open registration";
 
     try {
         const vu = __VU;
@@ -27,6 +28,7 @@ export default async function purchase() {
         const password = "LoadTest123!";
 
         // 1. Register
+        step = "register";
         await page.goto(`${FRONTEND_URL}/register`, { waitUntil: "networkidle" });
         await page.locator('input[type="email"]').fill(email);
         const passwordFields = page.locator('input[type="password"]');
@@ -36,44 +38,48 @@ export default async function purchase() {
             await passwordFields.nth(1).fill(password);
         }
         await page.locator('button[type="submit"]').click();
-        await page.waitForNavigation({ waitUntil: "networkidle", timeout: 15000 }).catch(() => {});
-        sleep(1);
+        sleep(2);
 
         // 2. Login (if registration redirected to login or stayed)
+        step = "login";
         const url = page.url();
         if (url.includes("/login") || url.includes("/register")) {
             await page.goto(`${FRONTEND_URL}/login`, { waitUntil: "networkidle" });
             await page.locator('input[name="userNameOrEmail"], input[type="email"]').first().fill(email);
             await page.locator('input[type="password"]').first().fill(password);
             await page.locator('button[type="submit"]').click();
-            await page.waitForNavigation({ waitUntil: "networkidle", timeout: 15000 }).catch(() => {});
-            sleep(1);
+            sleep(2);
         }
 
         // 3. Browse to a product
+        step = "open product";
         await page.goto(`${FRONTEND_URL}/product`, { waitUntil: "networkidle" });
         sleep(0.5);
 
         // Click the first product link
         const productLink = page.locator('a[href*="/product/"]').first();
-        if (productLink) {
-            await productLink.click();
-            await page.waitForNavigation({ waitUntil: "networkidle", timeout: 10000 }).catch(() => {});
+        if ((await productLink.count()) === 0) {
+            throw new Error("No product link found");
         }
+        await productLink.click();
         sleep(0.5);
 
         // 4. Add to cart
-        const addBtn = page.locator('button:has-text("Add to cart"), button:has-text("Add to Cart")').first();
-        if (addBtn) {
-            await addBtn.click();
-            sleep(1);
+        step = "add product to cart";
+        const addBtn = page.locator('[data-testid="add-to-cart"]').first();
+        if ((await addBtn.count()) === 0) {
+            throw new Error("No enabled add-to-cart button found");
         }
+        await addBtn.click();
+        sleep(1);
 
         // 5. Go to checkout
+        step = "open checkout";
         await page.goto(`${FRONTEND_URL}/checkout`, { waitUntil: "networkidle" });
         sleep(1);
 
         // 6. Fill checkout form fields
+        step = "fill checkout";
         await fillIfEmpty(page, 'input[autocomplete="email"]', email);
         await fillIfEmpty(page, 'input[autocomplete="given-name"]', "Load");
         await fillIfEmpty(page, 'input[autocomplete="family-name"]', "Tester");
@@ -95,6 +101,7 @@ export default async function purchase() {
 
         // 7. Fill Stripe Payment Element (card number in iframe)
         // Stripe Payment Element renders in an iframe. We use the Stripe test card.
+        step = "fill Stripe payment element";
         try {
             const stripeFrame = page.locator('iframe[name*="__privateStripeFrame"]').first();
             if (stripeFrame) {
@@ -120,12 +127,15 @@ export default async function purchase() {
         sleep(1);
 
         // 8. Submit checkout
-        const payBtn = page.locator('button[type="submit"]:has-text("Pay"), button[type="submit"]').first();
-        if (payBtn) {
-            await payBtn.click();
+        step = "submit checkout";
+        const payBtn = page.locator('[data-testid="checkout-submit"]').first();
+        if ((await payBtn.count()) === 0) {
+            throw new Error("No checkout submit button found");
         }
+        await payBtn.click();
 
         // 9. Wait for confirmation page
+        step = "wait for confirmation";
         try {
             await page.waitForNavigation({ waitUntil: "networkidle", timeout: 30000 });
         } catch (_) {
@@ -143,12 +153,16 @@ export default async function purchase() {
         check(null, { "purchase confirmed": () => confirmed });
         if (confirmed) {
             PURCHASE_COMPLETED.add(1);
+            return true;
         } else {
             PURCHASE_ERRORS.add(1);
+            return false;
         }
     } catch (e) {
-        console.log(`Purchase scenario error: ${e.message}`);
+        const detail = e && typeof e === "object" && "message" in e ? e.message : String(e);
+        console.log(`Purchase scenario failed at "${step}": ${detail}`);
         PURCHASE_ERRORS.add(1);
+        return false;
     } finally {
         await page.close();
     }

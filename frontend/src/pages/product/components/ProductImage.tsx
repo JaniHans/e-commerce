@@ -1,6 +1,8 @@
 /**
- * Shared product image rendering with null-safe placeholder and optional srcset.
+ * Shared product image rendering. Always loads a real photograph URL when one
+ * exists; derived -thumb/-card keys are fallbacks only, never the first request.
  */
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { productImageAlt } from "../../../seo/documentTitle.ts";
 
 export type ProductImageUsage = "thumb" | "card" | "full";
@@ -12,52 +14,61 @@ type ProductImageProps = {
     /** Brand or category; combined with `name` for alt text, never an object key. */
     distinctive?: string | null;
     className?: string;
-    /** Layout hint for `sizes`, or a raw sizes string. */
+    /** Kept for callers; the original URL is always preferred over srcset thumbs. */
     sizes?: ProductImageUsage | string;
 };
 
-const USAGE_SIZES: Record<ProductImageUsage, string> = {
-    thumb: "96px",
-    card: "(min-width: 1280px) 20vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
-    full: "(min-width: 1024px) 50vw, 100vw",
-};
-
-const VARIANT_WIDTHS: Record<string, number> = {
-    thumb: 160,
-    card: 480,
-    full: 1440,
-};
+const VARIANT_ORDER = ["full", "card", "thumb"] as const;
 
 /**
- * Builds a `srcset` from named variant URLs when at least one is present.
+ * Unique photograph URLs, original first so a missing `-thumb` object cannot win.
+ *
+ * @param imageUrl - Public URL of the stored original
+ * @param variants - Named variant URLs from the API
+ * @returns Ordered unique URLs
  */
-function srcSetFromVariants(variants: Record<string, string> | null | undefined): string | undefined {
-    if (!variants) {
-        return undefined;
-    }
-    const parts: string[] = [];
-    for (const [name, url] of Object.entries(variants)) {
-        if (!url) {
-            continue;
+export function productImageCandidates(
+    imageUrl: string | null | undefined,
+    variants?: Record<string, string> | null,
+): string[] {
+    const seen = new Set<string>();
+    const candidates: string[] = [];
+    const push = (url: string | null | undefined): void => {
+        const trimmed = url?.trim();
+        if (!trimmed || seen.has(trimmed)) {
+            return;
         }
-        const width = VARIANT_WIDTHS[name];
-        parts.push(width ? `${url} ${String(width)}w` : url);
+        seen.add(trimmed);
+        candidates.push(trimmed);
+    };
+    push(imageUrl);
+    if (variants) {
+        for (const name of VARIANT_ORDER) {
+            push(variants[name]);
+        }
+        for (const url of Object.values(variants)) {
+            push(url);
+        }
     }
-    return parts.length > 0 ? parts.join(", ") : undefined;
-}
-
-function sizesValue(sizes: ProductImageUsage | string | undefined): string | undefined {
-    if (!sizes) {
-        return USAGE_SIZES.card;
-    }
-    if (sizes === "thumb" || sizes === "card" || sizes === "full") {
-        return USAGE_SIZES[sizes];
-    }
-    return sizes;
+    return candidates;
 }
 
 /**
- * Renders a product image or a honey-tone placeholder when imageUrl is missing.
+ * Picks the first loadable product image URL.
+ *
+ * @param imageUrl - Public URL of the stored original
+ * @param variants - Named variant URLs from the API
+ * @returns First non-empty URL, or undefined
+ */
+export function resolveProductImageSrc(
+    imageUrl: string | null | undefined,
+    variants?: Record<string, string> | null,
+): string | undefined {
+    return productImageCandidates(imageUrl, variants)[0];
+}
+
+/**
+ * Renders a product photograph. Placeholder only when no URL exists.
  */
 function ProductImage({
     imageUrl,
@@ -65,18 +76,27 @@ function ProductImage({
     name,
     distinctive,
     className = "",
-    sizes = "card",
 }: ProductImageProps) {
+    const [src, setSrc] = useState(() => resolveProductImageSrc(imageUrl, imageVariants));
     const alt = productImageAlt(name, distinctive);
-    if (imageUrl) {
-        const srcSet = srcSetFromVariants(imageVariants);
+
+    useEffect(() => {
+        setSrc(resolveProductImageSrc(imageUrl, imageVariants));
+    }, [imageUrl, imageVariants]);
+
+    function handleError(event: SyntheticEvent<HTMLImageElement>): void {
+        const failed = event.currentTarget.currentSrc || event.currentTarget.src;
+        const remaining = productImageCandidates(imageUrl, imageVariants).filter((url) => url !== failed);
+        setSrc(remaining[0]);
+    }
+
+    if (src) {
         return (
             <img
-                src={imageUrl}
-                srcSet={srcSet}
-                sizes={srcSet ? sizesValue(sizes) : undefined}
+                src={src}
                 alt={alt}
                 className={`h-full w-full object-cover ${className}`}
+                onError={handleError}
             />
         );
     }
@@ -86,9 +106,7 @@ function ProductImage({
             className={`flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_50%_30%,#fff3c4_0,#f0c261_34%,#c08a3e_62%,#5d3d24_100%)] ${className}`}
             role="img"
             aria-label={alt}
-        >
-            <span className="px-4 text-center text-sm font-semibold text-white/90">{name}</span>
-        </div>
+        />
     );
 }
 

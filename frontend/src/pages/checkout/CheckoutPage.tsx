@@ -695,6 +695,7 @@ function CheckoutForm({
                 ) : (
                     <button
                         type="submit"
+                        data-testid="checkout-submit"
                         disabled={!stripe || !elements}
                         className="mt-6 w-full rounded-md bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
                     >

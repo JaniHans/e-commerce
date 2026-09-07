@@ -43,6 +43,11 @@ services:
       context: backend
       dockerfile: Dockerfile
     container_name: i-love-shopping-backend
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    extra_hosts:
+      - "api.stripe.com:198.137.150.21"
     ports:
       - "8080:8080"
     env_file:

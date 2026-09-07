@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * AES-256-GCM key for order contact PII, shipping snapshots, and payment provider references.
+ * AES-256-GCM key for user and order PII plus payment provider references.
  * <p>
  * Bound from {@code app.order-data.*}. The value must be a Base64-encoded 256-bit key,
  * independent from {@code app.two-factor.encryption-key}.
@@ -19,7 +19,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.order-data")
 public class OrderDataEncryptionProperties {
 
-    /** Base64-encoded 256-bit AES key used to encrypt order and payment string columns. */
+    /** Base64-encoded 256-bit AES key used to protect sensitive database columns. */
     @NotBlank
     private String encryptionKey;
 }

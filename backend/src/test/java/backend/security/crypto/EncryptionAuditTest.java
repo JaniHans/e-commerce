@@ -1,11 +1,13 @@
 package backend.security.crypto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import backend.config.OrderDataEncryptionConfig;
 import backend.config.TwoFactorProperties;
 import backend.entity.Address;
 import backend.entity.GuestUser;
+import backend.entity.OAuthIdentity;
 import backend.entity.Order;
 import backend.entity.OrderCustomerDetails;
 import backend.entity.OrderShippingAddress;
@@ -20,6 +22,7 @@ import backend.entity.User;
 import backend.enums.TwoFactorType;
 import backend.repository.AddressRepository;
 import backend.repository.GuestUserRepository;
+import backend.repository.OAuthIdentityRepository;
 import backend.repository.OrderRepository;
 import backend.repository.PasswordCredentialRepository;
 import backend.repository.PasswordResetTokenRepository;
@@ -47,6 +50,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -55,12 +59,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Native-SQL audit that sensitive columns are ciphertext or a one-way hash, never
- * recoverable plaintext, except {@code app_user.email} which stays plaintext for login lookup.
+ * recoverable plaintext. User email equality lookup uses a keyed blind-index.
  */
 @DataJpaTest
 @Testcontainers
 @ActiveProfiles("test")
-@Import(OrderDataEncryptionConfig.class)
+@Import({OrderDataEncryptionConfig.class, SensitiveEmailBackfill.class})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class EncryptionAuditTest {
 
@@ -93,7 +97,13 @@ class EncryptionAuditTest {
     @Autowired
     private GuestUserRepository guestUserRepository;
     @Autowired
+    private OAuthIdentityRepository oAuthIdentityRepository;
+    @Autowired
     private OrderRepository orderRepository;
+    @Autowired
+    private EmailBlindIndex emailBlindIndex;
+    @Autowired
+    private SensitiveEmailBackfill sensitiveEmailBackfill;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -108,7 +118,25 @@ class EncryptionAuditTest {
         Instant now = Instant.parse("2026-09-02T10:00:00Z");
         User user = persistUser(now);
 
-        assertThat(nativeString("select email from app_user where id = :id", user.getId())).isEqualTo(EMAIL);
+        assertVersionedCipher("select email from app_user where id = :id", user.getId(), EMAIL);
+        assertThat(nativeString("select email_lookup_hash from app_user where id = :id", user.getId()))
+                .isEqualTo(emailBlindIndex.hash(EMAIL))
+                .doesNotContain(EMAIL);
+        assertThat(userRepository.findUserByEmail(" SHOPPER@EXAMPLE.TEST "))
+                .contains(user);
+
+        OAuthIdentity identity = new OAuthIdentity();
+        identity.setProvider("google");
+        identity.setProviderSubject("provider-subject");
+        identity.setEmailAtLinkTime(EMAIL);
+        identity.setEmailVerified(true);
+        identity.setLinkedAt(now);
+        identity.setUser(user);
+        UUID identityId = oAuthIdentityRepository.saveAndFlush(identity).getId();
+        assertVersionedCipher(
+                "select email_at_link_time from \"oauth-identity\" where id = :id",
+                identityId,
+                EMAIL);
 
         PasswordCredential credential = new PasswordCredential();
         credential.setUser(user);
@@ -216,6 +244,40 @@ class EncryptionAuditTest {
                 "select provider_reference from payment where id = :id",
                 order.getPayment().getId(),
                 PI_REFERENCE);
+    }
+
+    @Test
+    void startupBackfillProtectsLegacyUserEmail() {
+        User user = persistUser(Instant.parse("2026-09-02T10:00:00Z"));
+        entityManager.createNativeQuery("""
+                        update app_user
+                           set email = :plaintext,
+                               email_lookup_hash = null
+                         where id = :id
+                        """)
+                .setParameter("plaintext", EMAIL)
+                .setParameter("id", user.getId())
+                .executeUpdate();
+        entityManager.clear();
+
+        sensitiveEmailBackfill.run(null);
+
+        assertVersionedCipher("select email from app_user where id = :id", user.getId(), EMAIL);
+        assertThat(nativeString("select email_lookup_hash from app_user where id = :id", user.getId()))
+                .isEqualTo(emailBlindIndex.hash(EMAIL));
+    }
+
+    @Test
+    void emailBlindIndexEnforcesNormalizedUniqueness() {
+        persistUser(Instant.parse("2026-09-02T10:00:00Z"));
+
+        User duplicate = new User();
+        duplicate.setUsername("duplicate-shopper");
+        duplicate.setEmail("SHOPPER@EXAMPLE.TEST");
+        duplicate.setCreatedAt(Instant.parse("2026-09-02T10:01:00Z"));
+
+        assertThatThrownBy(() -> userRepository.saveAndFlush(duplicate))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private User persistUser(Instant now) {

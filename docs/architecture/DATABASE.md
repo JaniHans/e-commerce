@@ -77,7 +77,7 @@ Important schema changes:
 - `guest_user.address_id` was added.
 - `password_credential` was created as a separate table.
 - `app_user.hashed_password` was migrated into `password_credential.hashed_password` and then removed from `app_user`.
-- `app_user.email` now has the unique constraint `uc_app_user_email`, added in `V8__migration_app_user_email.sql`.
+- `app_user.email` is AES-GCM ciphertext; `email_lookup_hash` has a partial unique index for login lookup.
 
 The most important design improvement is separation of identity from credentials:
 
@@ -104,7 +104,8 @@ Main columns:
 
 - `id` as UUID primary key
 - `username`
-- `email`
+- `email` as AES-GCM ciphertext
+- `email_lookup_hash` as a keyed HMAC blind-index
 - `created_at`
 - `deleted_at`
 - `profile_id`
@@ -132,7 +133,7 @@ Password data now belongs to `password_credential`.
 Current email constraint:
 
 ```text
-uc_app_user_email UNIQUE (email)
+ux_app_user_email_lookup_hash UNIQUE (email_lookup_hash)
 ```
 
 Business meaning:
@@ -567,7 +568,8 @@ Current examples:
 - `guest_user.address_id` must reference an existing `address`.
 - `customer_order.payment_id` is unique so one payment is not shared by multiple orders.
 - `app_user.profile_id`, `app_user.address_id`, and `app_user.authority_id` are unique to support one-to-one relationships.
-- `app_user.email` is unique through `uc_app_user_email`, so duplicate registered-account emails are rejected by the database.
+- `app_user.email_lookup_hash` is unique through `ux_app_user_email_lookup_hash`, so duplicate
+  normalized registered-account emails are rejected without exposing plaintext.
 
 The service-level email-exists check is still useful for a friendly `409 CONFLICT` response before attempting insert. The database unique constraint is the final consistency and concurrency guard.
 
@@ -589,12 +591,13 @@ Current registration example:
 two requests attempt to register the same email at the same time
 ```
 
-The application-level existence check can race. The unique database constraint on email is the final protection.
+The application-level existence check can race. The unique database index on the keyed email
+blind-index is the final protection.
 
 Current status:
 
 ```text
-V8__migration_app_user_email.sql adds uc_app_user_email UNIQUE (email)
+V34__encrypt_user_emails.sql adds ux_app_user_email_lookup_hash UNIQUE (email_lookup_hash)
 ```
 
 So the schema now has the database-level protection. If two concurrent registration requests pass the application check, the database constraint still prevents both rows from committing with the same email.
@@ -693,7 +696,7 @@ The schema is normalized enough that high-growth tables can grow independently:
 
 Indexes will be added around observed query paths. The current schema already includes `idx_orders_user_id`, which supports order lookup by user. Future likely indexes include:
 
-- `app_user.email` is already protected by `uc_app_user_email`, which also supports the unique login lookup path.
+- `app_user.email_lookup_hash` supports unique login lookup without exposing plaintext email.
 - `refresh_token.hashed_token` for refresh-token lookup
 - `refresh_token.family_id` for family revocation/reuse checks
 - product search fields or a PostgreSQL full-text search index when catalog size grows

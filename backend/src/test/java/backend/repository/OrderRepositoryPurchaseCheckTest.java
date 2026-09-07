@@ -2,6 +2,7 @@ package backend.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import backend.config.OrderDataEncryptionConfig;
 import backend.entity.Order;
 import backend.entity.OrderItem;
 import backend.entity.Product;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -26,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DataJpaTest
 @Testcontainers
 @ActiveProfiles("test")
+@Import(OrderDataEncryptionConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class OrderRepositoryPurchaseCheckTest {
 

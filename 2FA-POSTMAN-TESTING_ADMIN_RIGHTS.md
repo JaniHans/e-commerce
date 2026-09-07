@@ -177,7 +177,7 @@ UPDATE authority a
 SET role = 0
 FROM app_user u
 WHERE u.authority_id = a.id
-  AND (u.email = 'your-email@example.com' OR u.username = 'your-username');
+  AND u.id = 'e2e0a7d5-2869-4937-bdb6-b1a7128f8a67';
 ```
 
 Replace the email/username placeholders with the account you just set up for 2FA testing. A successful run reports `UPDATE 1`.

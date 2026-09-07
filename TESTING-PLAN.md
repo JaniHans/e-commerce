@@ -9,12 +9,13 @@ Covered by this branch:
 - Authenticated `GET/PUT /api/profile` (JWT `sub`): email, first/last name, phone, one saved address; optional password rotation.
 - Empty profile returns empty strings (not 404). Duplicate email → 409. Wrong/missing current password → 400. OAuth-only without `PasswordCredential` cannot change email/password.
 - Password change: BCrypt hash + `revokeAllForUser`. Passwords and refresh tokens stay hashed, not AES-encrypted.
-- `Profile.firstName/lastName` and `Address` fields use `EncryptedStringUserType`; Flyway V25 widens columns to VARCHAR(1024). `User.email` stays plaintext for login lookup.
+- `Profile.firstName/lastName`, `Address`, `User.email`, and OAuth link-time email fields use
+  `EncryptedStringUserType`. User email equality lookup uses a keyed HMAC blind-index.
 - Checkout prefill reads the same Profile/Address rows (plaintext after JPA decrypt).
 
 Not in this branch:
 
-- Searchable encryption of `app_user.email` / `username` (Project 3).
+- Username encryption (username remains a non-PII login identifier).
 - Multi-address book (`/api/address` remains planned).
 - Frontend automated tests (no Vitest in repo).
 - TLS / token-bucket rate limiting (Project 3).

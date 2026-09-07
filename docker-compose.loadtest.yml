@@ -1,12 +1,10 @@
 # Load test overlay — run against the shop catalog already in the database.
-# Upload bulk_upload_csv/candles-bulk.csv and decorations-bulk.csv as admin first.
-# Do not seed extra products or categories.
+# Do not seed extra products or categories. LoadTestSeeder stays off.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js
 #
 # Raises rate-limit buckets so load traffic is not throttled by the per-IP limiter.
 # The production docker-compose.yml defaults are NOT changed.
-# k6 browser needs SYS_ADMIN or a Chrome seccomp profile.
 
 services:
   backend:
@@ -36,14 +34,11 @@ services:
       ADDRESS_VALIDATION_ENABLED: "false"
 
   k6:
-    image: grafana/k6:latest-with-browser
+    image: grafana/k6:latest
     container_name: k6
-    cap_add:
-      - SYS_ADMIN
     environment:
-      K6_BROWSER_ARGS: "ignore-certificate-errors"
       BASE_URL: "http://backend:8080/api"
-      FRONTEND_URL: "https://frontend"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
     volumes:
       - ./loadtest/k6:/scripts:ro
     working_dir: /scripts

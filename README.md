@@ -49,17 +49,24 @@ Add `--volumes` only if the local database may be deleted.
 
 ## Load test
 
-Catalog must already be in the database (admin CSV upload). Results print in the same terminal.
+The catalog must already be in the database. Do not run a product seeder and do not upload CSV as
+part of the test. Host `.env` must contain `STRIPE_SECRET_KEY`. Results print in the same terminal.
 
 ```sh
-# smoke (1 VU)
+# smoke (1 VU × 1 iteration per scenario)
 docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js -e SMOKE=true
 
-# full run (~15 min) — SC-21.0 numbers at the end
+# isolation — browse + search (raise VUS: 25 / 50 / 75 / 100)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/capacity.js -e VUS=50 -e DURATION=2m
+
+# isolation — purchase (keep VU low: Stripe + stock)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js -e SCENARIO=purchase -e VUS=5 -e DURATION=2m
+
+# combined peak (~50 VU: browse 30 + search 15 + purchase 5)
 docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js
 ```
 
-At peak, in another terminal: `docker stats --no-stream`.
+At the combined peak, in another terminal: `docker stats --no-stream`.
 
 Report: [docs/performance/LOAD-TEST-REPORT.md](docs/performance/LOAD-TEST-REPORT.md)
 

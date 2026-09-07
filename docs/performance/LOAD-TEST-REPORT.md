@@ -1,5 +1,23 @@
 # Load Test Report — SC-21.0
 
+The catalog must already be in the database. Host `.env` must contain `STRIPE_SECRET_KEY`. Results print in the same terminal.
+
+```sh
+# smoke (1 VU × 1 iteration per scenario)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js -e SMOKE=true
+
+# isolation — browse + search (raise VUS: 25 / 50 / 75 / 100)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/capacity.js -e VUS=50 -e DURATION=2m
+
+# isolation — purchase (keep VU low: Stripe + stock)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js -e SCENARIO=purchase -e VUS=5 -e DURATION=2m
+
+# combined peak (~50 VU: browse 30 + search 15 + purchase 5)
+docker compose -f docker-compose.yml -f docker-compose.loadtest.yml --profile loadtest run --rm k6 run /scripts/loadtest.js
+```
+
+At the combined peak, in another terminal: `docker stats --no-stream`.
+
 ## Method
 
 Load tests were executed with [Grafana k6](https://k6.io/) running inside a Docker Compose

@@ -46,12 +46,15 @@ class ReviewServiceTest {
     private UserRepository userRepository;
     @Mock
     private ReviewPurchaseVerifier purchaseVerifier;
+    @Mock
+    private ReviewRatingAggregator ratingAggregator;
 
     private ReviewService reviewService;
 
     @BeforeEach
     void setUp() {
-        reviewService = new ReviewService(reviewRepository, productRepository, userRepository, purchaseVerifier);
+        reviewService = new ReviewService(
+                reviewRepository, productRepository, userRepository, purchaseVerifier, ratingAggregator);
     }
 
     @Test
@@ -78,7 +81,8 @@ class ReviewServiceTest {
         ArgumentCaptor<Review> savedReview = ArgumentCaptor.forClass(Review.class);
         verify(reviewRepository).save(savedReview.capture());
         assertThat(savedReview.getValue().getModerationStatus())
-                .isEqualTo(backend.enums.ReviewModerationStatus.PENDING);
+                .isEqualTo(backend.enums.ReviewModerationStatus.APPROVED);
+        verify(ratingAggregator).rebuild(product);
         verify(productRepository, never()).save(any(Product.class));
     }
 
@@ -94,6 +98,7 @@ class ReviewServiceTest {
 
         verify(reviewRepository, never()).save(any(Review.class));
         verify(productRepository, never()).save(any(Product.class));
+        verify(ratingAggregator, never()).rebuild(any(Product.class));
     }
 
     @Test
@@ -154,6 +159,7 @@ class ReviewServiceTest {
         assertThat(response.comment()).isEqualTo("Held up well");
         assertThat(response.rating()).isEqualTo(4);
         verify(productRepository, never()).save(any(Product.class));
+        verify(ratingAggregator, never()).rebuild(any(Product.class));
     }
 
     @Test

@@ -1919,7 +1919,9 @@ paths:
       description: >
         Only a verified buyer may review a product: the account must own an order in
         `paid`, `shipped`, or `delivered` status containing it. Anything else is rejected
-        with `403` and `code=REVIEW_NOT_PURCHASED`.
+        with `403` and `code=REVIEW_NOT_PURCHASED`. A successful create is immediately
+        public (`approved`) and rebuilds the product's average star rating. Admin
+        moderation is delete and reply on the product, not an approve queue.
       security:
         - bearerAuth: []
       requestBody:

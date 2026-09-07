@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  * Read side of the review system.
  * <p>
  * Never recomputes {@code Product.ratingAvg}: the aggregate is written when a review is
- * created and is only read here.
+ * created or deleted and is only read here. Public lists include {@code approved} rows only.
  * </p>
  */
 @Service

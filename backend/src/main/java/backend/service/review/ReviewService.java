@@ -31,20 +31,23 @@ public class ReviewService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final ReviewPurchaseVerifier purchaseVerifier;
+    private final ReviewRatingAggregator ratingAggregator;
 
     public ReviewService(
             ReviewRepository reviewRepository,
             ProductRepository productRepository,
             UserRepository userRepository,
-            ReviewPurchaseVerifier purchaseVerifier) {
+            ReviewPurchaseVerifier purchaseVerifier,
+            ReviewRatingAggregator ratingAggregator) {
         this.reviewRepository = reviewRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.purchaseVerifier = purchaseVerifier;
+        this.ratingAggregator = ratingAggregator;
     }
 
     /**
-     * Persists a new 1–5 star review for the authenticated user and updates product aggregates.
+     * Persists a new 1–5 star review as {@code approved}, then rebuilds product aggregates.
      *
      * @param userId  authenticated user id from the JWT subject
      * @param request product id, rating, and optional comment
@@ -80,9 +83,10 @@ public class ReviewService {
         review.setRating(request.rating());
         review.setComment(comment);
         review.setCreatedAt(Timestamp.from(now));
-        review.setModerationStatus(ReviewModerationStatus.PENDING);
+        review.setModerationStatus(ReviewModerationStatus.APPROVED);
 
         Review saved = reviewRepository.save(review);
+        ratingAggregator.rebuild(product);
 
         return new ReviewResponse(
                 saved.getId().toString(),

@@ -5,8 +5,10 @@ import java.util.Locale;
 /**
  * Moderation lifecycle of a product review.
  * <p>
- * Stored lowercase in {@code review.moderation_status}. Public catalog reads and rating
- * aggregates include {@link #APPROVED} only.
+ * Stored lowercase in {@code review.moderation_status}. New buyer reviews are
+ * {@link #APPROVED} immediately. Public catalog reads and rating aggregates
+ * include {@link #APPROVED} only. Admin moderation is delete/reply on the
+ * product page, not an approve queue.
  * </p>
  */
 public enum ReviewModerationStatus {

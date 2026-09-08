@@ -83,7 +83,6 @@ npm run build
 
 - [Payments and checkout](docs/operations/PAYMENTS-AND-CHECKOUT.md)
 - [TLS and encryption](docs/operations/TLS-AND-ENCRYPTION.md)
-- [Testing plan](TESTING-PLAN.md)
 - [API documentation](docs/api/README.md)
 - [OpenAPI specification](docs/api/openapi.yaml)
 - [Database architecture](docs/architecture/DATABASE.md)

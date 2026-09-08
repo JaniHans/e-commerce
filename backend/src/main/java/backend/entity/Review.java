@@ -50,12 +50,13 @@ public class Review {
     private int helpfulCount;
 
     /**
-     * New reviews start as {@code pending}. The column default {@code approved} only
-     * backfills rows that existed before moderation shipped.
+     * Buyer reviews are public immediately. {@code pending}/{@code rejected} remain
+     * valid for admin API transitions; the catalog and rating average read only
+     * {@code approved} rows.
      */
     @Convert(converter = ReviewModerationStatusConverter.class)
     @Column(name = "moderation_status", nullable = false)
-    private ReviewModerationStatus moderationStatus = ReviewModerationStatus.PENDING;
+    private ReviewModerationStatus moderationStatus = ReviewModerationStatus.APPROVED;
 
     // Foreign key (userId) references User(Userid)
     // Foreign key (product_id) references Products(product_id)
